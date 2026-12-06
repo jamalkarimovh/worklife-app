@@ -21,11 +21,16 @@ import {
   type NotificationTarget,
 } from './modules/notifications/NotificationsModule.tsx';
 import { HomeModule } from './modules/portals/HomeModule.tsx';
+import { BellRing } from 'lucide-react';
+import { EmployerAutoRatingModal } from './modules/employer/components/EmployerAutoRatingModal.tsx';
 import {
+  getTotalUnreadChatCount,
+  getUnifiedChatThreads,
   loadCourierCallouts,
   loadJobs,
   loadMarketOrders,
   loadWallet,
+  rateCompletedJobWorker,
   subscribeWorkLifeState,
   type CourierCallout,
   type JobListing,
@@ -35,6 +40,7 @@ import {
 } from './services/worklifeStore.ts';
 import { ErrorBoundary } from './shared/components/ErrorBoundary.tsx';
 import { NetworkStatusBanner } from './shared/components/NetworkStatusBanner.tsx';
+import { UnifiedChatHubModal } from './shared/components/UnifiedChatHubModal.tsx';
 
 // Exact 5.0 km apart in Baku:
 // Employer (Nərimanov / Gənclik) <-> Worker (Yasamal / Elmlər)
@@ -65,6 +71,9 @@ function WorkLifeWorkspace({
   const [accountSubView, setAccountSubView] = useState<AccountSubView>('hub');
   const [selectedProfession, setSelectedProfession] = useState<ProfessionId | 'all'>('all');
   const [toast, setToast] = useState<string | null>(null);
+  const [showChatHub, setShowChatHub] = useState(false);
+  const [focusedMarketOrderId, setFocusedMarketOrderId] = useState<string | null>(null);
+  const [dismissedAutoRatingJobIds, setDismissedAutoRatingJobIds] = useState<string[]>([]);
   const toastTimerRef = useRef<number | null>(null);
 
   const [jobs, setJobs] = useState<JobListing[]>(() => loadJobs());
@@ -196,6 +205,26 @@ function WorkLifeWorkspace({
   const activePortal = (account.activePortal as PortalId) || 'worker';
   const isNative = Capacitor.isNativePlatform();
 
+  const unifiedThreads = getUnifiedChatThreads({
+    activePortal,
+    userUid: account.uid,
+    jobs,
+    marketOrders,
+  });
+  const unreadChatCount = getTotalUnreadChatCount(unifiedThreads);
+  const pendingMarketRequests =
+    activePortal === 'market' ? marketOrders.filter((o) => o.status === 'requested') : [];
+  const pendingAutoRatingJob =
+    activePortal === 'employer'
+      ? jobs.find(
+          (j) =>
+            j.employerId === account.uid &&
+            j.status === 'completed' &&
+            !j.workerRatingGiven &&
+            !dismissedAutoRatingJobIds.includes(j.id)
+        ) ?? null
+      : null;
+
   return (
     <div
       className={
@@ -206,8 +235,32 @@ function WorkLifeWorkspace({
     >
       <TopBar
         pendingReservationsCount={activePortal === 'employer' ? pendingReservationsCount : 0}
+        unreadChatCount={unreadChatCount}
+        onOpenChat={() => setShowChatHub(true)}
         onBack={handleBack}
       />
+
+      {pendingMarketRequests.length > 0 && (
+        <button
+          type="button"
+          data-testid="market-top-flashing-alert"
+          onClick={() => {
+            setFocusedMarketOrderId(pendingMarketRequests[0].id);
+            navigateToTab('map');
+          }}
+          className="wl-alert-blink mx-3 mt-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-2 cursor-pointer shrink-0"
+        >
+          <span className="flex items-center gap-1.5 min-w-0 truncate">
+            <BellRing className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              Usta əlaqə sorğusu: {pendingMarketRequests[0].workerName} (#{pendingMarketRequests[0].jobNumber})
+            </span>
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-slate-950/20 text-[10px] font-black shrink-0">
+            Aç →
+          </span>
+        </button>
+      )}
 
       <NetworkStatusBanner />
 
@@ -257,6 +310,8 @@ function WorkLifeWorkspace({
               defaultPosition={defaultPosition}
               peerPosition={peerPosition}
               peerLabel={peerLabel}
+              focusedMarketOrderId={focusedMarketOrderId}
+              onClearFocusedMarketOrder={() => setFocusedMarketOrderId(null)}
               onSelectProfession={setSelectedProfession}
               onJobsChanged={setJobs}
               onShowToast={showToast}
@@ -291,6 +346,7 @@ function WorkLifeWorkspace({
               activePortal={activePortal}
               jobs={jobs}
               orders={marketOrders}
+              userCoords={defaultPosition}
               selectedProfession={selectedProfession}
               openCountsByProfession={openCountsByProfession}
               onSelectProfession={setSelectedProfession}
@@ -326,6 +382,31 @@ function WorkLifeWorkspace({
         menuBadgeCount={menuBadgeCount}
         notificationsBadgeCount={unreadNotificationsCount}
       />
+
+      {showChatHub && (
+        <UnifiedChatHubModal
+          activePortal={activePortal}
+          userUid={account.uid}
+          userName={account.displayName}
+          jobs={jobs}
+          marketOrders={marketOrders}
+          onClose={() => setShowChatHub(false)}
+        />
+      )}
+
+      {pendingAutoRatingJob && (
+        <EmployerAutoRatingModal
+          job={pendingAutoRatingJob}
+          onSubmitRating={(jobId, stars, comment, workerId) => {
+            setJobs(rateCompletedJobWorker(jobId, account.uid, stars, comment, workerId));
+            setDismissedAutoRatingJobIds((prev) => [...prev, jobId]);
+            showToast(`Ustaya ${stars}/5 ulduz və rəy verildi!`);
+          }}
+          onDismiss={() =>
+            setDismissedAutoRatingJobIds((prev) => [...prev, pendingAutoRatingJob.id])
+          }
+        />
+      )}
     </div>
   );
 }

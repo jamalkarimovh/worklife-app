@@ -131,6 +131,8 @@ export function createMaterialOrder(params: {
   storeName: string;
   workerName: string;
   workerPhone?: string;
+  workerAvatarUrl?: string;
+  workerRating?: number;
   workerProfession?: ProfessionId;
   employerName: string;
   jobAddress?: string;
@@ -153,6 +155,8 @@ export function createMaterialOrder(params: {
     storeName: params.storeName,
     workerName: params.workerName,
     workerPhone: params.workerPhone,
+    workerAvatarUrl: params.workerAvatarUrl,
+    workerRating: params.workerRating,
     workerProfession: params.workerProfession,
     employerName: params.employerName,
     jobAddress: params.jobAddress ? sanitizeText(params.jobAddress, 140) : undefined,
@@ -318,7 +322,13 @@ export function getTodayMarketAcceptedCount(
   const todayKey = new Date().toISOString().slice(0, 10);
   return orders.filter((o) => {
     if (storeId && o.storeId !== storeId) return false;
-    if (o.status !== 'dispatched' && o.status !== 'delivered') return false;
+    if (
+      o.status !== 'dispatched' &&
+      o.status !== 'courier_delivered' &&
+      o.status !== 'delivered'
+    ) {
+      return false;
+    }
     const dateStr = (o.qrScannedAtIso || o.createdAtIso || '').slice(0, 10);
     return dateStr === todayKey;
   }).length;
@@ -351,12 +361,32 @@ export function sendMaterialOrderMessage(
 }
 
 export function completeMaterialDelivery(orderId: string): MaterialOrder[] {
-  return advanceMaterialOrderStatus(
-    orderId,
-    'delivered',
-    'delivery',
-    'Material ustanın işlədiyi ünvana çatdırıldı.'
-  );
+  const nowIso = new Date().toISOString();
+  const orders = loadMarketOrders().map((o) => {
+    if (o.id !== orderId || o.status === 'rejected' || o.status === 'delivered') return o;
+    return {
+      ...o,
+      status: 'courier_delivered' as const,
+      courierDeliveredAtIso: nowIso,
+      messages: [
+        ...o.messages,
+        {
+          sender: 'delivery' as const,
+          text: 'Kuryer malı ünvana təhvil verdi — ustanın "Təhvil aldım" təsdiqi gözlənilir.',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    };
+  });
+  storageSet(MARKET_ORDERS_KEY, orders);
+  recordAuditEvent({
+    actorUid: 'delivery',
+    action: 'MATERIAL_COURIER_DELIVERED',
+    targetId: orderId,
+    summary: `Courier marked order ${orderId} delivered (pending worker confirmation)`,
+  });
+  notifyStateChange();
+  return orders;
 }
 
 export function confirmMaterialReceivedByWorker(
@@ -369,6 +399,7 @@ export function confirmMaterialReceivedByWorker(
     return {
       ...o,
       status: 'delivered' as const,
+      workerConfirmed: true,
       workerReceivedAtIso: nowIso,
       messages: [
         ...o.messages,

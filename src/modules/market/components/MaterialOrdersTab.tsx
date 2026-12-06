@@ -71,7 +71,7 @@ export function MaterialOrdersTab({
       return orders.filter((o) => o.status === 'requested' || o.status === 'employer_approved');
     }
     if (orderFilter === 'dispatched') {
-      return orders.filter((o) => o.status === 'dispatched');
+      return orders.filter((o) => o.status === 'dispatched' || o.status === 'courier_delivered');
     }
     if (orderFilter === 'delivered') {
       return orders.filter((o) => o.status === 'delivered');
@@ -326,6 +326,13 @@ export function MaterialOrdersTab({
                             ? 'Mal hazırdır — Usta özü götürəcək'
                             : `Kuryer (${ord.courierName || 'Rəşad Kuryer'}) ilə yoldadır`}
                         </span>
+                      </div>
+                    )}
+
+                    {ord.status === 'courier_delivered' && (
+                      <div className="w-full min-h-9 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-bold flex items-center justify-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>Kuryer təhvil verdi — Ustanın təsdiqi gözlənilir</span>
                       </div>
                     )}
 

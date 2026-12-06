@@ -130,7 +130,10 @@ export function createWorkerOrderPinIcon(params: {
   const safeShort = escapeHtml(params.workerName.split(' ')[0]);
 
   return L.divIcon({
-    className: 'wl-worker-order-pin',
+    className:
+      params.status === 'requested'
+        ? 'wl-worker-order-pin wl-alert-blink'
+        : 'wl-worker-order-pin',
     html: `<div style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:9999px;background:${bg};color:#fff;font-size:10.5px;font-weight:800;border:2px solid ${border};box-shadow:0 4px 12px rgba(15,23,42,0.32);white-space:nowrap;">🔧 ${safeShort} · #${params.jobNumber}</div>`,
     iconSize: [132, 28],
     iconAnchor: [66, 14],

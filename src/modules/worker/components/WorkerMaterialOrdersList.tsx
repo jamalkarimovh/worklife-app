@@ -15,7 +15,9 @@ export function WorkerMaterialOrdersList({
 }: WorkerMaterialOrdersListProps) {
   const { t } = useI18n();
   const activeCargoOrders = jobOrders.filter(
-    (o) => o.status === 'dispatched' && o.deliveryMethod !== 'pickup'
+    (o) =>
+      (o.status === 'dispatched' || o.status === 'courier_delivered') &&
+      o.deliveryMethod !== 'pickup'
   );
 
   return (
@@ -24,6 +26,7 @@ export function WorkerMaterialOrdersList({
         <button
           type="button"
           onClick={onOpenCargoModal}
+          aria-label={t('map.cargoOnWay')}
           className="w-full min-h-10 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center justify-between gap-2 shadow-sm cursor-pointer"
         >
           <span className="flex items-center gap-1.5">
@@ -38,68 +41,91 @@ export function WorkerMaterialOrdersList({
 
       {jobOrders.length > 0 && (
         <div className="space-y-1.5">
-          {jobOrders.map((ord) => (
-            <div
-              key={ord.id}
-              className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-extrabold text-slate-900 dark:text-white truncate">
-                  {ord.storeName}
-                </span>
-                <span className="font-mono font-bold text-amber-700 dark:text-amber-300 shrink-0">
-                  {ord.totalAmount} ₼
-                </span>
-              </div>
-              <p className="text-slate-600 dark:text-slate-300">{ord.itemsSummary}</p>
+          {jobOrders.map((ord) => {
+            const canWorkerConfirm =
+              ord.status === 'courier_delivered' ||
+              (ord.deliveryMethod === 'pickup' && ord.status === 'dispatched');
+            const waitingCourierHandover =
+              ord.status === 'dispatched' && ord.deliveryMethod !== 'pickup';
 
-              {ord.messages.length > 0 && (
-                <div className="p-1.5 rounded-lg bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-700 space-y-0.5 max-h-20 overflow-y-auto">
-                  {ord.messages.slice(-3).map((m, i) => (
-                    <p key={i} className="text-[10px] text-slate-600 dark:text-slate-300">
-                      <strong className="uppercase">[{m.sender}]</strong> {m.text}{' '}
-                      <span className="text-slate-400">{m.time}</span>
-                    </p>
-                  ))}
+            return (
+              <div
+                key={ord.id}
+                className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-slate-900 dark:text-white truncate">
+                    {ord.storeName}
+                  </span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-300 shrink-0">
+                    {ord.totalAmount} ₼
+                  </span>
                 </div>
-              )}
+                <p className="text-slate-600 dark:text-slate-300">{ord.itemsSummary}</p>
 
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
-                  {ord.deliveryMethod === 'pickup'
-                    ? 'Özüm götürəcəm'
-                    : `Kuryer: ${ord.courierName || 'Gözlənilir'}`}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200">
-                  {ord.status === 'delivered'
-                    ? 'Təhvil alındı'
-                    : ord.status === 'dispatched'
-                      ? 'Yoldadır'
-                      : ord.status === 'rejected'
-                        ? 'İmtina edildi'
-                        : 'Hazırlanır'}
-                </span>
+                {ord.messages.length > 0 && (
+                  <div className="p-1.5 rounded-lg bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-700 space-y-0.5 max-h-20 overflow-y-auto">
+                    {ord.messages.slice(-3).map((m, i) => (
+                      <p key={i} className="text-[10px] text-slate-600 dark:text-slate-300">
+                        <strong className="uppercase">[{m.sender}]</strong> {m.text}{' '}
+                        <span className="text-slate-400">{m.time}</span>
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                    {ord.deliveryMethod === 'pickup'
+                      ? 'Özüm götürəcəm'
+                      : `Kuryer: ${ord.courierName || 'Gözlənilir'}`}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                    {ord.status === 'delivered'
+                      ? 'Təhvil alındı'
+                      : ord.status === 'courier_delivered'
+                        ? 'Kuryer təhvil verdi'
+                        : ord.status === 'dispatched'
+                          ? 'Yoldadır'
+                          : ord.status === 'rejected'
+                            ? 'İmtina edildi'
+                            : 'Hazırlanır'}
+                  </span>
+                </div>
+
+                {(canWorkerConfirm || waitingCourierHandover) && (
+                  <div className="space-y-1">
+                    {waitingCourierHandover && (
+                      <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        Kuryer “Təhvil verdim” təsdiqi verdikdən sonra aktivləşəcək
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      data-testid={`worker-confirm-received-${ord.id}`}
+                      disabled={!canWorkerConfirm}
+                      onClick={() => canWorkerConfirm && onConfirmReceived(ord.id)}
+                      className={`w-full min-h-9 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1 ${
+                        canWorkerConfirm
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{t('map.confirmMaterialReceived')}</span>
+                    </button>
+                  </div>
+                )}
+
+                {ord.status === 'delivered' && ord.workerReceivedAtIso && (
+                  <p className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Materialı təhvil aldığınızı təsdiqlədiniz</span>
+                  </p>
+                )}
               </div>
-
-              {ord.status === 'dispatched' && (
-                <button
-                  type="button"
-                  onClick={() => onConfirmReceived(ord.id)}
-                  className="w-full min-h-9 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{t('map.confirmMaterialReceived')}</span>
-                </button>
-              )}
-
-              {ord.status === 'delivered' && ord.workerReceivedAtIso && (
-                <p className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Materialı təhvil aldığınızı təsdiqlədiniz</span>
-                </p>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

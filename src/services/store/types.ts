@@ -61,6 +61,9 @@ export interface JobListing {
   photoDataUrl?: string;
   reservations: WorkerReservation[];
   createdAtIso: string;
+  completedAtIso?: string;
+  lastWithdrawnWorkerName?: string;
+  withdrawnAtIso?: string;
 }
 
 export interface MarketProduct {
@@ -106,6 +109,8 @@ export interface MaterialOrder {
   storeName: string;
   workerName: string;
   workerPhone?: string;
+  workerAvatarUrl?: string;
+  workerRating?: number;
   workerProfession?: ProfessionId;
   employerName: string;
   jobAddress?: string;
@@ -127,8 +132,15 @@ export interface MaterialOrder {
   courierRating?: number;
   courierCoords?: Coordinates;
   qrScannedAtIso?: string;
+  courierDeliveredAtIso?: string;
   workerReceivedAtIso?: string;
-  status: 'requested' | 'employer_approved' | 'dispatched' | 'delivered' | 'rejected';
+  status:
+    | 'requested'
+    | 'employer_approved'
+    | 'dispatched'
+    | 'courier_delivered'
+    | 'delivered'
+    | 'rejected';
   rejectionReason?: string;
   messages: MaterialOrderMessage[];
   createdAtIso: string;

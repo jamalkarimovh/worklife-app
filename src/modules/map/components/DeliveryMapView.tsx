@@ -1,4 +1,15 @@
-import { BellRing, CheckCircle2, MapPin, Navigation, PhoneCall, Truck, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import {
+  BellRing,
+  CheckCircle2,
+  MapPin,
+  Maximize2,
+  Navigation,
+  PhoneCall,
+  Send,
+  Truck,
+  X,
+} from 'lucide-react';
 import { QrCodeSvg } from '../../../components/ui/QrTools.tsx';
 import { COURIER_SUBSCRIPTION_TIERS, type Coordinates } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
@@ -18,10 +29,12 @@ import {
   markCourierArrived,
   openCourierCalloutDetails,
   revertCourierCalloutStep,
+  sendMaterialOrderMessage,
   startCourierEnRoute,
   type CourierCallout,
   type MaterialOrder,
 } from '../../../services/worklifeStore.ts';
+import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
 import {
   buildLocalAvatarSvgDataUri,
   buildLocalVehicleSvgDataUri,
@@ -56,6 +69,8 @@ export function DeliveryMapView({
   renderMapCanvas,
 }: DeliveryMapViewProps) {
   const { t } = useI18n();
+  const [showEnlargedQr, setShowEnlargedQr] = useState(false);
+  const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const courierSession = getOrCreateCourierQrSession();
   const courierTierConfig =
     COURIER_SUBSCRIPTION_TIERS[courierTier] ?? COURIER_SUBSCRIPTION_TIERS.standart;
@@ -326,7 +341,19 @@ export function DeliveryMapView({
 
         {/* Courier QR & Vehicle Identity Card */}
         <div className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-sky-200 dark:border-sky-800 flex items-center gap-3">
-          <QrCodeSvg value={courierSession.qrCode} size={74} />
+          <button
+            type="button"
+            data-testid="courier-qr-enlarge-btn"
+            onClick={() => setShowEnlargedQr(true)}
+            aria-label="QR kodu böyüt"
+            className="relative group shrink-0 rounded-xl overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <QrCodeSvg value={courierSession.qrCode} size={74} />
+            <span className="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-slate-900/80 text-white text-[9px] font-bold inline-flex items-center gap-0.5">
+              <Maximize2 className="w-2.5 h-2.5" />
+              Böyüt
+            </span>
+          </button>
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center gap-2">
               <div className="flex items-center -space-x-2 shrink-0">
@@ -413,36 +440,126 @@ export function DeliveryMapView({
                   Məhsullar: <strong>{ord.itemsSummary}</strong>
                 </p>
 
+                <div
+                  data-testid={`courier-order-messages-${ord.id}`}
+                  className="p-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1 max-h-28 overflow-y-auto"
+                >
+                  {ord.messages.length === 0 ? (
+                    <p className="text-[10.5px] text-slate-400">
+                      Usta və marketlə çat mesajları burada görünəcək.
+                    </p>
+                  ) : (
+                    ord.messages.map((m, idx) => (
+                      <p key={idx} className="text-[10.5px] text-slate-700 dark:text-slate-300">
+                        <strong className="uppercase">[{m.sender}]</strong> {m.text}{' '}
+                        <span className="text-slate-400">{m.time}</span>
+                      </p>
+                    ))
+                  )}
+                </div>
+
+                <form
+                  onSubmit={(e: FormEvent) => {
+                    e.preventDefault();
+                    const text = (chatDrafts[ord.id] ?? '').trim();
+                    if (!text) return;
+                    const next = sendMaterialOrderMessage(ord.id, 'delivery', text);
+                    onOrdersUpdated(next);
+                    setChatDrafts((prev) => ({ ...prev, [ord.id]: '' }));
+                    onShowToast('Mesaj göndərildi');
+                  }}
+                  className="flex gap-1.5"
+                >
+                  <input
+                    type="text"
+                    data-testid="courier-chat-input"
+                    maxLength={180}
+                    value={chatDrafts[ord.id] ?? ''}
+                    onChange={(e) =>
+                      setChatDrafts((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                    }
+                    placeholder="Ustaya / marketə mesaj yazın..."
+                    className="flex-1 min-h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="courier-chat-send-btn"
+                    className="min-h-9 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Send className="w-3 h-3" />
+                    <span>{t('common.send')}</span>
+                  </button>
+                </form>
+
                 {ord.jobCoords && (
                   <a
                     href={wazeUrl}
                     target="_blank"
                     rel="noreferrer"
                     onClick={(e) => openExternalNavigationLink(e, wazeNative, wazeUrl)}
-                    className="w-full min-h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full min-h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Navigation className="w-4 h-4" />
-                    <span>{t('deliv.openWaze')}</span>
+                    <span>Waze</span>
                   </a>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = completeMaterialDelivery(ord.id);
-                    onOrdersUpdated(next);
-                    onShowToast(`Sifariş #${ord.jobNumber} ustaya çatdırıldı!`);
-                  }}
-                  className="w-full min-h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>{t('deliv.markDelivered')}</span>
-                </button>
+                {ord.status === 'dispatched' ? (
+                  <button
+                    type="button"
+                    data-testid="courier-handover-btn"
+                    onClick={() => {
+                      const next = completeMaterialDelivery(ord.id);
+                      onOrdersUpdated(next);
+                      onShowToast(
+                        `Sifariş #${ord.jobNumber} təhvil verildi! Ustanın təsdiqi gözlənilir.`
+                      );
+                    }}
+                    className="w-full min-h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Təhvil verdim</span>
+                  </button>
+                ) : (
+                  <div
+                    data-testid="courier-handed-over-badge"
+                    className="w-full min-h-10 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Təhvil verildi — Ustanın təsdiqi gözlənilir</span>
+                  </div>
+                )}
               </div>
             );
           })
         )}
       </div>
+
+      {showEnlargedQr && (
+        <ModalSheet
+          onClose={() => setShowEnlargedQr(false)}
+          title={`Kuryer QR · ${courierSession.courierName}`}
+          panelClassName="max-w-xs border-sky-300 dark:border-sky-700"
+        >
+          <div data-testid="courier-qr-enlarged-modal" className="p-4 flex flex-col items-center gap-3">
+            <QrCodeSvg value={courierSession.qrCode} size={230} />
+            <p className="font-mono text-sm font-extrabold text-sky-700 dark:text-sky-300">
+              {courierSession.qrCode}
+            </p>
+            <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
+              Bu QR kod daimi olaraq hesabınıza bağlıdır. Market bu kodu skan etdikdən sonra malı
+              götürə bilərsiniz.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowEnlargedQr(false)}
+              className="w-full min-h-10 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+        </ModalSheet>
+      )}
     </div>
   );
 }

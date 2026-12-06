@@ -64,6 +64,39 @@ export function buildWorkLifeNotifications(params: {
       ctaLabel: 'Xəritədə Aç',
     });
 
+    if (job.withdrawnAtIso && job.lastWithdrawnWorkerName) {
+      list.push({
+        id: `notif-withdrawn-${job.id}-${job.withdrawnAtIso}`,
+        category: 'job',
+        title: `Usta sifarişdən imtina etdi · #${job.jobNumber}`,
+        summary: `${job.lastWithdrawnWorkerName} təsdiqlənmiş işdən imtina etdi. Elan yenidən xəritəyə açıldı.`,
+        details: [
+          `Elan: #${job.jobNumber} — ${job.title}`,
+          `İmtina edən usta: ${job.lastWithdrawnWorkerName}`,
+          `Status: Yenidən xəritədə açıqdır`,
+        ],
+        timeIso: job.withdrawnAtIso,
+        target: { tab: 'map' },
+        ctaLabel: 'Xəritədə Aç',
+      });
+    }
+
+    if (job.status === 'completed' && !job.workerRatingGiven) {
+      list.push({
+        id: `notif-rate-${job.id}`,
+        category: 'job',
+        title: `Ulduz dəyərləndirməsi gözlənilir · #${job.jobNumber}`,
+        summary: 'İş tamamlandı! Ustaya 1–5 ulduz və rəy verin.',
+        details: [
+          `Elan: #${job.jobNumber} — ${job.title}`,
+          'İşverən panelindən ustaya ulduz verə bilərsiniz.',
+        ],
+        timeIso: job.completedAtIso || job.createdAtIso,
+        target: { tab: 'map' },
+        ctaLabel: 'Dəyərləndir',
+      });
+    }
+
     for (const res of job.reservations) {
       const statusText =
         res.status === 'approved'
@@ -94,14 +127,16 @@ export function buildWorkLifeNotifications(params: {
     const deliveryLabel = ord.deliveryMethod === 'pickup' ? 'Özüm götürəcəm' : 'Çatdırılma';
     const orderStatusLabel =
       ord.status === 'delivered'
-        ? 'Təhvil verildi'
-        : ord.status === 'dispatched'
-          ? 'Yoldadır / Göndərildi'
-          : ord.status === 'employer_approved'
-            ? 'Market təsdiqlədi (Hazırlanır)'
-            : ord.status === 'rejected'
-              ? 'İmtina edildi'
-              : 'Market təsdiqi gözlənilir';
+        ? 'Təhvil verildi (Usta təsdiqlədi)'
+        : ord.status === 'courier_delivered'
+          ? 'Kuryer təhvil verdi — Ustanın təsdiqi gözlənilir'
+          : ord.status === 'dispatched'
+            ? 'Yoldadır / Göndərildi'
+            : ord.status === 'employer_approved'
+              ? 'Market təsdiqlədi (Hazırlanır)'
+              : ord.status === 'rejected'
+                ? 'İmtina edildi'
+                : 'Market təsdiqi gözlənilir';
 
     list.push({
       id: `notif-ord-${ord.id}-${ord.status}`,

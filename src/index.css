@@ -143,9 +143,29 @@
   border-style: solid;
 }
 
+@keyframes wlAlertBlink {
+  0%, 100% {
+    background-color: #E11D48;
+    color: #FFFFFF;
+    border-color: #BE123C;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.35);
+  }
+  50% {
+    background-color: #F59E0B;
+    color: #0F172A;
+    border-color: #D97706;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45);
+  }
+}
+
+.wl-alert-blink {
+  animation: wlAlertBlink 0.95s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wl-radar-ring,
-  .wl-arrived-blink {
+  .wl-arrived-blink,
+  .wl-alert-blink {
     animation: none !important;
   }
 }

@@ -312,7 +312,13 @@ export function getTodayCourierAcceptedCount(
   }).length;
   const acceptedDeliveries = orders.filter((o) => {
     if (o.deliveryMethod === 'pickup') return false;
-    if (o.status !== 'dispatched' && o.status !== 'delivered') return false;
+    if (
+      o.status !== 'dispatched' &&
+      o.status !== 'courier_delivered' &&
+      o.status !== 'delivered'
+    ) {
+      return false;
+    }
     const dateStr = (o.qrScannedAtIso || o.createdAtIso || '').slice(0, 10);
     return dateStr === todayKey;
   }).length;

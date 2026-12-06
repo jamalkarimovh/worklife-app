@@ -305,6 +305,61 @@ export function cancelJobListing(jobId: string, employerUid: string): JobListing
   return jobs;
 }
 
+export function verifyJobHandoverPin(
+  jobId: string,
+  enteredPin: string,
+  actorUid: string
+): boolean {
+  const current = loadJobs();
+  const target = current.find((j) => j.id === jobId);
+  if (!target || target.status === 'completed') return false;
+  if (target.handoverPin !== enteredPin.trim()) {
+    emitTelemetryEvent({
+      category: 'security',
+      eventType: 'PIN_VERIFICATION_FAILED',
+      actorUid,
+      targetId: jobId,
+      tenantId: target.tenantId,
+    });
+    return false;
+  }
+  return true;
+}
+
+export function workerWithdrawFromJob(
+  jobId: string,
+  workerId: string,
+  workerName: string
+): JobListing[] {
+  const nowIso = new Date().toISOString();
+  const jobs = loadJobs().map((job) => {
+    if (job.id !== jobId) return job;
+    const remainingApproved = (job.approvedWorkerIds ?? []).filter((id) => id !== workerId);
+    const nextSelected = remainingApproved[0] ?? null;
+    const stillAssigned = Boolean(job.isCrewJob && remainingApproved.length >= (job.requiredWorkers ?? 1));
+    return {
+      ...job,
+      status: stillAssigned ? ('assigned' as const) : ('open' as const),
+      selectedWorkerId: nextSelected,
+      approvedWorkerIds: remainingApproved,
+      lastWithdrawnWorkerName: sanitizeText(workerName, 80),
+      withdrawnAtIso: nowIso,
+      reservations: job.reservations.map((r) =>
+        r.workerId === workerId ? { ...r, status: 'rejected' as const } : r
+      ),
+    };
+  });
+
+  saveJobs(jobs);
+  recordAuditEvent({
+    actorUid: workerId,
+    action: 'WORKER_WITHDREW_JOB',
+    targetId: jobId,
+    summary: `Worker ${sanitizeText(workerName, 80)} withdrew from job ${jobId}`,
+  });
+  return jobs;
+}
+
 export function completeJobWithPin(
   jobId: string,
   enteredPin: string,
@@ -354,8 +409,9 @@ export function completeJobWithPin(
     });
   }
 
+  const nowIso = new Date().toISOString();
   const updated = current.map((j) =>
-    j.id === jobId ? { ...j, status: 'completed' as const } : j
+    j.id === jobId ? { ...j, status: 'completed' as const, completedAtIso: nowIso } : j
   );
   saveJobs(updated);
 

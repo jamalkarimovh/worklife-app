@@ -29,6 +29,8 @@ import {
   reserveJobByWorker,
   subscribeWorkLifeState,
   toggleJobShowMarkets,
+  verifyJobHandoverPin,
+  workerWithdrawFromJob,
   type CourierCallout,
   type JobListing,
   type MarketPromotion,
@@ -66,6 +68,8 @@ interface CustomWorkLifeMapProps {
   defaultPosition?: Coordinates;
   peerPosition?: Coordinates;
   peerLabel?: string;
+  focusedMarketOrderId?: string | null;
+  onClearFocusedMarketOrder?: () => void;
   onSelectProfession: (p: ProfessionId | 'all') => void;
   onJobsChanged: (next: JobListing[]) => void;
   onShowToast: (msg: string) => void;
@@ -76,6 +80,8 @@ export function CustomWorkLifeMap({
   jobs,
   selectedProfession,
   defaultPosition,
+  focusedMarketOrderId,
+  onClearFocusedMarketOrder,
   onSelectProfession,
   onJobsChanged,
   onShowToast,
@@ -203,7 +209,9 @@ export function CustomWorkLifeMap({
   const courierDispatchedOrders = useMemo(
     () =>
       marketOrders.filter(
-        (o) => o.status === 'dispatched' && o.deliveryMethod !== 'pickup'
+        (o) =>
+          (o.status === 'dispatched' || o.status === 'courier_delivered') &&
+          o.deliveryMethod !== 'pickup'
       ),
     [marketOrders]
   );
@@ -333,7 +341,11 @@ export function CustomWorkLifeMap({
           workerPin.addTo(layers.jobsLayer);
         }
 
-        if (marketLayer === 'deliveries' && ord.status === 'dispatched' && ord.courierCoords) {
+        if (
+          marketLayer === 'deliveries' &&
+          (ord.status === 'dispatched' || ord.status === 'courier_delivered') &&
+          ord.courierCoords
+        ) {
           L.marker([ord.courierCoords.lat, ord.courierCoords.lng], {
             icon: createCourierLivePinIcon(ord.courierName || 'Kuryer'),
             zIndexOffset: 550,
@@ -690,6 +702,7 @@ export function CustomWorkLifeMap({
   }
 
   if (isMarket) {
+    const activeMarketWorkerOrderId = focusedMarketOrderId ?? selectedMarketWorkerOrderId;
     return (
       <MarketMapView
         accountMarketName={account?.marketName}
@@ -704,8 +717,12 @@ export function CustomWorkLifeMap({
         marketLayer={marketLayer}
         onChangeMarketLayer={setMarketLayer}
         selectedStoreId={selectedStoreId}
-        selectedMarketWorkerOrderId={selectedMarketWorkerOrderId}
-        onCloseSelectedWorkerOrder={() => setSelectedMarketWorkerOrderId(null)}
+        selectedMarketWorkerOrderId={activeMarketWorkerOrderId}
+        onSelectWorkerOrder={(orderId) => setSelectedMarketWorkerOrderId(orderId)}
+        onCloseSelectedWorkerOrder={() => {
+          setSelectedMarketWorkerOrderId(null);
+          onClearFocusedMarketOrder?.();
+        }}
         jobs={jobs}
         marketPromos={marketPromos}
         onPromosUpdated={setMarketPromos}
@@ -742,6 +759,7 @@ export function CustomWorkLifeMap({
       currentUid={currentUid}
       currentName={currentName}
       avatarUrl={account?.avatarUrl}
+      workerRating={account?.rating}
       contactPhone={contactPhone}
       whatsappPhone={whatsappPhone}
       email={email}
@@ -804,6 +822,8 @@ export function CustomWorkLifeMap({
           workerName: currentName,
           workerPhone: contactPhone,
           workerProfession: job.professionId,
+          workerRating: account?.rating,
+          workerAvatarUrl: account?.avatarUrl,
           employerName: job.employerName,
           jobAddress: job.exactAddressNote,
           jobCoords: job.exactCoords,
@@ -816,6 +836,13 @@ export function CustomWorkLifeMap({
         });
         setMarketOrders(next);
         onShowToast(`${storeName} mağazasına sifariş göndərildi`);
+      }}
+      onVerifyPin={(jobId, pin) => verifyJobHandoverPin(jobId, pin, currentUid)}
+      onWithdrawJob={(jobId) => {
+        const next = workerWithdrawFromJob(jobId, currentUid, currentName);
+        onJobsChanged(next);
+        setSelectedJobId(null);
+        onShowToast('Sifarişdən imtina etdiniz. İşəgötürənə bildiriş göndərildi.');
       }}
       onCompleteWithPin={(jobId, pin) => {
         const res = completeJobWithPin(jobId, pin, currentUid);

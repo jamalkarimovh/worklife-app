@@ -187,9 +187,9 @@ export const azTranslations = {
   'map.reserveBtn': 'Rezerv et',
   'map.reservedWaiting': 'Sorğu göndərildi • İşəgötürənin seçimi gözlənilir',
   'map.approvedBadge': 'Sifariş sizə təsdiqləndi!',
-  'map.boltBtn': 'Bolt ilə get',
+  'map.boltBtn': 'Bolt',
   'map.boltSub': 'Ünvan koordinatı kopyalanır və Bolt açılır',
-  'map.uberBtn': 'Uber ilə get',
+  'map.uberBtn': 'Uber',
   'map.uberSub': 'Gediş nöqtəsi avtomatik doldurulur',
   'map.copiedToast': 'Ünvan koordinatı kopyalandı',
   'map.transitTitle': 'Ünvana gedən marşrut və metro nömrələri',
@@ -201,7 +201,9 @@ export const azTranslations = {
   'map.noJobsInRadius': 'Seçilmiş radius daxilində açıq elan tapılmadı. Radiusu artırın.',
   'map.workerOfflineHint': 'Elanları görmək üçün Onlayn rejimini aktivləşdirin.',
   'map.cargoOnWay': 'Malı gətirən karqo yoldadır — Gör',
-  'map.confirmMaterialReceived': 'Malı təhvil aldım',
+  'map.confirmMaterialReceived': 'Təhvil aldım',
+  'map.withdrawBtn': 'İmtina',
+  'map.finishJobBtn': 'İşi bitir',
 
   // Employer
   'emp.createTitle': 'Yeni iş elanı paylaş',
@@ -238,8 +240,8 @@ export const azTranslations = {
   'mkt.scanQrDispatch': 'QR Skan ilə Yola Sal',
   'mkt.noActiveOrders': 'Hazırda uyğun material sifarişi yoxdur.',
   'deliv.dailyLimit': 'Günlük Kuryer Limiti',
-  'deliv.openWaze': 'Ünvana Waze proqramı ilə davam et',
-  'deliv.markDelivered': 'Ünvana Çatdırıldı',
+  'deliv.openWaze': 'Waze',
+  'deliv.markDelivered': 'Təhvil verdim',
 
   // Notifications
   'notif.heading': 'Bildirişlər',
@@ -273,10 +275,13 @@ export const azTranslations = {
   'pay.chainBroken': 'Zəncirdə Uyğunsuzluq Aşkarlandı',
 
   // Real-time Chat, Company B2B & Play Compliance
-  'chat.openBtn': 'Proqram içi Çat',
+  'chat.openBtn': 'Çat',
+  'chat.hubTitle': 'Mesajlar və Canlı Çat',
+  'chat.noThreads': 'Aktiv sifariş çatı yoxdur.',
   'chat.modalTitle': 'Sifariş üzrə Canlı Çat',
   'chat.placeholder': 'Mesaj yazın...',
   'chat.empty': 'Hələ mesaj yoxdur. İlk mesajı göndərin.',
+  'emp.rateBtn': 'Təsdiqlə',
   'company.heading': 'Şirkətlər (B2B) və Sənəd Dövrüyyəsi',
   'company.subheading': 'VÖEN, Vakansiya, e-Qaimə (SİMA/ASAN), ƏMAS və BigEye/AI Nəzarət Qatı',
   'company.tabProfile': 'Şirkət / VÖEN',

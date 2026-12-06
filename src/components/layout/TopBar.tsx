@@ -1,13 +1,20 @@
-import { ArrowLeft, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Moon, Sun } from 'lucide-react';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { useTheme } from '../../core/theme.tsx';
 
 interface TopBarProps {
   pendingReservationsCount: number;
+  unreadChatCount?: number;
+  onOpenChat?: () => void;
   onBack: () => void;
 }
 
-export function TopBar({ pendingReservationsCount, onBack }: TopBarProps) {
+export function TopBar({
+  pendingReservationsCount,
+  unreadChatCount = 0,
+  onOpenChat,
+  onBack,
+}: TopBarProps) {
   const { t } = useI18n();
   const { theme, toggleTheme } = useTheme();
 
@@ -40,6 +47,27 @@ export function TopBar({ pendingReservationsCount, onBack }: TopBarProps) {
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
+        {onOpenChat && (
+          <button
+            type="button"
+            data-testid="topbar-chat-btn"
+            onClick={onOpenChat}
+            aria-label={t('chat.openBtn')}
+            title={t('chat.openBtn')}
+            className="relative min-w-10 min-h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-teal-600 dark:text-teal-300 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <MessageSquare className="w-4 h-4" />
+            {unreadChatCount > 0 && (
+              <span
+                data-testid="topbar-chat-badge"
+                className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[9.5px] font-extrabold flex items-center justify-center"
+              >
+                {unreadChatCount > 99 ? '99+' : unreadChatCount}
+              </span>
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={toggleTheme}

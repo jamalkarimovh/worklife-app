@@ -9,6 +9,7 @@ interface ProfileHeaderCardProps {
   maskedPhone: string;
   email: string;
   copiedId: boolean;
+  completedJobsOverride?: number;
   onOpenAvatarModal: () => void;
   onCopyIdCode: () => void;
 }
@@ -19,6 +20,7 @@ export function ProfileHeaderCard({
   maskedPhone,
   email,
   copiedId,
+  completedJobsOverride,
   onOpenAvatarModal,
   onCopyIdCode,
 }: ProfileHeaderCardProps) {
@@ -100,7 +102,7 @@ export function ProfileHeaderCard({
       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
         <div>
           <p className="font-mono text-sm font-extrabold text-slate-900 dark:text-white">
-            {account.completedJobs}
+            {completedJobsOverride ?? account.completedJobs}
           </p>
           <p className="text-[10px] text-slate-500">{t('profile.completedJobs')}</p>
         </div>

@@ -1,11 +1,15 @@
-import { ArrowRight, Building2, Store, Wrench } from 'lucide-react';
-import type { PortalId } from '../../core/countryConfig.ts';
+import { ArrowRight, Building2, MapPin, MessageCircle, Store, Wrench } from 'lucide-react';
+import { getActiveCountry, type Coordinates, type PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
-import type {
-  JobListing,
-  MaterialOrder,
-  ProfessionId,
+import { calculateDistanceKm } from '../../services/mobilityService.ts';
+import {
+  MARKET_STORES,
+  createMaterialOrder,
+  type JobListing,
+  type MaterialOrder,
+  type ProfessionId,
 } from '../../services/worklifeStore.ts';
+import { useAuth } from '../auth/AuthModule.tsx';
 import { CompanyB2BModule } from '../company/CompanyB2BModule.tsx';
 import { MarketModule } from '../market/MarketModule.tsx';
 import { ProfessionsModule } from '../professions/ProfessionsModule.tsx';
@@ -18,6 +22,7 @@ interface MenuScreenProps {
   activePortal: PortalId;
   jobs: JobListing[];
   orders: MaterialOrder[];
+  userCoords?: Coordinates;
   selectedProfession: ProfessionId | 'all';
   openCountsByProfession: Record<string, number>;
   onSelectProfession: (prof: ProfessionId | 'all') => void;
@@ -32,6 +37,7 @@ export function MenuScreen({
   activePortal,
   jobs,
   orders,
+  userCoords,
   selectedProfession,
   openCountsByProfession,
   onSelectProfession,
@@ -40,6 +46,7 @@ export function MenuScreen({
   onShowToast,
 }: MenuScreenProps) {
   const { t } = useI18n();
+  const { account, contactPhone } = useAuth();
 
   if (subView === 'markets') {
     return (
@@ -137,6 +144,23 @@ export function MenuScreen({
     },
   ];
 
+  const currentUid = account?.uid ?? 'demo_worker_01';
+  const currentName = account?.displayName ?? 'Usta';
+  const approvedMarketJob = jobs.find(
+    (j) =>
+      j.status === 'assigned' &&
+      j.showMarketsToWorker !== false &&
+      (j.selectedWorkerId === currentUid ||
+        j.approvedWorkerIds?.includes(currentUid) ||
+        j.reservations.some((r) => r.workerId === currentUid && r.status === 'approved'))
+  );
+  const originCoords =
+    approvedMarketJob?.exactCoords ?? userCoords ?? getActiveCountry().defaultCenter;
+  const nearbyMarkets = MARKET_STORES.map((store) => ({
+    store,
+    distKm: calculateDistanceKm(originCoords, store.coords),
+  })).sort((a, b) => a.distKm - b.distKm);
+
   return (
     <div className="p-4 space-y-4">
       <div className="space-y-1">
@@ -145,6 +169,97 @@ export function MenuScreen({
         </h1>
         <p className="text-xs text-slate-600 dark:text-slate-400">{t('menu.subheading')}</p>
       </div>
+
+      {activePortal === 'worker' && approvedMarketJob && (
+        <div
+          data-testid="menu-nearby-markets"
+          className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Store className="w-4 h-4 text-amber-600 shrink-0" />
+              <h2 className="font-display text-xs font-extrabold text-amber-950 dark:text-amber-200 truncate">
+                Yaxınlıqdakı Marketlər (#{approvedMarketJob.jobNumber})
+              </h2>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold shrink-0">
+              {nearbyMarkets.length}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {nearbyMarkets.map(({ store, distKm }) => {
+              const formattedDist =
+                distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`;
+              const existingOrder = orders.find(
+                (o) =>
+                  o.jobId === approvedMarketJob.id &&
+                  o.storeId === store.id &&
+                  o.status !== 'rejected'
+              );
+              return (
+                <div
+                  key={store.id}
+                  data-testid={`menu-market-item-${store.id}`}
+                  className="p-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-amber-200/80 dark:border-slate-700 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      {store.name}
+                    </p>
+                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
+                      <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                      <span className="truncate">{store.address}</span>
+                    </p>
+                    <p className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                      Məsafə: {formattedDist} · ~{store.deliveryMinutes} dəq
+                    </p>
+                  </div>
+
+                  {existingOrder ? (
+                    <span className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-bold shrink-0">
+                      {existingOrder.status === 'requested' ? 'Göndərildi' : 'Təsdiqləndi'}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`menu-market-contact-${store.id}`}
+                      onClick={() => {
+                        const next = createMaterialOrder({
+                          jobId: approvedMarketJob.id,
+                          jobNumber: approvedMarketJob.jobNumber,
+                          storeId: store.id,
+                          storeName: store.name,
+                          workerName: currentName,
+                          workerPhone: contactPhone,
+                          workerProfession: approvedMarketJob.professionId,
+                          workerRating: account?.rating,
+                          workerAvatarUrl: account?.avatarUrl,
+                          employerName: approvedMarketJob.employerName,
+                          jobAddress: approvedMarketJob.exactAddressNote,
+                          jobCoords: approvedMarketJob.exactCoords,
+                          itemsSummary: 'Usta ilə ilkin əlaqə — material siyahısı hazırlanır',
+                          totalAmount: 25,
+                          deliveryMethod: 'delivery',
+                          paymentMethod: 'cash',
+                          workerConfirmed: true,
+                          actorUid: currentUid,
+                        });
+                        onOrdersChanged(next);
+                        onShowToast(`${store.name} marketinə əlaqə bildirişi göndərildi!`);
+                      }}
+                      className="min-h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Əlaqə</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-2.5">
         {cards.map((c) => {

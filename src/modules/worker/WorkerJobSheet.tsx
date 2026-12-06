@@ -38,6 +38,8 @@ interface WorkerJobSheetProps {
     paymentMethod: 'wallet' | 'm10' | 'gpay' | 'card' | 'cash'
   ) => void;
   onCompleteWithPin: (jobId: string, pin: string) => boolean;
+  onVerifyPin?: (jobId: string, pin: string) => boolean;
+  onWithdrawJob?: (jobId: string) => void;
   onClose?: () => void;
 }
 
@@ -51,6 +53,8 @@ export function WorkerJobSheet({
   onReserve,
   onSendMaterialOrder,
   onCompleteWithPin,
+  onVerifyPin,
+  onWithdrawJob,
   onClose,
 }: WorkerJobSheetProps) {
   const { t } = useI18n();
@@ -76,7 +80,9 @@ export function WorkerJobSheet({
     myReservation?.status === 'approved';
   const etaMinutes = durationMinutes ?? estimateRideMinutes(distanceKm);
   const activeCargoOrders = jobOrders.filter(
-    (o) => o.status === 'dispatched' && o.deliveryMethod !== 'pickup'
+    (o) =>
+      (o.status === 'dispatched' || o.status === 'courier_delivered') &&
+      o.deliveryMethod !== 'pickup'
   );
 
   const handleConfirmReceived = (orderId: string) => {
@@ -93,6 +99,7 @@ export function WorkerJobSheet({
           isApprovedForMe={isApprovedForMe}
           myReservation={myReservation}
           onReserve={onReserve}
+          onWithdrawJob={onWithdrawJob}
           onClose={onClose}
         />
       )}
@@ -132,8 +139,10 @@ export function WorkerJobSheet({
           />
 
           <WorkerHandoverPinForm
+            key={job.id}
             jobId={job.id}
             demoPinHint={job.handoverPin}
+            onVerifyPin={onVerifyPin}
             onCompleteWithPin={onCompleteWithPin}
           />
         </div>

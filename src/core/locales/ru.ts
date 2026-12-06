@@ -239,8 +239,8 @@ export const ruTranslations: Record<TranslationKey, string> = {
   'mkt.scanQrDispatch': 'Скан QR и отправка',
   'mkt.noActiveOrders': 'Нет подходящих заказов материалов.',
   'deliv.dailyLimit': 'Дневной лимит курьера',
-  'deliv.openWaze': 'Продолжить к адресу в Waze',
-  'deliv.markDelivered': 'Доставлено на объект',
+  'deliv.openWaze': 'Waze',
+  'deliv.markDelivered': 'Передал заказ',
 
   // Notifications
   'notif.heading': 'Уведомления',
@@ -274,10 +274,15 @@ export const ruTranslations: Record<TranslationKey, string> = {
   'pay.chainBroken': 'Нарушение целостности цепочки',
 
   // Real-time Chat, Company B2B & Play Compliance
-  'chat.openBtn': 'Чат в приложении',
+  'map.withdrawBtn': 'Отказаться',
+  'map.finishJobBtn': 'Завершить',
+  'chat.openBtn': 'Чат',
+  'chat.hubTitle': 'Сообщения и чат',
+  'chat.noThreads': 'Нет активных чатов по заказам.',
   'chat.modalTitle': 'Живой чат по заказу',
   'chat.placeholder': 'Напишите сообщение...',
   'chat.empty': 'Сообщений пока нет. Отправьте первое сообщение.',
+  'emp.rateBtn': 'Оценить',
   'company.heading': 'Компании (B2B) и документооборот',
   'company.subheading': 'ВОЕН, Вакансии, e-Qaimə (SİMA/ASAN), ƏMAS и слой BigEye/AI',
   'company.tabProfile': 'Компания / ВОЕН',

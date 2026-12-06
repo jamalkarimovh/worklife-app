@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, LogOut, Star } from 'lucide-react';
 import type { PortalId } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
+import { loadJobs, subscribeWorkLifeState } from '../../../services/worklifeStore.ts';
 import { copyTextToClipboard } from '../../../shared/utils/clipboard.ts';
 import { useAuth } from '../../auth/AuthModule.tsx';
 import { AvatarActionModal } from './AvatarActionModal.tsx';
@@ -44,8 +45,23 @@ export function ProfileScreen({
   const [showAvatarActionModal, setShowAvatarActionModal] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   const [pendingSubTier, setPendingSubTier] = useState<PendingSubscriptionTarget | null>(null);
+  const [jobsVersion, setJobsVersion] = useState(0);
   const pickersRef = useRef<{ openGallery: () => void; openCamera: () => void } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return subscribeWorkLifeState(() => setJobsVersion((v) => v + 1));
+  }, []);
+
+  const completedWorkerJobs = useMemo(() => {
+    void jobsVersion;
+    if (!account) return [];
+    return loadJobs().filter(
+      (j) =>
+        j.status === 'completed' &&
+        (j.selectedWorkerId === account.uid || j.approvedWorkerIds?.includes(account.uid))
+    );
+  }, [account, jobsVersion]);
 
   if (!account) return null;
 
@@ -83,9 +99,69 @@ export function ProfileScreen({
         maskedPhone={maskedPhone}
         email={email}
         copiedId={copiedId}
+        completedJobsOverride={
+          activePortal === 'worker'
+            ? Math.max(account.completedJobs, completedWorkerJobs.length)
+            : undefined
+        }
         onOpenAvatarModal={() => setShowAvatarActionModal(true)}
         onCopyIdCode={() => void handleCopyIdCode()}
       />
+
+      {activePortal === 'worker' && (
+        <div
+          data-testid="worker-completed-history"
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2.5"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>Bitirdiyim İşlər</span>
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono font-bold">
+              {completedWorkerJobs.length}
+            </span>
+          </div>
+
+          {completedWorkerJobs.length === 0 ? (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Tamamlanmış iş hələ yoxdur. İş bitdikdə burada əks olunacaq.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {completedWorkerJobs.map((job) => {
+                const earnedStars =
+                  job.workerRatings?.[account.uid]?.stars ?? job.workerRatingGiven;
+                return (
+                  <div
+                    key={job.id}
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 dark:text-white truncate">
+                        #{job.jobNumber} · {job.title}
+                      </p>
+                      <p className="text-[10.5px] text-slate-500 truncate">
+                        {job.exactAddressNote} · {job.price} {job.currencySymbol}
+                      </p>
+                    </div>
+                    {earnedStars ? (
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+                        <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                        <span>{earnedStars}</span>
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                        Bitdi
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <PersonalDetailsForm
         key={`${account.uid}:${account.roleProfilesSyncedAtIso ?? ''}:${account.avatarUrl ?? ''}`}

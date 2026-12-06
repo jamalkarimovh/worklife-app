@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import L from 'leaflet';
 import type { Coordinates } from '../../../core/countryConfig.ts';
-
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+import { createBakuCanvasTileLayer } from '../bakuFallbackTileLayer.ts';
 
 export interface MapLayerHandles {
   userLayer: L.LayerGroup;
@@ -22,7 +21,7 @@ export function useLeafletMap(params: {
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<MapLayerHandles | null>(null);
-  const tileRef = useRef<L.TileLayer | null>(null);
+  const tileRef = useRef<L.GridLayer | null>(null);
   const pickingRef = useRef(pickingBoltLocation);
   const onPickedRef = useRef(onPickedCenterChange);
 
@@ -41,7 +40,8 @@ export function useLeafletMap(params: {
       attributionControl: false,
     });
 
-    const tileLayer = L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(map);
+    // Local Baku Canvas vector map (no external API key required, instant offline/online rendering)
+    const tileLayer = createBakuCanvasTileLayer().addTo(map);
     const userLayer = L.layerGroup().addTo(map);
     const jobsLayer = L.layerGroup().addTo(map);
     const marketsLayer = L.layerGroup().addTo(map);

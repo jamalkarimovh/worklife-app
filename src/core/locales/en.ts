@@ -239,8 +239,8 @@ export const enTranslations: Record<TranslationKey, string> = {
   'mkt.scanQrDispatch': 'Scan QR & Dispatch',
   'mkt.noActiveOrders': 'No matching material orders yet.',
   'deliv.dailyLimit': 'Daily Courier Limit',
-  'deliv.openWaze': 'Continue to address in Waze',
-  'deliv.markDelivered': 'Mark Delivered',
+  'deliv.openWaze': 'Waze',
+  'deliv.markDelivered': 'Handed Over',
 
   // Notifications
   'notif.heading': 'Notifications',
@@ -274,10 +274,15 @@ export const enTranslations: Record<TranslationKey, string> = {
   'pay.chainBroken': 'Hash Chain Tamper Alert',
 
   // Real-time Chat, Company B2B & Play Compliance
-  'chat.openBtn': 'In-App Chat',
+  'map.withdrawBtn': 'Withdraw',
+  'map.finishJobBtn': 'Finish Job',
+  'chat.openBtn': 'Chat',
+  'chat.hubTitle': 'Messages & Live Chat',
+  'chat.noThreads': 'No active order chats yet.',
   'chat.modalTitle': 'Live Order Chat',
   'chat.placeholder': 'Write a message...',
   'chat.empty': 'No messages yet. Start the conversation.',
+  'emp.rateBtn': 'Submit Rating',
   'company.heading': 'Companies (B2B) & Compliance Hub',
   'company.subheading': 'VÖEN, Vacancies, e-Qaimə (SİMA/ASAN), ƏMAS & BigEye/AI Readiness',
   'company.tabProfile': 'Company / VÖEN',

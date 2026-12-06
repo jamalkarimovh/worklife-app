@@ -158,14 +158,32 @@ export function WorkerCargoModal({
                 </button>
               </form>
 
-              <button
-                type="button"
-                onClick={() => onConfirmReceived(ord.id)}
-                className="w-full min-h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{t('map.confirmMaterialReceived')}</span>
-              </button>
+              {(() => {
+                const canConfirm = ord.status === 'courier_delivered' || ord.deliveryMethod === 'pickup';
+                return (
+                  <div className="space-y-1">
+                    {!canConfirm && (
+                      <p className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
+                        Kuryerin “Təhvil verdim” təsdiqi gözlənilir
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      data-testid={`cargo-confirm-received-${ord.id}`}
+                      disabled={!canConfirm}
+                      onClick={() => canConfirm && onConfirmReceived(ord.id)}
+                      className={`w-full min-h-10 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 ${
+                        canConfirm
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>{t('map.confirmMaterialReceived')}</span>
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

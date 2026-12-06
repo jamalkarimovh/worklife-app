@@ -43,6 +43,7 @@ interface WorkerMapViewProps {
   currentUid: string;
   currentName: string;
   avatarUrl?: string;
+  workerRating?: number;
   contactPhone: string;
   whatsappPhone: string;
   email: string;
@@ -76,6 +77,8 @@ interface WorkerMapViewProps {
     paymentMethod: 'wallet' | 'm10' | 'gpay' | 'card' | 'cash'
   ) => void;
   onCompleteWithPin: (jobId: string, pin: string) => boolean;
+  onVerifyPin?: (jobId: string, pin: string) => boolean;
+  onWithdrawJob?: (jobId: string) => void;
   onShowToast: (msg: string) => void;
   renderMapCanvas: () => React.ReactNode;
 }
@@ -83,6 +86,8 @@ interface WorkerMapViewProps {
 export function WorkerMapView({
   currentUid,
   currentName,
+  avatarUrl,
+  workerRating,
   contactPhone,
   userPos,
   isOnline,
@@ -106,6 +111,8 @@ export function WorkerMapView({
   onReserveJob,
   onSendMaterialOrder,
   onCompleteWithPin,
+  onVerifyPin,
+  onWithdrawJob,
   onShowToast,
   renderMapCanvas,
 }: WorkerMapViewProps) {
@@ -301,6 +308,7 @@ export function WorkerMapView({
             <button
               type="button"
               data-testid="worker-contact-market-btn"
+              aria-label="Marketlə Əlaqə"
               onClick={() => {
                 const updated = createMaterialOrder({
                   jobId: approvedJob.id,
@@ -310,6 +318,8 @@ export function WorkerMapView({
                   workerName: currentName,
                   workerPhone: contactPhone,
                   workerProfession: approvedJob.professionId,
+                  workerRating,
+                  workerAvatarUrl: avatarUrl,
                   employerName: approvedJob.employerName,
                   jobAddress: approvedJob.exactAddressNote,
                   jobCoords: approvedJob.exactCoords,
@@ -328,7 +338,7 @@ export function WorkerMapView({
               className="w-full min-h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Store className="w-4 h-4" />
-              <span>Marketlə Əlaqə</span>
+              <span>Əlaqə</span>
             </button>
           ) : existingMarketOrder.status === 'requested' ? (
             <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-2">
@@ -388,6 +398,8 @@ export function WorkerMapView({
             isEmployerView={false}
             onReserve={onReserveJob}
             onSendMaterialOrder={onSendMaterialOrder}
+            onVerifyPin={onVerifyPin}
+            onWithdrawJob={onWithdrawJob}
             onCompleteWithPin={onCompleteWithPin}
             onClose={() => onSelectJobId(null)}
           />
