@@ -1,0 +1,390 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import type { Coordinates, PortalId } from './core/countryConfig.ts';
+import { I18nProvider, useI18n } from './core/locales/i18n.tsx';
+import { ThemeProvider } from './core/theme.tsx';
+import { BottomNav, type MainTab } from './components/layout/BottomNav.tsx';
+import { TopBar } from './components/layout/TopBar.tsx';
+import { DualAndroidStage } from './components/ui/AndroidPhoneFrame.tsx';
+import { AuthProvider, AuthScreen, useAuth } from './modules/auth/AuthModule.tsx';
+import { CustomWorkLifeMap } from './modules/map/CustomWorkLifeMap.tsx';
+import {
+  AccountScreen,
+  MenuScreen,
+  type AccountSubView,
+  type MenuSubView,
+} from './modules/menu/MenuProfileModules.tsx';
+import {
+  NotificationsModule,
+  buildWorkLifeNotifications,
+  loadReadNotificationIds,
+  type NotificationTarget,
+} from './modules/notifications/NotificationsModule.tsx';
+import { HomeModule } from './modules/portals/HomeModule.tsx';
+import {
+  loadCourierCallouts,
+  loadJobs,
+  loadMarketOrders,
+  loadWallet,
+  subscribeWorkLifeState,
+  type CourierCallout,
+  type JobListing,
+  type MaterialOrder,
+  type ProfessionId,
+  type WalletState,
+} from './services/worklifeStore.ts';
+import { ErrorBoundary } from './shared/components/ErrorBoundary.tsx';
+import { NetworkStatusBanner } from './shared/components/NetworkStatusBanner.tsx';
+
+// Exact 5.0 km apart in Baku:
+// Employer (Nərimanov / Gənclik) <-> Worker (Yasamal / Elmlər)
+const EMPLOYER_COORDS: Coordinates = { lat: 40.4093, lng: 49.8671 };
+const WORKER_COORDS: Coordinates = { lat: 40.3768, lng: 49.8262 };
+const THIRD_DEVICE_COORDS: Coordinates = { lat: 40.3832, lng: 49.8985 };
+const FOURTH_DEVICE_COORDS: Coordinates = { lat: 40.3794, lng: 49.8481 };
+
+interface WorkspaceProps {
+  initialTab?: MainTab;
+  defaultPosition: Coordinates;
+  peerPosition?: Coordinates;
+  peerLabel?: string;
+}
+
+function WorkLifeWorkspace({
+  initialTab = 'home',
+  defaultPosition,
+  peerPosition,
+  peerLabel,
+}: WorkspaceProps) {
+  const { t } = useI18n();
+  const { account, setActivePortal, signOut } = useAuth();
+
+  const [activeTab, setActiveTab] = useState<MainTab>(initialTab);
+  const [tabHistory, setTabHistory] = useState<MainTab[]>([]);
+  const [menuSubView, setMenuSubView] = useState<MenuSubView>('hub');
+  const [accountSubView, setAccountSubView] = useState<AccountSubView>('hub');
+  const [selectedProfession, setSelectedProfession] = useState<ProfessionId | 'all'>('all');
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const [jobs, setJobs] = useState<JobListing[]>(() => loadJobs());
+  const [marketOrders, setMarketOrders] = useState<MaterialOrder[]>(() => loadMarketOrders());
+  const [callouts, setCallouts] = useState<CourierCallout[]>(() => loadCourierCallouts());
+  const [wallet, setWallet] = useState<WalletState>(() => loadWallet());
+  const [readVersion, setReadVersion] = useState(0);
+
+  const readNotifIds = useMemo(
+    () => {
+      void readVersion;
+      return loadReadNotificationIds(account?.uid);
+    },
+    [account?.uid, readVersion]
+  );
+
+  const syncAll = useCallback(() => {
+    setJobs(loadJobs());
+    setMarketOrders(loadMarketOrders());
+    setCallouts(loadCourierCallouts());
+    setWallet(loadWallet());
+    setReadVersion((v) => v + 1);
+  }, []);
+
+  useEffect(() => {
+    return subscribeWorkLifeState(syncAll);
+  }, [syncAll]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  }, []);
+
+  const navigateToTab = useCallback(
+    (next: MainTab) => {
+      if (next === activeTab) {
+        if (next === 'menu') setMenuSubView('hub');
+        if (next === 'profile') setAccountSubView('hub');
+        return;
+      }
+      setTabHistory((prev) => [...prev.slice(-12), activeTab]);
+      setActiveTab(next);
+    },
+    [activeTab]
+  );
+
+  const handleBack = useCallback(() => {
+    if (activeTab === 'menu' && menuSubView !== 'hub') {
+      setMenuSubView('hub');
+      return;
+    }
+    if (activeTab === 'profile' && accountSubView !== 'hub') {
+      setAccountSubView('hub');
+      return;
+    }
+    if (tabHistory.length > 0) {
+      const prevTab = tabHistory[tabHistory.length - 1];
+      setTabHistory((prev) => prev.slice(0, -1));
+      setActiveTab(prevTab);
+      return;
+    }
+    if (activeTab !== 'home') {
+      setActiveTab('home');
+      return;
+    }
+    signOut();
+  }, [activeTab, menuSubView, accountSubView, tabHistory, signOut]);
+
+  const openCountsByProfession = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const j of jobs) {
+      if (j.status === 'open') {
+        counts[j.professionId] = (counts[j.professionId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [jobs]);
+
+  const pendingReservationsCount = useMemo(
+    () =>
+      jobs.reduce(
+        (acc, j) =>
+          j.status === 'open'
+            ? acc + j.reservations.filter((r) => r.status === 'pending').length
+            : acc,
+        0
+      ),
+    [jobs]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () =>
+      buildWorkLifeNotifications({ jobs, marketOrders, callouts, wallet }).filter(
+        (n) => !readNotifIds.includes(n.id)
+      ).length,
+    [jobs, marketOrders, callouts, wallet, readNotifIds]
+  );
+
+  const menuBadgeCount = useMemo(
+    () =>
+      marketOrders.filter((o) => o.status === 'requested' || o.status === 'employer_approved')
+        .length,
+    [marketOrders]
+  );
+
+  if (!account) {
+    return (
+      <div
+        className={
+          Capacitor.isNativePlatform()
+            ? 'h-[100dvh] w-full overflow-y-auto overflow-x-hidden overscroll-y-contain'
+            : 'min-h-full w-full'
+        }
+      >
+        <AuthScreen />
+      </div>
+    );
+  }
+
+  const activePortal = (account.activePortal as PortalId) || 'worker';
+  const isNative = Capacitor.isNativePlatform();
+
+  return (
+    <div
+      className={
+        isNative
+          ? 'h-[100dvh] w-full max-w-full flex flex-col overflow-hidden bg-[#F8FAFC] dark:bg-[#0B1120] relative'
+          : 'min-h-full w-full flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120] relative'
+      }
+    >
+      <TopBar
+        pendingReservationsCount={activePortal === 'employer' ? pendingReservationsCount : 0}
+        onBack={handleBack}
+      />
+
+      <NetworkStatusBanner />
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="sticky top-14 z-50 mx-3 mt-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg text-center shrink-0"
+        >
+          {toast}
+        </div>
+      )}
+
+      <main
+        className={
+          isNative
+            ? 'flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain'
+            : 'flex-1 w-full'
+        }
+      >
+        <ErrorBoundary>
+          {activeTab === 'home' && (
+            <HomeModule
+              activePortal={activePortal}
+              onSelectPortal={(portal) => {
+                const res = setActivePortal(portal);
+                if (!res.ok) {
+                  showToast(res.error || t('portal.activateHint'));
+                  return;
+                }
+                if (portal !== 'market') {
+                  navigateToTab('map');
+                }
+              }}
+              onOpenMarkets={() => {
+                setMenuSubView('markets');
+                navigateToTab('menu');
+              }}
+            />
+          )}
+
+          {activeTab === 'map' && (
+            <CustomWorkLifeMap
+              activePortal={activePortal}
+              jobs={jobs}
+              selectedProfession={selectedProfession}
+              defaultPosition={defaultPosition}
+              peerPosition={peerPosition}
+              peerLabel={peerLabel}
+              onSelectProfession={setSelectedProfession}
+              onJobsChanged={setJobs}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeTab === 'notifications' && (
+            <NotificationsModule
+              jobs={jobs}
+              marketOrders={marketOrders}
+              callouts={callouts}
+              wallet={wallet}
+              onReadChanged={() => setReadVersion((v) => v + 1)}
+              onNavigateTarget={(target: NotificationTarget) => {
+                if (target.tab === 'map') {
+                  navigateToTab('map');
+                } else if (target.tab === 'menu') {
+                  setMenuSubView(target.subView);
+                  navigateToTab('menu');
+                } else if (target.tab === 'profile') {
+                  setAccountSubView(target.subView);
+                  navigateToTab('profile');
+                }
+              }}
+            />
+          )}
+
+          {activeTab === 'menu' && (
+            <MenuScreen
+              subView={menuSubView}
+              onChangeSubView={setMenuSubView}
+              activePortal={activePortal}
+              jobs={jobs}
+              orders={marketOrders}
+              selectedProfession={selectedProfession}
+              openCountsByProfession={openCountsByProfession}
+              onSelectProfession={setSelectedProfession}
+              onOrdersChanged={setMarketOrders}
+              onProceedToMap={() => navigateToTab('map')}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeTab === 'profile' && (
+            <AccountScreen
+              subView={accountSubView}
+              onChangeSubView={setAccountSubView}
+              activePortal={activePortal}
+              wallet={wallet}
+              onChangePortal={(portal) => {
+                const res = setActivePortal(portal);
+                if (!res.ok) {
+                  showToast(res.error || t('portal.activateHint'));
+                  return;
+                }
+                showToast(t('portal.switchedToast'));
+              }}
+              onShowToast={showToast}
+            />
+          )}
+        </ErrorBoundary>
+      </main>
+
+      <BottomNav
+        activeTab={activeTab}
+        onSelectTab={navigateToTab}
+        menuBadgeCount={menuBadgeCount}
+        notificationsBadgeCount={unreadNotificationsCount}
+      />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <I18nProvider>
+        <DualAndroidStage
+          leftPhone={
+            <AuthProvider instanceId="device_1" defaultPresetPortal="employer" allowMultiPortalDemo>
+              <WorkLifeWorkspace
+                initialTab="home"
+                defaultPosition={EMPLOYER_COORDS}
+                peerPosition={WORKER_COORDS}
+                peerLabel="Cihaz 2"
+              />
+            </AuthProvider>
+          }
+          rightPhone={
+            <AuthProvider instanceId="device_2" defaultPresetPortal="worker" allowMultiPortalDemo>
+              <WorkLifeWorkspace
+                initialTab="home"
+                defaultPosition={WORKER_COORDS}
+                peerPosition={EMPLOYER_COORDS}
+                peerLabel="Cihaz 1"
+              />
+            </AuthProvider>
+          }
+          thirdPhone={
+            <AuthProvider instanceId="device_3" defaultPresetPortal="market" allowMultiPortalDemo>
+              <WorkLifeWorkspace
+                initialTab="home"
+                defaultPosition={THIRD_DEVICE_COORDS}
+                peerPosition={EMPLOYER_COORDS}
+                peerLabel="Cihaz 1"
+              />
+            </AuthProvider>
+          }
+          fourthPhone={
+            <AuthProvider instanceId="device_4" defaultPresetPortal="delivery" allowMultiPortalDemo>
+              <WorkLifeWorkspace
+                initialTab="home"
+                defaultPosition={FOURTH_DEVICE_COORDS}
+                peerPosition={THIRD_DEVICE_COORDS}
+                peerLabel="Cihaz 3"
+              />
+            </AuthProvider>
+          }
+          nativeFallback={
+            <AuthProvider instanceId="native_android" defaultPresetPortal="worker" allowMultiPortalDemo>
+              <WorkLifeWorkspace
+                initialTab="home"
+                defaultPosition={EMPLOYER_COORDS}
+              />
+            </AuthProvider>
+          }
+        />
+      </I18nProvider>
+    </ThemeProvider>
+  );
+}

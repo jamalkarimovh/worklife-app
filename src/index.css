@@ -1,0 +1,169 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-wl-surface: #F8FAFC;
+  --color-wl-card: #FFFFFF;
+  --color-wl-surface-dark: #0B1120;
+  --color-wl-card-dark: #1E293B;
+  --color-wl-brand: #0D9488;
+  --color-wl-brand-strong: #0F766E;
+  --color-wl-employer: #4F46E5;
+  --color-wl-market: #D97706;
+  --color-wl-courier: #0284C7;
+  --color-wl-danger: #E11D48;
+
+  --radius-card: 1rem;
+  --radius-sheet: 1.25rem;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  html, body, #root {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+    min-height: 100dvh;
+  }
+
+  input, textarea, select {
+    color: #0F172A;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    pointer-events: auto !important;
+    touch-action: manipulation !important;
+  }
+
+  .dark input, .dark textarea, .dark select {
+    color: #F1F5F9;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: #94A3B8;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #0D9488;
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 9999px;
+  }
+
+  .wl-fixed-scroll {
+    scrollbar-gutter: stable;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes wlRadarPulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.85;
+  }
+  75% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+.wl-radar-ring {
+  animation: wlRadarPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes wlGreenYellowBlink {
+  0%, 100% {
+    background-color: #16A34A;
+    color: #FFFFFF;
+    border-color: #15803D;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35);
+  }
+  50% {
+    background-color: #FACC15;
+    color: #0F172A;
+    border-color: #EAB308;
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+  }
+}
+
+.wl-arrived-blink {
+  animation: wlGreenYellowBlink 0.9s ease-in-out infinite;
+  border-width: 1px;
+  border-style: solid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-radar-ring,
+  .wl-arrived-blink {
+    animation: none !important;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  background: #EEF2F6 !important;
+}
+
+.dark .leaflet-container {
+  background: #0F172A !important;
+}
+
+/* Custom calm minimalist WorkLife map tone (zero visual clutter) */
+.wl-map-light .leaflet-tile-pane {
+  filter: grayscale(72%) contrast(94%) brightness(105%);
+}
+
+.wl-map-dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(192deg) grayscale(55%) brightness(88%) contrast(95%);
+}

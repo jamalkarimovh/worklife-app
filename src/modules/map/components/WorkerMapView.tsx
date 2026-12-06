@@ -1,0 +1,443 @@
+import { useState, type FormEvent } from 'react';
+import {
+  Clock,
+  Crown,
+  MapPin,
+  MessageCircle,
+  PhoneCall,
+  Send,
+  Store,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import {
+  SUBSCRIPTION_TIERS,
+  type Coordinates,
+  type SubscriptionTierId,
+} from '../../../core/countryConfig.ts';
+import { useI18n } from '../../../core/locales/i18n.tsx';
+import type { RoadRouteResult } from '../../../services/mobilityService.ts';
+import { calculateDistanceKm } from '../../../services/mobilityService.ts';
+import {
+  MARKET_STORES,
+  createMaterialOrder,
+  sendMaterialOrderMessage,
+  type JobListing,
+  type MaterialDeliveryMethod,
+  type MaterialOrder,
+  type ProfessionId,
+} from '../../../services/worklifeStore.ts';
+import { buildSafeTelHref, buildSafeWhatsAppHref } from '../../../shared/utils/contactLinks.ts';
+import { PROFESSIONS_LIST } from '../../professions/ProfessionsModule.tsx';
+import { WorkerJobSheet } from '../../worker/WorkerJobSheet.tsx';
+
+export interface WorkerVisibleJobEntry {
+  job: JobListing;
+  displayCoords: Coordinates;
+  distanceKm: number;
+  isAssignedToMe: boolean;
+}
+
+interface WorkerMapViewProps {
+  currentUid: string;
+  currentName: string;
+  avatarUrl?: string;
+  contactPhone: string;
+  whatsappPhone: string;
+  email: string;
+  userPos: Coordinates;
+  isOnline: boolean;
+  onToggleOnline: () => void;
+  currentTier: SubscriptionTierId;
+  onSelectTier: (tier: SubscriptionTierId) => void;
+  radiusKm: number;
+  onChangeRadius: (km: number) => void;
+  selectedProfession: ProfessionId | 'all';
+  onSelectProfession: (p: ProfessionId | 'all') => void;
+  allOpenJobsCount: number;
+  workerVisibleEntries: WorkerVisibleJobEntry[];
+  activeEntry: WorkerVisibleJobEntry | null;
+  activeRoadRoute: RoadRouteResult | null;
+  onSelectJobId: (jobId: string | null) => void;
+  workerApprovedMarketJobs: JobListing[];
+  selectedWorkerMarketId: string | null;
+  onCloseSelectedMarket: () => void;
+  marketOrders: MaterialOrder[];
+  onOrdersUpdated: (next: MaterialOrder[]) => void;
+  onReserveJob: (job: JobListing, etaMin: number) => void;
+  onSendMaterialOrder: (
+    job: JobListing,
+    storeId: string,
+    storeName: string,
+    itemsSummary: string,
+    totalAmount: number,
+    deliveryMethod: MaterialDeliveryMethod,
+    paymentMethod: 'wallet' | 'm10' | 'gpay' | 'card' | 'cash'
+  ) => void;
+  onCompleteWithPin: (jobId: string, pin: string) => boolean;
+  onShowToast: (msg: string) => void;
+  renderMapCanvas: () => React.ReactNode;
+}
+
+export function WorkerMapView({
+  currentUid,
+  currentName,
+  contactPhone,
+  userPos,
+  isOnline,
+  onToggleOnline,
+  currentTier,
+  onSelectTier,
+  radiusKm,
+  onChangeRadius,
+  selectedProfession,
+  onSelectProfession,
+  allOpenJobsCount,
+  workerVisibleEntries,
+  activeEntry,
+  activeRoadRoute,
+  onSelectJobId,
+  workerApprovedMarketJobs,
+  selectedWorkerMarketId,
+  onCloseSelectedMarket,
+  marketOrders,
+  onOrdersUpdated,
+  onReserveJob,
+  onSendMaterialOrder,
+  onCompleteWithPin,
+  onShowToast,
+  renderMapCanvas,
+}: WorkerMapViewProps) {
+  const { t } = useI18n();
+  const [workerMaterialListDraft, setWorkerMaterialListDraft] = useState('');
+  const tierConfig = SUBSCRIPTION_TIERS[currentTier] ?? SUBSCRIPTION_TIERS.standart;
+
+  const selectedMarket = selectedWorkerMarketId
+    ? MARKET_STORES.find((s) => s.id === selectedWorkerMarketId)
+    : null;
+  const approvedJob = workerApprovedMarketJobs[0];
+  const canSeeMarkets = Boolean(approvedJob && approvedJob.showMarketsToWorker !== false);
+
+  const existingMarketOrder =
+    selectedMarket && approvedJob
+      ? marketOrders.find((o) => o.jobId === approvedJob.id && o.storeId === selectedMarket.id)
+      : undefined;
+
+  const handleSendMaterialDraft = (e: FormEvent) => {
+    e.preventDefault();
+    if (!existingMarketOrder || !workerMaterialListDraft.trim()) return;
+    const next = sendMaterialOrderMessage(
+      existingMarketOrder.id,
+      'worker',
+      `[Mal Siyahısı] ${workerMaterialListDraft.trim()}`
+    );
+    onOrdersUpdated(next);
+    setWorkerMaterialListDraft('');
+    onShowToast('Mal siyahısı marketə göndərildi!');
+  };
+
+  return (
+    <div className="space-y-3 pb-4">
+      {/* Profession Filter Chips */}
+      <div className="px-3 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button
+          type="button"
+          onClick={() => onSelectProfession('all')}
+          className={`min-h-8 px-3 rounded-full text-xs font-bold shrink-0 border transition-colors cursor-pointer ${
+            selectedProfession === 'all'
+              ? 'bg-slate-900 text-white border-slate-900 dark:bg-teal-600 dark:border-teal-600'
+              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+          }`}
+        >
+          {t('common.all')} ({allOpenJobsCount})
+        </button>
+        {PROFESSIONS_LIST.map((p) => {
+          const active = selectedProfession === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onSelectProfession(p.id)}
+              className={`min-h-8 px-3 rounded-full text-xs font-bold shrink-0 border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-teal-600 text-white border-teal-600'
+                  : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              {t(p.titleKey)}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Worker Online / Tier / Radius Control Card */}
+      <div className="mx-3 p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onToggleOnline}
+            className={`min-h-8 px-3 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              isOnline
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+            <span>{isOnline ? t('map.online') : t('map.offline')}</span>
+          </button>
+
+          <div className="flex items-center gap-1">
+            {(['standart', 'pro', 'ultra'] as SubscriptionTierId[]).map((tierId) => (
+              <button
+                key={tierId}
+                type="button"
+                onClick={() => onSelectTier(tierId)}
+                className={`min-h-7 px-2 rounded-lg text-[10px] font-bold uppercase border cursor-pointer ${
+                  currentTier === tierId
+                    ? 'bg-amber-500 text-slate-950 border-amber-500'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {tierId}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1">
+              <Crown className="w-3 h-3 text-amber-500" />
+              <span>
+                {t('map.radius')}: {tierConfig.isFullCity ? t('sub.fullCity') : `${radiusKm} km`}
+              </span>
+            </span>
+            <span className="text-teal-600 dark:text-teal-400">
+              {workerVisibleEntries.length} {t('map.jobsInArea')}
+            </span>
+          </div>
+          <input
+            type="range"
+            aria-label={t('map.radius')}
+            min={1}
+            max={tierConfig.radiusKm}
+            step={1}
+            value={Math.min(radiusKm, tierConfig.radiusKm)}
+            onChange={(e) => onChangeRadius(Number(e.target.value))}
+            className="w-full accent-teal-600 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      {renderMapCanvas()}
+
+      {/* Selected Market Card on Worker Map */}
+      {selectedMarket && canSeeMarkets && approvedJob && (
+        <div
+          data-testid="worker-selected-market-card"
+          className="mx-3 p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-amber-400 dark:border-amber-600 shadow-md space-y-2.5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Store className="w-4 h-4 text-amber-600 shrink-0" />
+                <p className="font-display text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                  {selectedMarket.name}
+                </p>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                <span>{selectedMarket.address}</span>
+              </p>
+              <p className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                İş ünvanına məsafə:{' '}
+                {calculateDistanceKm(approvedJob.exactCoords, selectedMarket.coords)} km · ~
+                {selectedMarket.deliveryMinutes} dəq
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onCloseSelectedMarket}
+              aria-label={t('common.close')}
+              className="min-w-8 min-h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {(() => {
+            const marketTel = buildSafeTelHref(selectedMarket.phone || '+994 50 555 00 11');
+            const marketWa = buildSafeWhatsAppHref(
+              selectedMarket.whatsapp || selectedMarket.phone || '+994 50 555 00 11'
+            );
+            return (
+              <div className="grid grid-cols-2 gap-1.5">
+                {marketTel && (
+                  <a
+                    href={marketTel}
+                    className="min-h-8 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold flex items-center justify-center gap-1"
+                  >
+                    <PhoneCall className="w-3 h-3" />
+                    <span>{t('common.call')}</span>
+                  </a>
+                )}
+                {marketWa && (
+                  <a
+                    href={marketWa}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1"
+                  >
+                    <MessageCircle className="w-3 h-3" />
+                    <span>{t('common.whatsapp')}</span>
+                  </a>
+                )}
+              </div>
+            );
+          })()}
+
+          {!existingMarketOrder ? (
+            <button
+              type="button"
+              data-testid="worker-contact-market-btn"
+              onClick={() => {
+                const updated = createMaterialOrder({
+                  jobId: approvedJob.id,
+                  jobNumber: approvedJob.jobNumber,
+                  storeId: selectedMarket.id,
+                  storeName: selectedMarket.name,
+                  workerName: currentName,
+                  workerPhone: contactPhone,
+                  workerProfession: approvedJob.professionId,
+                  employerName: approvedJob.employerName,
+                  jobAddress: approvedJob.exactAddressNote,
+                  jobCoords: approvedJob.exactCoords,
+                  itemsSummary: 'Usta ilə ilkin əlaqə — material siyahısı hazırlanır',
+                  totalAmount: 25,
+                  deliveryMethod: 'delivery',
+                  paymentMethod: 'cash',
+                  workerConfirmed: true,
+                  actorUid: currentUid,
+                });
+                onOrdersUpdated(updated);
+                onShowToast(
+                  `${selectedMarket.name} marketinə əlaqə sorğusu göndərildi! Marketin təsdiqi gözlənilir.`
+                );
+              }}
+              className="w-full min-h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Store className="w-4 h-4" />
+              <span>Marketlə Əlaqə</span>
+            </button>
+          ) : existingMarketOrder.status === 'requested' ? (
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-2">
+              <Clock className="w-4 h-4 shrink-0 animate-pulse" />
+              <span>Marketin təsdiqi gözlənilir...</span>
+            </div>
+          ) : (
+            <div className="space-y-2 p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+              <p className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300">
+                ✓ Market sorğunu təsdiqlədi! Lazım olan malları yazın:
+              </p>
+
+              {existingMarketOrder.messages.length > 0 && (
+                <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200/70 dark:border-emerald-800 space-y-1 max-h-24 overflow-y-auto">
+                  {existingMarketOrder.messages.map((m, idx) => (
+                    <p key={idx} className="text-[10.5px] text-slate-700 dark:text-slate-300">
+                      <strong className="uppercase">[{m.sender}]</strong> {m.text}{' '}
+                      <span className="text-slate-400">{m.time}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              <form onSubmit={handleSendMaterialDraft} className="flex gap-1.5">
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={workerMaterialListDraft}
+                  onChange={(e) => setWorkerMaterialListDraft(e.target.value)}
+                  placeholder="Məs: 3 ədəd Schneider 25A avtomat, 15m mis kabel..."
+                  className="flex-1 min-h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
+                />
+                <button
+                  type="submit"
+                  data-testid="worker-send-material-list-btn"
+                  className="min-h-9 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>{t('common.send')}</span>
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Selected WorkerJobSheet (keyed by job.id so switching jobs resets internal form drafts) */}
+      {activeEntry && isOnline && (
+        <div className="px-3">
+          <WorkerJobSheet
+            key={activeEntry.job.id}
+            job={activeEntry.job}
+            workerOrigin={userPos}
+            distanceKm={activeRoadRoute ? activeRoadRoute.distanceKm : activeEntry.distanceKm}
+            durationMinutes={activeRoadRoute?.durationMinutes}
+            currentWorkerUid={currentUid}
+            isEmployerView={false}
+            onReserve={onReserveJob}
+            onSendMaterialOrder={onSendMaterialOrder}
+            onCompleteWithPin={onCompleteWithPin}
+            onClose={() => onSelectJobId(null)}
+          />
+        </div>
+      )}
+
+      {/* Compact Open Jobs List when no job is selected */}
+      {!activeEntry && isOnline && (
+        <div className="px-3 space-y-2">
+          {workerVisibleEntries.length === 0 ? (
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t('map.noJobsInRadius')}
+            </div>
+          ) : (
+            workerVisibleEntries.map((entry) => (
+              <button
+                key={entry.job.id}
+                type="button"
+                onClick={() => onSelectJobId(entry.job.id)}
+                className="w-full text-left p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 hover:border-teal-500 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10.5px] font-bold text-teal-700 dark:text-teal-300">
+                      #{entry.job.jobNumber} · {t(`prof.${entry.job.professionId}`)}
+                    </span>
+                    {entry.job.urgent && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[9px] font-bold">
+                        {t('map.urgent')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                    {entry.job.title}
+                  </p>
+                </div>
+                <span className="font-mono text-xs font-extrabold text-teal-600 dark:text-teal-400 shrink-0">
+                  {entry.job.price} {entry.job.currencySymbol}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+
+      {!isOnline && (
+        <div className="mx-3 p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+          {t('map.workerOfflineHint')}
+        </div>
+      )}
+    </div>
+  );
+}

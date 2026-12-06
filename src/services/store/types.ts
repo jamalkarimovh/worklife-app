@@ -1,0 +1,222 @@
+import type { ProfessionId } from '../../core/azMarketCatalog.ts';
+import type { Coordinates, PaymentMethodId } from '../../core/countryConfig.ts';
+
+export type { ProfessionId };
+
+export interface WorkerReservation {
+  workerId: string;
+  workerName: string;
+  avatarUrl?: string;
+  professionId: ProfessionId;
+  experienceYears?: number;
+  rating: number;
+  completedJobs: number;
+  verified: boolean;
+  etaMinutes: number;
+  contactPhone?: string;
+  whatsappPhone?: string;
+  email?: string;
+  bio?: string;
+  portfolioTitles?: string[];
+  maskedProxy: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reservedAtIso: string;
+}
+
+export interface WorkerRatingEntry {
+  stars: number;
+  comment?: string;
+  ratedAtIso: string;
+}
+
+export interface JobListing {
+  id: string;
+  jobNumber: number;
+  tenantId?: string;
+  professionId: ProfessionId;
+  title: string;
+  exactAddressNote: string;
+  exactCoords: Coordinates;
+  approxCoords: Coordinates;
+  price: number;
+  currencySymbol: string;
+  paymentMethod: PaymentMethodId;
+  paymentMethods?: PaymentMethodId[];
+  urgent: boolean;
+  status: 'open' | 'assigned' | 'cancelled' | 'completed';
+  cancelledAtIso?: string;
+  employerId: string;
+  employerName: string;
+  employerMaskedProxy: string;
+  selectedWorkerId: string | null;
+  isCrewJob?: boolean;
+  requiredWorkers?: number;
+  approvedWorkerIds?: string[];
+  showMarketsToWorker?: boolean;
+  handoverPin: string;
+  workerRatingGiven?: number;
+  workerReviewComment?: string;
+  ratedAtIso?: string;
+  workerRatings?: Record<string, WorkerRatingEntry>;
+  photoDataUrl?: string;
+  reservations: WorkerReservation[];
+  createdAtIso: string;
+}
+
+export interface MarketProduct {
+  id: string;
+  nameAz: string;
+  nameRu: string;
+  nameEn: string;
+  price: number;
+  category: ProfessionId;
+}
+
+export interface MarketStoreItem {
+  id: string;
+  name: string;
+  specialtyAz: string;
+  specialtyRu: string;
+  specialtyEn: string;
+  coords: Coordinates;
+  address: string;
+  rating: number;
+  deliveryMinutes: number;
+  maskedProxy: string;
+  phone?: string;
+  whatsapp?: string;
+  workHours?: string;
+  products: MarketProduct[];
+}
+
+export type MaterialDeliveryMethod = 'pickup' | 'delivery';
+
+export interface MaterialOrderMessage {
+  sender: 'worker' | 'employer' | 'market' | 'delivery';
+  text: string;
+  time: string;
+}
+
+export interface MaterialOrder {
+  id: string;
+  jobId: string;
+  jobNumber: number;
+  tenantId?: string;
+  storeId: string;
+  storeName: string;
+  workerName: string;
+  workerPhone?: string;
+  workerProfession?: ProfessionId;
+  employerName: string;
+  jobAddress?: string;
+  jobCoords?: Coordinates;
+  itemsSummary: string;
+  totalAmount: number;
+  deliveryMethod: MaterialDeliveryMethod;
+  paymentMethod?: 'wallet' | 'm10' | 'gpay' | 'card' | 'cash';
+  workerConfirmed?: boolean;
+  courierQrCode?: string;
+  courierName?: string;
+  courierAvatarUrl?: string;
+  courierPhone?: string;
+  courierVehicle?: string;
+  courierVehicleBrand?: string;
+  courierVehicleColor?: string;
+  courierVehiclePlate?: string;
+  courierVehiclePhotoUrl?: string;
+  courierRating?: number;
+  courierCoords?: Coordinates;
+  qrScannedAtIso?: string;
+  workerReceivedAtIso?: string;
+  status: 'requested' | 'employer_approved' | 'dispatched' | 'delivered' | 'rejected';
+  rejectionReason?: string;
+  messages: MaterialOrderMessage[];
+  createdAtIso: string;
+}
+
+export interface CourierQrSession {
+  qrCode: string;
+  courierName: string;
+  courierAvatarUrl: string;
+  courierPhone: string;
+  courierVehicle: string;
+  courierVehicleBrand: string;
+  courierVehicleColor: string;
+  courierVehiclePlate: string;
+  courierVehiclePhotoUrl: string;
+  courierRating: number;
+  courierCoords: Coordinates;
+  updatedAtIso: string;
+}
+
+export interface CourierCallout {
+  id: string;
+  callNumber?: number;
+  storeId: string;
+  storeName: string;
+  storeAddress: string;
+  storeCoords: Coordinates;
+  storePhone?: string;
+  courierName: string;
+  courierPhone?: string;
+  courierPlate: string;
+  courierVehicleBrand?: string;
+  courierAvatarUrl?: string;
+  courierRating?: number;
+  courierCoords: Coordinates;
+  status: 'calling' | 'accepted_viewing' | 'en_route' | 'arrived';
+  createdAtIso: string;
+  acceptedAtIso?: string;
+  departedAtIso?: string;
+}
+
+export interface WalletTransaction {
+  id: string;
+  title: string;
+  amount: number;
+  method: PaymentMethodId;
+  type: 'escrow_lock' | 'payout_release' | 'cash_commission' | 'market_split';
+  createdAtIso: string;
+}
+
+export interface WalletState {
+  escrowLocked: number;
+  workerNetBalance: number;
+  marketPayable: number;
+  transactions: WalletTransaction[];
+}
+
+export interface MarketPromotion {
+  id: string;
+  storeId: string;
+  storeName: string;
+  title: string;
+  badgeText: string;
+  description: string;
+  coords: Coordinates;
+  address: string;
+  active: boolean;
+  createdAtIso: string;
+}
+
+export interface CustomMarketProduct {
+  id: string;
+  storeId: string;
+  nameAz: string;
+  price: number;
+  category: ProfessionId;
+}
+
+export interface SupportChatMessage {
+  id: string;
+  from: 'user' | 'agent';
+  text: string;
+  time: string;
+}
+
+export interface UserSuggestion {
+  id: string;
+  target: 'system' | 'board' | 'operator';
+  text: string;
+  time: string;
+}
