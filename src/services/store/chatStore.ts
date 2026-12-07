@@ -1,4 +1,5 @@
 import type { PortalId } from '../../core/countryConfig.ts';
+import { getCurrentLocale, translateForLocale } from '../../core/locales/i18n.tsx';
 import { recordAuditEvent, sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import { CHAT_THREADS_KEY, PERSONAL_MESSAGES_KEY, notifyStateChange } from './eventBus.ts';
@@ -122,7 +123,7 @@ export function markChatThreadRead(userKey: string, threadId: string, count: num
 
 /**
  * Builds unified real-time chat threads across all connected roles
- * (İşverən ↔ Usta ↔ Market ↔ Kuryer) from a single synchronized source of truth.
+ * (İşsahibi ↔ Usta ↔ Market ↔ Kuryer) from a single synchronized source of truth.
  */
 export function getUnifiedChatThreads(params: {
   activePortal: PortalId;
@@ -168,7 +169,7 @@ export function getUnifiedChatThreads(params: {
           refId: job.id,
           title: `Elan #${job.jobNumber} · ${job.title}`,
           subtitle: `${job.exactAddressNote || 'Bakı'} · ${job.price} ${job.currencySymbol}`,
-          participantsLabel: `İşverən: ${job.employerName} ↔ Usta: ${approvedWorker?.workerName ?? 'Təyin edilib'}`,
+          participantsLabel: `İşsahibi: ${job.employerName} ↔ Usta: ${approvedWorker?.workerName ?? 'Təyin edilib'}`,
           messages: mapped,
           lastTime: mapped[mapped.length - 1]?.time ?? job.createdAtIso.slice(11, 16),
           unreadCount: Math.max(0, mapped.length - seenCount),
@@ -240,50 +241,53 @@ export function sendUnifiedChatMessage(params: {
   return res.ok;
 }
 
-const DEFAULT_PERSONAL_THREADS: PersonalDirectThread[] = [
-  {
-    id: 'dm_elvin_usta',
-    peerId: 'peer_elvin',
-    peerName: 'Elvin Qasımov (Elektrik Usta)',
-    peerRoleLabel: 'Usta · ID WL-20411',
-    updatedAtIso: '2026-12-07T10:15:00.000Z',
-    lastTime: '10:15',
-    messages: [
-      {
-        id: 'dm_init_1',
-        senderId: 'peer_elvin',
-        senderName: 'Elvin Qasımov',
-        text: 'Salam! Sifariş üzrə material siyahısını profil bölməsindən göndərmişəm.',
-        createdAtIso: '2026-12-07T10:15:00.000Z',
-        time: '10:15',
-      },
-    ],
-  },
-  {
-    id: 'dm_rashad_kuryer',
-    peerId: 'peer_rashad',
-    peerName: 'Rəşad Əliyev (Kuryer)',
-    peerRoleLabel: 'Kuryer · 99-WL-405',
-    updatedAtIso: '2026-12-07T11:02:00.000Z',
-    lastTime: '11:02',
-    messages: [
-      {
-        id: 'dm_init_2',
-        senderId: 'peer_rashad',
-        senderName: 'Rəşad Əliyev',
-        text: 'Marketdən bağlamanı təhvil aldım, 10 dəqiqəyə çatdırıram.',
-        createdAtIso: '2026-12-07T11:02:00.000Z',
-        time: '11:02',
-      },
-    ],
-  },
-];
+function buildDefaultPersonalThreads(): PersonalDirectThread[] {
+  const loc = getCurrentLocale();
+  return [
+    {
+      id: 'dm_elvin_usta',
+      peerId: 'peer_elvin',
+      peerName: translateForLocale(loc, 'dm.defaultThread1Peer'),
+      peerRoleLabel: translateForLocale(loc, 'dm.defaultThread1Role'),
+      updatedAtIso: '2026-12-07T10:15:00.000Z',
+      lastTime: '10:15',
+      messages: [
+        {
+          id: 'dm_init_1',
+          senderId: 'peer_elvin',
+          senderName: translateForLocale(loc, 'dm.defaultThread1Peer'),
+          text: translateForLocale(loc, 'dm.defaultThread1Msg'),
+          createdAtIso: '2026-12-07T10:15:00.000Z',
+          time: '10:15',
+        },
+      ],
+    },
+    {
+      id: 'dm_rashad_kuryer',
+      peerId: 'peer_rashad',
+      peerName: translateForLocale(loc, 'dm.defaultThread2Peer'),
+      peerRoleLabel: translateForLocale(loc, 'dm.defaultThread2Role'),
+      updatedAtIso: '2026-12-07T11:02:00.000Z',
+      lastTime: '11:02',
+      messages: [
+        {
+          id: 'dm_init_2',
+          senderId: 'peer_rashad',
+          senderName: translateForLocale(loc, 'dm.defaultThread2Peer'),
+          text: translateForLocale(loc, 'dm.defaultThread2Msg'),
+          createdAtIso: '2026-12-07T11:02:00.000Z',
+          time: '11:02',
+        },
+      ],
+    },
+  ];
+}
 
 export function loadPersonalMessageThreads(): PersonalDirectThread[] {
   const stored = storageGet<unknown>(PERSONAL_MESSAGES_KEY, null);
   return Array.isArray(stored) && stored.length > 0
     ? (stored as PersonalDirectThread[])
-    : DEFAULT_PERSONAL_THREADS;
+    : buildDefaultPersonalThreads();
 }
 
 export function sendPersonalDirectMessage(params: {

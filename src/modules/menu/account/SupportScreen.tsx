@@ -76,9 +76,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
     if (!clean) return;
     setSupportMessages(appendSupportMessage('user', clean, localeBcp));
     setSupportDraft('');
-    scheduleAgentReply(
-      'Müraciətiniz qəbul edildi. Canlı dəstək operatoru sizinlə 2 dəqiqə ərzində əlaqə saxlayacaq.'
-    );
+    scheduleAgentReply(t('support.autoReplyText'));
   };
 
   const handleAttachPhoto = (e: ChangeEvent<HTMLInputElement>) => {
@@ -88,17 +86,17 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
     reader.onload = () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
       if (!dataUrl || !isSafeImageUrl(dataUrl)) {
-        onShowToast('Yalnız şəkil faylı seçin');
+        onShowToast(t('support.onlyImageError'));
         return;
       }
       setSupportMessages(
-        appendSupportMessage('user', supportDraft.trim() || 'Şəkil göndərildi', localeBcp, {
+        appendSupportMessage('user', supportDraft.trim() || t('support.photoSent'), localeBcp, {
           kind: 'image',
           imageDataUrl: dataUrl,
         })
       );
       setSupportDraft('');
-      scheduleAgentReply('Göndərdiyiniz şəkil operator tərəfindən alındı və araşdırılır.');
+      scheduleAgentReply(t('support.autoReplyPhoto'));
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -121,13 +119,18 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
       }
 
       setSupportMessages(
-        appendSupportMessage('user', `Səsli mesaj (${duration} san)`, localeBcp, {
-          kind: 'audio',
-          audioDataUrl: buildFallbackSilentWavDataUrl(),
-          audioDurationSec: duration,
-        })
+        appendSupportMessage(
+          'user',
+          `${t('support.voiceSent')} (${duration} ${t('support.secShort')})`,
+          localeBcp,
+          {
+            kind: 'audio',
+            audioDataUrl: buildFallbackSilentWavDataUrl(),
+            audioDurationSec: duration,
+          }
+        )
       );
-      scheduleAgentReply('Səsli mesajınız dinlənilir. Operator cavabı hazırlanır.');
+      scheduleAgentReply(t('support.autoReplyVoice'));
       return;
     }
 
@@ -165,13 +168,13 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
                 ? reader.result
                 : buildFallbackSilentWavDataUrl();
             setSupportMessages(
-              appendSupportMessage('user', 'Səsli mesaj', localeBcp, {
+              appendSupportMessage('user', t('support.voiceSent'), localeBcp, {
                 kind: 'audio',
                 audioDataUrl: audioUrl,
                 audioDurationSec: Math.max(1, recordSecRef.current),
               })
             );
-            scheduleAgentReply('Səsli mesajınız operatora çatdı.');
+            scheduleAgentReply(t('support.autoReplyVoice'));
           };
           reader.readAsDataURL(blob);
         };
@@ -186,12 +189,12 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
     e.preventDefault();
     const clean = suggestionText.trim();
     if (!clean) {
-      onShowToast('Zəhmət olmasa təklif və ya iradınızı yazın.');
+      onShowToast(t('support.suggestionEmptyError'));
       return;
     }
     setSubmittedSuggestions(addUserSuggestion(suggestionTarget, clean, localeBcp));
     setSuggestionText('');
-    onShowToast('Təklifiniz uğurla göndərildi');
+    onShowToast(t('support.suggestionSentToast'));
   };
 
   return (
@@ -240,10 +243,10 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                Canlı Operator Xətti
+                {t('support.operatorLine')}
               </p>
               <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                • Operator onlayndır (7/24)
+                {t('support.operatorOnline')}
               </p>
             </div>
             <div className="flex gap-1.5">
@@ -279,7 +282,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
                 {msg.imageDataUrl && isSafeImageUrl(msg.imageDataUrl) && (
                   <img
                     src={msg.imageDataUrl}
-                    alt="Dəstək əlavəsi"
+                    alt={t('support.photoAlt')}
                     className="max-h-36 rounded-lg object-cover border border-white/20"
                   />
                 )}
@@ -293,7 +296,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
                     />
                     {msg.audioDurationSec && (
                       <p className="text-[9.5px] opacity-80">
-                        Səs yazısı · {msg.audioDurationSec} san
+                        {t('support.voiceLabel')} · {msg.audioDurationSec} {t('support.secShort')}
                       </p>
                     )}
                   </div>
@@ -373,24 +376,24 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
         >
           <div>
             <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-              Təklif, İrad və ya Şikayət Göndər
+              {t('acc.suggestionsTab')}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Ünvanı seçin və mesajınızı göndərin
+              {t('support.suggestionTargetLabel')}
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-1.5">
             {[
-              { id: 'system' as const, label: 'Sistem' },
-              { id: 'board' as const, label: 'İdarə Heyəti' },
-              { id: 'operator' as const, label: 'Operator' },
+              { id: 'system' as const, label: t('support.suggestionTargetSystem') },
+              { id: 'board' as const, label: t('support.suggestionTargetBoard') },
+              { id: 'operator' as const, label: t('support.suggestionTargetOperator') },
             ].map((tgt) => (
               <button
                 key={tgt.id}
                 type="button"
                 onClick={() => setSuggestionTarget(tgt.id)}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
+                className={`min-h-9 px-1 rounded-xl text-[10.5px] font-bold border cursor-pointer truncate ${
                   suggestionTarget === tgt.id
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
@@ -414,12 +417,12 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
             type="submit"
             className="w-full min-h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer"
           >
-            Təklifi Göndər
+            {t('support.suggestionSubmitBtn')}
           </button>
 
           {submittedSuggestions.length > 0 && (
             <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-              <p className="text-[10.5px] font-bold text-slate-400">Göndərilmiş müraciətlər:</p>
+              <p className="text-[10.5px] font-bold text-slate-400">{t('support.recentSuggestions')}:</p>
               {submittedSuggestions.map((s) => (
                 <div
                   key={s.id}
@@ -428,10 +431,10 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
                   <div className="flex items-center justify-between text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
                     <span>
                       {s.target === 'system'
-                        ? 'Sistemə'
+                        ? t('support.suggestionTargetSystem')
                         : s.target === 'board'
-                          ? 'İdarə Heyətinə'
-                          : 'Operatora'}
+                          ? t('support.suggestionTargetBoard')
+                          : t('support.suggestionTargetOperator')}
                     </span>
                     <span className="text-slate-400">{s.time}</span>
                   </div>

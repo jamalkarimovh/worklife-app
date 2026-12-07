@@ -61,7 +61,7 @@ describe('WorkLife v5 real-test feedback suite (Handover/Tracking, X/Persistence
       paymentMethod: 'card',
       urgent: true,
       employerId: 'emp_track_1',
-      employerName: 'Tural İşverən',
+      employerName: 'Tural İşsahibi',
     });
     reserveJobByWorker(job.id, {
       workerId: 'demo_user_worklife',
@@ -83,7 +83,7 @@ describe('WorkLife v5 real-test feedback suite (Handover/Tracking, X/Persistence
       workerName: 'Elvin Usta',
       workerPhone: '+994 50 555 22 33',
       workerProfession: 'electrician',
-      employerName: 'Tural İşverən',
+      employerName: 'Tural İşsahibi',
       deliveryMethod: 'delivery',
       paymentMethod: 'card',
       itemsSummary: 'Avtomat 16A x4',

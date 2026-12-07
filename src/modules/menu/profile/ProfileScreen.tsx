@@ -134,7 +134,7 @@ export function ProfileScreen({
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Bitirdiyim İşlər</span>
+              <span>{t('profile.completedHistoryTitle')}</span>
             </h2>
             <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono font-bold">
               {completedWorkerJobs.length}
@@ -143,7 +143,7 @@ export function ProfileScreen({
 
           {completedWorkerJobs.length === 0 ? (
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Tamamlanmış iş hələ yoxdur. İş bitdikdə burada əks olunacaq.
+              {t('profile.noCompletedHistory')}
             </p>
           ) : (
             <div className="space-y-1.5">
@@ -170,7 +170,7 @@ export function ProfileScreen({
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
-                        Bitdi
+                        {t('profile.doneBadge')}
                       </span>
                     )}
                   </div>
@@ -189,7 +189,7 @@ export function ProfileScreen({
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
               <Truck className="w-3.5 h-3.5" />
-              <span>Kuryer Təhvil-Təslimi</span>
+              <span>{t('profile.courierHandoverTitle')}</span>
             </h3>
             <span className="text-[11px] font-bold text-slate-400">
               {workerCourierOrders.length}
@@ -208,14 +208,14 @@ export function ProfileScreen({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-extrabold text-slate-900 dark:text-white truncate">
-                        Sifariş #{ord.jobNumber} · {ord.courierName || 'Kuryer təyin olunur'}
+                        {t('map.orderLabel')} #{ord.jobNumber} · {ord.courierName || t('profile.courierAssigning')}
                       </p>
                       <p className="text-[10.5px] text-slate-600 dark:text-slate-300 truncate">
                         {ord.storeName} · {ord.itemsSummary}
                       </p>
                       {(ord.courierVehicleBrand || ord.courierVehiclePlate) && (
                         <p className="text-[10px] text-slate-500">
-                          {ord.courierVehicleBrand || 'Avtomobil'}{' '}
+                          {ord.courierVehicleBrand || t('profile.vehicleDefault')}{' '}
                           {ord.courierVehiclePlate ? `(${ord.courierVehiclePlate})` : ''}
                         </p>
                       )}
@@ -224,7 +224,7 @@ export function ProfileScreen({
                       <button
                         type="button"
                         data-testid={`dismiss-profile-order-${ord.id}`}
-                        aria-label="Kuryer kartını bağla"
+                        aria-label={t('common.close')}
                         onClick={() =>
                           setDismissedOrderIds((prev) =>
                             prev.includes(ord.id) ? prev : [...prev, ord.id]
@@ -239,7 +239,7 @@ export function ProfileScreen({
                   {ord.status === 'delivered' ? (
                     <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Mal təhvil alındı · Marketə bildiriş göndərildi</span>
+                      <span>{t('profile.receivedNotified')}</span>
                     </div>
                   ) : (
                     <button
@@ -250,7 +250,7 @@ export function ProfileScreen({
                         if (!canConfirm) return;
                         confirmMaterialReceivedByWorker(ord.id, account.uid);
                         setJobsVersion((v) => v + 1);
-                        notify('Mal təhvil alındı! Marketə bildiriş göndərildi.');
+                        notify(t('map.receivedNotifiedToast'));
                       }}
                       className={`w-full min-h-9 rounded-xl text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 ${
                         canConfirm
@@ -259,7 +259,7 @@ export function ProfileScreen({
                       }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Malı təhvil aldım</span>
+                      <span>{t('map.workerConfirmReceived')}</span>
                     </button>
                   )}
                 </div>
@@ -278,9 +278,9 @@ export function ProfileScreen({
         >
           <span className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
             <MessageSquare className="w-4 h-4 text-emerald-600" />
-            <span>Mesajlar · {t('acc.personalMessages')}</span>
+            <span>{t('dm.openFromProfile')} · {t('acc.personalMessages')}</span>
           </span>
-          <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">Aç →</span>
+          <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">{t('dm.openArrow')}</span>
         </button>
       )}
 

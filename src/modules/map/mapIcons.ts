@@ -188,22 +188,18 @@ export function createEtaChipIcon(
   text: string,
   variant: 'teal' | 'amber' | 'sky' | 'indigo'
 ): L.DivIcon {
-  const bg =
-    variant === 'amber'
-      ? '#D97706'
-      : variant === 'sky'
-        ? '#0284C7'
-        : variant === 'indigo'
-          ? '#4F46E5'
-          : '#0F172A';
-  const fg = variant === 'teal' ? '#5EEAD4' : '#FFFFFF';
-  const border = variant === 'teal' ? '#14B8A6' : '#FFFFFF';
+  const accentColor =
+    variant === 'sky'
+      ? '#38BDF8'
+      : variant === 'indigo'
+        ? '#A5B4FC'
+        : '#F59E0B';
   const safeText = escapeHtml(text);
 
   return L.divIcon({
     className: 'wl-eta-chip',
-    html: `<div style="padding:2px 7px;border-radius:9999px;background:${bg};color:${fg};font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;border:1px solid ${border};white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.25);">${safeText}</div>`,
-    iconSize: [108, 22],
-    iconAnchor: [54, 11],
+    html: `<div style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;background:#18181B;color:#F8FAFC;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;border:1.5px solid #27272A;white-space:nowrap;box-shadow:0 4px 12px rgba(245,158,11,0.22);"><span style="width:6px;height:6px;border-radius:9999px;background:${accentColor};flex-shrink:0;"></span><span style="color:${accentColor};">${safeText}</span></div>`,
+    iconSize: [128, 24],
+    iconAnchor: [64, 12],
   });
 }

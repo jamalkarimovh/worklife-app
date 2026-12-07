@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Globe, Moon, Phone, ShieldCheck, Sparkles, Sun } from 'lucide-react';
+import { WorkLifeLogo69 } from '../../components/ui/WorkLifeLogo69.tsx';
 import { getActiveCountry, type LanguageCode } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { useTheme } from '../../core/theme.tsx';
@@ -114,9 +115,7 @@ export function AuthScreen() {
     <div className="min-h-full flex flex-col justify-between p-4 bg-[#F8FAFC] dark:bg-[#0B1120]">
       <div className="flex items-center justify-between gap-2 pb-3">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-teal-600 text-white font-display font-extrabold text-sm flex items-center justify-center shadow-xs shrink-0">
-            W
-          </div>
+          <WorkLifeLogo69 dataTestId="auth-logo-69" className="w-9 h-9 shrink-0" />
           <span className="font-display font-extrabold text-base text-slate-900 dark:text-white tracking-tight truncate">
             {t('app.name')}
           </span>
@@ -220,7 +219,7 @@ export function AuthScreen() {
 
           <div className="relative py-1 flex items-center">
             <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
-            <span className="px-2 text-[10px] font-bold uppercase text-slate-400">və ya</span>
+            <span className="px-2 text-[10px] font-bold uppercase text-slate-400">{t('common.or')}</span>
             <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
           </div>
 

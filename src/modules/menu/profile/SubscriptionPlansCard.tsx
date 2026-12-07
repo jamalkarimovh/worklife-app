@@ -48,7 +48,7 @@ export function SubscriptionPlansCard({
           { id: 'worker' as const, label: 'Usta' },
           { id: 'market' as const, label: 'Market' },
           { id: 'delivery' as const, label: 'Kuryer' },
-          { id: 'employer' as const, label: 'İş verən' },
+          { id: 'employer' as const, label: 'İşsahibi' },
         ].map((tb) => (
           <button
             key={tb.id}
@@ -70,13 +70,13 @@ export function SubscriptionPlansCard({
       {subPlanTab === 'employer' ? (
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-1">
           <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
-            İş Verən Paketləri
+            İşsahibi Paketləri
           </p>
           <p className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
             Tezliklə (Nəzərdə tutulub)
           </p>
           <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-            Hazırda İş verən bölməsindən elan paylaşmaq və usta seçmək pulsuzdur.
+            Hazırda İşsahibi bölməsindən elan paylaşmaq və usta seçmək pulsuzdur.
           </p>
         </div>
       ) : (

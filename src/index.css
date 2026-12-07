@@ -172,20 +172,17 @@
 
 .leaflet-container {
   font-family: var(--font-sans) !important;
-  background: #EEF2F6 !important;
+  background: #111113 !important;
 }
 
 .dark .leaflet-container {
-  background: #0F172A !important;
+  background: #111113 !important;
 }
 
-/* Custom calm minimalist WorkLife map tone (zero visual clutter) */
-.wl-map-light .leaflet-tile-pane {
-  filter: grayscale(72%) contrast(94%) brightness(105%);
-}
-
+/* Official Map #4 — Obsidian Gold Pro native canvas colors */
+.wl-map-light .leaflet-tile-pane,
 .wl-map-dark .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(192deg) grayscale(55%) brightness(88%) contrast(95%);
+  filter: none;
 }
 
 /* Dynamic live user theme presets (Settings -> Tema) */

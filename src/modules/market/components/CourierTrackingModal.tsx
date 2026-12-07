@@ -23,7 +23,7 @@ export function CourierTrackingModal({
 
   return (
     <ModalSheet
-      title="Kuryer Yoldadır · Canlı İzləmə"
+      title={t('map.courierTrackingTitle')}
       icon={<Truck className="w-4 h-4 text-amber-600" />}
       headerClassName="bg-amber-50/70 dark:bg-amber-950/30"
       panelClassName="border-amber-400/70"
@@ -33,8 +33,8 @@ export function CourierTrackingModal({
       {orders.length === 0 ? (
         <EmptyState
           icon={<Truck className="w-5 h-5" />}
-          title="Hazırda yolda olan kuryer yoxdur"
-          description="Bütün aktiv çatdırılmalar tamamlanıb və ya ləğv edilib."
+          title={t('map.noActiveCouriers')}
+          description={t('map.noActiveCouriersDesc')}
         />
       ) : (
         <div className="space-y-3">
@@ -47,12 +47,12 @@ export function CourierTrackingModal({
             const qrVal = ord.courierQrCode || 'WL-KURYER-2026';
             const statusText =
               ord.status === 'delivered'
-                ? 'Usta təhvil aldı'
+                ? t('map.statusDelivered')
                 : ord.status === 'courier_delivered'
-                  ? 'Kuryer ustaya təhvil verdi'
+                  ? t('map.statusCourierHanded')
                   : ord.courierPickedUpAtIso
-                    ? 'Kuryer malı götürdü · Yolda'
-                    : 'Marketdə təhvil gözləyir';
+                    ? t('map.statusPickedUp')
+                    : t('map.statusWaitingMarket');
             const progressPct =
               ord.status === 'delivered'
                 ? 100
@@ -70,7 +70,7 @@ export function CourierTrackingModal({
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Sifariş #{ord.jobNumber} · {ord.totalAmount} ₼
+                    {t('map.orderLabel')} #{ord.jobNumber} · {ord.totalAmount} ₼
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 text-[10px] font-extrabold">
@@ -91,13 +91,13 @@ export function CourierTrackingModal({
                   </div>
                   <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
                     <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2 className="w-3 h-3" /> Market
+                      <CheckCircle2 className="w-3 h-3" /> {t('map.stepMarket')}
                     </span>
                     <span className={ord.courierPickedUpAtIso ? 'text-sky-700 dark:text-sky-300' : ''}>
-                      Kuryer götürdü
+                      {t('map.stepCourier')}
                     </span>
                     <span className={ord.status === 'delivered' ? 'text-emerald-700 dark:text-emerald-300' : ''}>
-                      Usta təsdiqi
+                      {t('map.stepWorker')}
                     </span>
                   </div>
                 </div>

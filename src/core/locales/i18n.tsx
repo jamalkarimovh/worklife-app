@@ -22,6 +22,26 @@ const DICTS: Record<LanguageCode, Record<string, string>> = {
 const LOCALE_STORAGE_KEY = 'worklife_locale_v1';
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export function getCurrentLocale(): LanguageCode {
+  const saved = storageGetString(LOCALE_STORAGE_KEY);
+  if (saved === 'az' || saved === 'tr' || saved === 'ru' || saved === 'en') return saved;
+  return detectSystemLanguage();
+}
+
+export function translateForLocale(
+  locale: LanguageCode,
+  key: TranslationKey | string,
+  vars?: Record<string, string | number>
+): string {
+  let template = DICTS[locale]?.[key] ?? DICTS.az[key as TranslationKey] ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      template = template.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));
+    }
+  }
+  return template;
+}
+
 export function detectSystemLanguage(rawLanguages?: readonly string[]): LanguageCode {
   const candidates: string[] = [];
   if (rawLanguages && rawLanguages.length > 0) {
@@ -47,15 +67,15 @@ export function detectSystemLanguage(rawLanguages?: readonly string[]): Language
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<LanguageCode>(() => {
-    const saved = storageGetString(LOCALE_STORAGE_KEY);
-    if (saved === 'az' || saved === 'tr' || saved === 'ru' || saved === 'en') return saved;
-    return detectSystemLanguage();
-  });
+  const [locale, setLocaleState] = useState<LanguageCode>(() => getCurrentLocale());
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale;
+      const pageTitle = translateForLocale(locale, 'app.pageTitle');
+      if (pageTitle && pageTitle !== 'app.pageTitle') {
+        document.title = pageTitle;
+      }
     }
     storageSet(LOCALE_STORAGE_KEY, locale);
   }, [locale]);
@@ -65,15 +85,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const t = useCallback(
-    (key: TranslationKey | string, vars?: Record<string, string | number>): string => {
-      let template = DICTS[locale]?.[key] ?? DICTS.az[key as TranslationKey] ?? key;
-      if (vars) {
-        for (const [k, v] of Object.entries(vars)) {
-          template = template.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));
-        }
-      }
-      return template;
-    },
+    (key: TranslationKey | string, vars?: Record<string, string | number>): string =>
+      translateForLocale(locale, key, vars),
     [locale]
   );
 

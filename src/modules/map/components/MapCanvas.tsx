@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { Crosshair, MapPin, Minus, Plus } from 'lucide-react';
+import { useI18n } from '../../../core/locales/i18n.tsx';
 import type { ThemeMode } from '../../../core/theme.tsx';
 
 interface MapCanvasProps {
@@ -19,10 +20,13 @@ export function MapCanvas({
   onZoomOut,
   onRecenter,
 }: MapCanvasProps) {
+  const { t } = useI18n();
+
   return (
-    <div className="relative isolate z-0 mx-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+    <div className="relative isolate z-0 mx-3 rounded-2xl overflow-hidden border border-[#27272A] bg-[#111113] shadow-sm">
       <div
         ref={mapElRef}
+        data-map-palette="obsidian-gold-pro"
         className={`h-[clamp(240px,36dvh,360px)] w-full ${
           theme === 'dark' ? 'wl-map-dark' : 'wl-map-light'
         }`}
@@ -30,11 +34,11 @@ export function MapCanvas({
 
       {pickingBoltLocation && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-20">
-          <div className="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-bold mb-1 shadow-md">
-            Seçilən konum
+          <div className="px-2 py-0.5 rounded-full bg-[#18181B] border border-[#27272A] text-[#F59E0B] text-[10px] font-bold mb-1 shadow-md">
+            {t('map.selectedLocation')}
           </div>
-          <MapPin className="w-8 h-8 text-indigo-600 drop-shadow-md -mt-1" />
-          <span className="w-2 h-2 rounded-full bg-indigo-600/40 mt-0.5" />
+          <MapPin className="w-8 h-8 text-[#F59E0B] drop-shadow-md -mt-1" />
+          <span className="w-2 h-2 rounded-full bg-[#F59E0B]/40 mt-0.5" />
         </div>
       )}
 
@@ -42,24 +46,24 @@ export function MapCanvas({
         <button
           type="button"
           onClick={onZoomIn}
-          aria-label="Yaxınlaşdır"
-          className="w-9 h-9 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-sm cursor-pointer"
+          aria-label={t('map.zoomIn')}
+          className="w-9 h-9 rounded-xl bg-[#18181B]/95 border border-[#27272A] text-[#F8FAFC] hover:border-[#F59E0B] flex items-center justify-center shadow-sm cursor-pointer"
         >
           <Plus className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={onZoomOut}
-          aria-label="Uzaqlaşdır"
-          className="w-9 h-9 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shadow-sm cursor-pointer"
+          aria-label={t('map.zoomOut')}
+          className="w-9 h-9 rounded-xl bg-[#18181B]/95 border border-[#27272A] text-[#F8FAFC] hover:border-[#F59E0B] flex items-center justify-center shadow-sm cursor-pointer"
         >
           <Minus className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={onRecenter}
-          aria-label="Mərkəzlə (GPS)"
-          className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm cursor-pointer"
+          aria-label={t('map.recenterGps')}
+          className="w-9 h-9 rounded-xl bg-[#F59E0B] text-[#111113] flex items-center justify-center shadow-sm cursor-pointer"
         >
           <Crosshair className="w-4 h-4" />
         </button>

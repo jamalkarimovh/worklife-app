@@ -6,7 +6,7 @@ import { I18nProvider } from '../../core/locales/i18n.tsx';
 import { ThemeProvider } from '../../core/theme.tsx';
 import { AuthProvider } from '../../modules/auth/AuthModule.tsx';
 import { CreateJobWizard, EmployerControlSection } from '../../modules/employer/EmployerPanel.tsx';
-import { BAKU_MAP_PALETTE } from '../../modules/map/bakuFallbackTileLayer.ts';
+import { BAKU_MAP_PALETTE, OBSIDIAN_GOLD_PRO_PALETTE } from '../../modules/map/bakuFallbackTileLayer.ts';
 import { CompanyMapView } from '../../modules/map/components/CompanyMapView.tsx';
 import { DeliveryMapView } from '../../modules/map/components/DeliveryMapView.tsx';
 import { EmployerMapView } from '../../modules/map/components/EmployerMapView.tsx';
@@ -250,9 +250,10 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
 
   it('provides 4-color Bolt/Uber map palette and AZ Traffic-Law driving vs walking routes', async () => {
     const user = userEvent.setup();
-    expect(Object.keys(BAKU_MAP_PALETTE.light)).toHaveLength(6);
-    expect(BAKU_MAP_PALETTE.light.accent).toBe('#0D9488');
-    expect(BAKU_MAP_PALETTE.dark.land).toBe('#0F172A');
+    expect(Object.keys(OBSIDIAN_GOLD_PRO_PALETTE)).toHaveLength(9);
+    expect(BAKU_MAP_PALETTE.light.land).toBe('#111113');
+    expect(BAKU_MAP_PALETTE.light.accent).toBe('#F59E0B');
+    expect(BAKU_MAP_PALETTE.dark.routeGlow).toBe('rgba(245, 158, 11, 0.32)');
 
     // Offline AZ Traffic-Law fallback route produces distinct driving vs walking maneuvers
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));

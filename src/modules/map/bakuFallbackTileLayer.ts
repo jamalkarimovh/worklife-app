@@ -2,33 +2,36 @@ import L from 'leaflet';
 
 export type MapColorTheme = 'light' | 'dark';
 
-export const BAKU_MAP_PALETTE: Record<
-  MapColorTheme,
-  {
-    land: string;
-    waterAndBlocks: string;
-    roadFill: string;
-    roadCasing: string;
-    accent: string;
-    labelText: string;
-  }
-> = {
-  light: {
-    land: '#F7F8FA',
-    waterAndBlocks: '#E5ECF4',
-    roadFill: '#FFFFFF',
-    roadCasing: '#CBD5E1',
-    accent: '#0D9488',
-    labelText: '#334155',
-  },
-  dark: {
-    land: '#0F172A',
-    waterAndBlocks: '#1E293B',
-    roadFill: '#334155',
-    roadCasing: '#475569',
-    accent: '#14B8A6',
-    labelText: '#CBD5E1',
-  },
+export interface WorkLifeMapPalette {
+  land: string;
+  waterAndBlocks: string;
+  roadFill: string;
+  roadCasing: string;
+  accent: string;
+  routeGlow: string;
+  labelText: string;
+  cardBg: string;
+  cardBorder: string;
+}
+
+/**
+ * Official Map #4 Palette — Obsidian Gold Pro
+ */
+export const OBSIDIAN_GOLD_PRO_PALETTE: WorkLifeMapPalette = {
+  land: '#111113',
+  waterAndBlocks: '#1C1C20',
+  roadFill: '#2D2D33',
+  roadCasing: '#3A3A42',
+  accent: '#F59E0B',
+  routeGlow: 'rgba(245, 158, 11, 0.32)',
+  labelText: '#A1A1AA',
+  cardBg: '#18181B',
+  cardBorder: '#27272A',
+};
+
+export const BAKU_MAP_PALETTE: Record<MapColorTheme, WorkLifeMapPalette> = {
+  light: OBSIDIAN_GOLD_PRO_PALETTE,
+  dark: OBSIDIAN_GOLD_PRO_PALETTE,
 };
 
 function tileXToLng(x: number, z: number): number {
@@ -286,13 +289,20 @@ export function createBakuCanvasTileLayer(theme: MapColorTheme = 'light'): L.Gri
         }
       }
 
-      // 5. Intersection traffic nodes
+      // 5. Intersection traffic signal nodes (Obsidian Gold Pro accent)
       for (const [nLat, nLng] of BAKU_TRAFFIC_NODES) {
         const [nx, ny] = projectToTilePx(nLat, nLng, west, east, north, south, s);
         if (nx < -8 || nx > s + 8 || ny < -8 || ny > s + 8) continue;
-        ctx.fillStyle = palette.roadCasing;
+        ctx.fillStyle = palette.cardBg;
         ctx.beginPath();
-        ctx.arc(nx, ny, 3.2, 0, Math.PI * 2);
+        ctx.arc(nx, ny, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = palette.roadCasing;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = palette.accent;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
 

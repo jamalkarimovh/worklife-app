@@ -1,4 +1,5 @@
 import { Building2, Lock } from 'lucide-react';
+import { useI18n } from '../../../core/locales/i18n.tsx';
 
 export function CompanyMapView({
   renderMapCanvas,
@@ -7,6 +8,7 @@ export function CompanyMapView({
   renderMapCanvas?: () => React.ReactNode;
   onShowToast?: (msg: string) => void;
 }) {
+  const { t } = useI18n();
   void renderMapCanvas;
   void onShowToast;
 
@@ -21,15 +23,13 @@ export function CompanyMapView({
         </div>
         <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10.5px] font-extrabold">
           <Lock className="w-3 h-3" />
-          <span>Gələcəkdə mümkün olacaq</span>
+          <span>{t('company.comingSoonBadge')}</span>
         </div>
         <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
-          Şirkətlər (B2B) Bölməsi Hazırlıq Mərhələsindədir
+          {t('company.mapComingSoonTitle')}
         </h2>
         <p className="text-[11.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
-          Bu bölmə gələcək BigEye idarə heyəti və Süni İntellekt nəzarəti ilə birlikdə
-          aktivləşdiriləcək. Hazırda İşverən, İşçi (Usta), Marketlər və Kuryer bölmələri tam
-          gücü ilə aktivdir.
+          {t('company.mapComingSoonDesc')}
         </p>
       </div>
     </div>

@@ -40,44 +40,30 @@ export function RulesTermsModal({
       <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
         <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
           <p className="font-extrabold text-slate-900 dark:text-white">
-            1. WorkLife İş Prinsipi
+            {t('rules.sec1Title')}
           </p>
-          <p>
-            WorkLife İş verən, Usta, Market və Çatdırılma (Kuryer) bölmələrini vahid xəritə
-            üzərində birləşdirir. İş elanı təsdiqləndikdə digər istifadəçilərin xəritəsindən gizlənir.
-          </p>
+          <p>{t('rules.sec1Body')}</p>
         </div>
 
         <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
           <p className="font-extrabold text-slate-900 dark:text-white">
-            2. İstifadəçi Qaydaları
+            {t('rules.sec2Title')}
           </p>
-          <p>
-            Bütün istifadəçilər üçün profil şəkli, Kuryer bölməsi üçün isə əlavə olaraq avtomobil
-            şəkli, dövlət nömrə nişanı və marka/rəng məlumatları məcburidir.
-          </p>
+          <p>{t('rules.sec2Body')}</p>
         </div>
 
         <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
           <p className="font-extrabold text-slate-900 dark:text-white">
-            3. Təhlükəsizlik Qaydaları
+            {t('rules.sec3Title')}
           </p>
-          <p>
-            Əlaqə nömrələri qorunan proksi kodlarla gizlədilir, dəqiq ünvan yalnız usta qəbul
-            edildikdən sonra açılır. Ödənişlər 4 rəqəmli Təhvil PIN-i və QR kod nəzarəti ilə
-            təsdiqlənir.
-          </p>
+          <p>{t('rules.sec3Body')}</p>
         </div>
 
         <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
           <p className="font-extrabold text-slate-900 dark:text-white">
-            4. Məxfilik Siyasəti & Hesab Silmə (Google Play)
+            {t('rules.sec4Title')}
           </p>
-          <p>
-            GPS, kamera və ödəniş məlumatları yalnız sifariş icrası üçün istifadə olunur.
-            İstifadəçi istənilən vaxt Ayarlar → Gizlilik → Hesabı Sil bölməsindən və ya vebdəki
-            /account-deletion səhifəsindən hesabını tam silə bilər.
-          </p>
+          <p>{t('rules.sec4Body')}</p>
         </div>
 
         <div
@@ -85,14 +71,9 @@ export function RulesTermsModal({
           className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-1"
         >
           <p className="font-extrabold text-teal-900 dark:text-teal-200">
-            5. Azərbaycan Respublikasının Konstitusiyası və Qanunvericiliyi
+            {t('rules.sec5Title')}
           </p>
-          <p>
-            WorkLife platformasında bütün əmək, xidmət, vergi və kommersiya münasibətləri
-            Azərbaycan Respublikasının Konstitusiyası, Mülki Məcəlləsi, Əmək Məcəlləsi və Vergi
-            Məcəlləsi çərçivəsində tənzimlənir. Platforma daxilində yalnız qanuni və etik xidmətlər
-            icra edilə bilər.
-          </p>
+          <p>{t('rules.sec5Body')}</p>
         </div>
 
         <div
@@ -100,14 +81,9 @@ export function RulesTermsModal({
           className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-1"
         >
           <p className="font-extrabold text-rose-900 dark:text-rose-200">
-            6. Plagiat (Plaqarizm), Dələduzluq və Saxta Sifarişlərə Qadağa
+            {t('rules.sec6Title')}
           </p>
-          <p>
-            WorkLife markasının, dizaynının, kod bazasının və istifadəçi məzmununun plagiat
-            (plaqarizm) yolu ilə təkrarlanması, eləcə də saxta elan, saxta sifariş, dələduzluq,
-            kənar manipulyasiya və ödənişdən yayınma halları qəti qadağandır və qanunvericiliyə
-            uyğun olaraq hesabın dərhal bloklanması və hüquqi məsuliyyətlə nəticələnir.
-          </p>
+          <p>{t('rules.sec6Body')}</p>
         </div>
 
         <div className="space-y-2 pt-1">

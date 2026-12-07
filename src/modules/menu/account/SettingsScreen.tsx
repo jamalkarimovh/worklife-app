@@ -48,7 +48,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
               data-testid={`lang-option-${opt.code}`}
               onClick={() => {
                 setLocale(opt.code);
-                onShowToast(`Dil dəyişdirildi: ${opt.label}`);
+                onShowToast(`${t('settings.langChangedToast')}: ${opt.label}`);
               }}
               className={`min-h-10 rounded-xl text-xs font-bold border flex items-center justify-center gap-1 cursor-pointer ${
                 locale === opt.code
@@ -67,7 +67,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
         <div>
           <p className="text-xs font-extrabold text-slate-900 dark:text-white">{t('acc.theme')}</p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            {theme === 'dark' ? 'Gecə rejimi (Dark)' : 'Gündüz rejimi (Light)'}
+            {theme === 'dark' ? t('settings.darkModeLabel') : t('settings.lightModeLabel')}
           </p>
         </div>
         <button
@@ -88,7 +88,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
               <span>{t('settings.themeGalleryTitle')}</span>
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {THEME_PRESETS.find((p) => p.id === themePreset)?.name}
+              {t(`theme.preset.${themePreset}.name`)}
             </p>
           </div>
           <button
@@ -98,7 +98,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
             className="min-h-9 px-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Palette className="w-3.5 h-3.5" />
-            <span>Tema</span>
+            <span>{t('settings.themeBtn')}</span>
           </button>
         </div>
 
@@ -109,6 +109,8 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
           >
             {THEME_PRESETS.map((preset) => {
               const isSelected = themePreset === preset.id;
+              const presetName = t(`theme.preset.${preset.id}.name`);
+              const presetDesc = t(`theme.preset.${preset.id}.desc`);
               return (
                 <button
                   key={preset.id}
@@ -116,7 +118,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
                   data-testid={`theme-preset-${preset.id}`}
                   onClick={() => {
                     setThemePreset(preset.id);
-                    onShowToast(`Tema tətbiq olundu: ${preset.name}`);
+                    onShowToast(`${t('settings.themeAppliedToast')}: ${presetName}`);
                   }}
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 ${
                     isSelected
@@ -139,10 +141,10 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
                     {isSelected && <Check className="w-3.5 h-3.5 text-teal-600" />}
                   </div>
                   <p className="text-[11px] font-extrabold text-slate-900 dark:text-white leading-tight">
-                    {preset.name}
+                    {presetName}
                   </p>
                   <p className="text-[9.5px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-snug">
-                    {preset.description}
+                    {presetDesc}
                   </p>
                 </button>
               );

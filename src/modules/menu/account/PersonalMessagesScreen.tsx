@@ -47,14 +47,14 @@ export function PersonalMessagesScreen({ onBack, onShowToast }: PersonalMessages
         senderName: account.displayName,
         text: draftText,
         peerNameIfNew: newPeerName.trim(),
-        peerRoleIfNew: 'Birbaşa şəxsi əlaqə',
+        peerRoleIfNew: t('dm.directRole'),
       });
       setThreads(next);
       setSelectedThreadId(customId);
       setNewPeerName('');
       setShowNewComposer(false);
       setDraftText('');
-      onShowToast('Şəxsi mesaj göndərildi');
+      onShowToast(t('dm.sentToast'));
       return;
     }
 
@@ -67,7 +67,7 @@ export function PersonalMessagesScreen({ onBack, onShowToast }: PersonalMessages
     });
     setThreads(next);
     setDraftText('');
-    onShowToast('Şəxsi mesaj göndərildi');
+    onShowToast(t('dm.sentToast'));
   };
 
   return (
@@ -87,7 +87,7 @@ export function PersonalMessagesScreen({ onBack, onShowToast }: PersonalMessages
           className="min-h-8 px-2.5 rounded-lg bg-teal-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Yeni mesaj</span>
+          <span>{t('dm.newMsgBtn')}</span>
         </button>
       </div>
 
@@ -124,7 +124,7 @@ export function PersonalMessagesScreen({ onBack, onShowToast }: PersonalMessages
             type="text"
             value={newPeerName}
             onChange={(e) => setNewPeerName(e.target.value)}
-            placeholder="İstifadəçi adı və ya ID (məs: Kamran Usta)..."
+            placeholder={t('dm.peerPlaceholder')}
             className="w-full min-h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
           />
         ) : (
@@ -179,7 +179,7 @@ export function PersonalMessagesScreen({ onBack, onShowToast }: PersonalMessages
             maxLength={400}
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
-            placeholder="Şəxsi mesaj yazın..."
+            placeholder={t('dm.msgPlaceholder')}
             className="flex-1 min-h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
           />
           <button

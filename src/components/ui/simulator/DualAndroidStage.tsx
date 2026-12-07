@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Activity, RotateCcw, Smartphone } from 'lucide-react';
 import { readAuditEvents } from '../../../core/auditLedger.ts';
+import { useI18n } from '../../../core/locales/i18n.tsx';
 import {
   loadJobs,
   resetDemoWorkspaceState,
@@ -27,6 +28,7 @@ export function DualAndroidStage({
   fourthPhone,
   nativeFallback,
 }: DualAndroidStageProps) {
+  const { t } = useI18n();
   const [winSize, setWinSize] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1280,
     h: typeof window !== 'undefined' ? window.innerHeight : 900,
@@ -80,11 +82,12 @@ export function DualAndroidStage({
       <div className="w-full flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-slate-900/95 border border-slate-800 text-[11px] truncate">
           <span className="font-display font-bold text-teal-400">
-            WorkLife v3 · {deviceCount === 2 ? '2-Cihazlı Canlı Test (Sağ)' : '4-Cihazlı Test'}
+            {deviceCount === 2 ? t('stage.title2') : t('stage.title4')}
           </span>
           <span className="text-slate-500">•</span>
           <span className="text-slate-300">
-            Məsafə: <strong className="font-mono text-white">5.0 km</strong> (Bakı)
+            {t('stage.distanceLabel')} <strong className="font-mono text-white">5.0 km</strong>{' '}
+            {t('stage.cityName')}
           </span>
           <span className="text-slate-500">•</span>
           <span className="text-slate-400 font-mono">390×820</span>
@@ -101,7 +104,7 @@ export function DualAndroidStage({
               className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-teal-600 text-slate-200 hover:text-white text-[10.5px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Smartphone className="w-3 h-3" />
-              <span>{showFourDevices ? '2 Cihaz (Sağ)' : '4 Cihaz'}</span>
+              <span>{showFourDevices ? t('stage.twoDevices') : t('stage.fourDevices')}</span>
             </button>
           )}
           <button
@@ -110,11 +113,11 @@ export function DualAndroidStage({
               resetDemoWorkspaceState();
               window.location.reload();
             }}
-            title="Demo məlumatlarını sıfırla"
+            title={t('stage.resetTitle')}
             className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-[10.5px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
-            <span>Sıfırla</span>
+            <span>{t('stage.reset')}</span>
           </button>
         </div>
       </div>
@@ -126,26 +129,22 @@ export function DualAndroidStage({
             <div className="flex items-center justify-between gap-2">
               <span className="font-display font-extrabold text-teal-400 flex items-center gap-1.5">
                 <Activity className="w-4 h-4" />
-                <span>Canlı Əlaqə Monitoru</span>
+                <span>{t('stage.syncTitle')}</span>
               </span>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                Sinxron
+                {t('stage.syncBadge')}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Sağ tərəfdəki hər iki Android cihaz eyni <strong>WorkLife v3</strong> bazasını
-              paylaşır. Birində elan yaradın, digərində xəritədə görüb rezerv edin, təsdiqləyin və
-              çatla yazışın.
-            </p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">{t('stage.syncDesc')}</p>
             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
               <div className="p-2 rounded-xl bg-slate-800/80">
-                <p className="text-slate-400 text-[10px]">Aktiv Elan</p>
+                <p className="text-slate-400 text-[10px]">{t('stage.activeJobs')}</p>
                 <p className="font-mono font-extrabold text-white">
                   {liveJobs.filter((j) => j.status === 'open').length}
                 </p>
               </div>
               <div className="p-2 rounded-xl bg-slate-800/80">
-                <p className="text-slate-400 text-[10px]">İcra / Bitən</p>
+                <p className="text-slate-400 text-[10px]">{t('stage.doneJobs')}</p>
                 <p className="font-mono font-extrabold text-teal-300">
                   {liveJobs.filter((j) => j.status === 'assigned' || j.status === 'completed').length}
                 </p>
@@ -153,12 +152,10 @@ export function DualAndroidStage({
             </div>
             <div className="space-y-1 pt-1 border-t border-slate-800">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Son Sinxron Hadisələr
+                {t('stage.recentEvents')}
               </p>
               {recentAudits.length === 0 ? (
-                <p className="text-[10.5px] text-slate-500">
-                  Demo giriş edib əməliyyata başlayın...
-                </p>
+                <p className="text-[10.5px] text-slate-500">{t('stage.emptyEvents')}</p>
               ) : (
                 recentAudits.map((a) => (
                   <p key={a.id} className="text-[10px] font-mono text-slate-300 truncate">
@@ -177,7 +174,7 @@ export function DualAndroidStage({
           }`}
         >
           <SingleAndroidDevice
-            label="Cihaz 1 · WorkLife (İş Verən · Nərimanov)"
+            label={t('stage.device1')}
             accentColor="indigo"
             scale={focusedDevice === 1 ? focusedScale : unfocusedScale}
             width={STANDARD_W}
@@ -189,7 +186,7 @@ export function DualAndroidStage({
           </SingleAndroidDevice>
 
           <SingleAndroidDevice
-            label="Cihaz 2 · WorkLife (Usta · Yasamal · 5 km)"
+            label={t('stage.device2')}
             accentColor="teal"
             scale={focusedDevice === 2 ? focusedScale : unfocusedScale}
             width={STANDARD_W}
@@ -203,7 +200,7 @@ export function DualAndroidStage({
           {activeExtraDevices && (
             <>
               <SingleAndroidDevice
-                label="Cihaz 3 · WorkLife (Market · Xətai)"
+                label={t('stage.device3')}
                 accentColor="amber"
                 scale={focusedDevice === 3 ? focusedScale : unfocusedScale}
                 width={STANDARD_W}
@@ -215,7 +212,7 @@ export function DualAndroidStage({
               </SingleAndroidDevice>
 
               <SingleAndroidDevice
-                label="Cihaz 4 · WorkLife (Kuryer · 28 May)"
+                label={t('stage.device4')}
                 accentColor="sky"
                 scale={focusedDevice === 4 ? focusedScale : unfocusedScale}
                 width={STANDARD_W}

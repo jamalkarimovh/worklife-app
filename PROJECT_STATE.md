@@ -93,3 +93,20 @@
    - `npm.cmd run build` (`vite build`): uğurlu (`dist/`)
    - `releases/WorkLife-v3-debug.apk`: `4,285,343` bayt · SHA-256 `8370489DF08BDFA04C9A29722E80F9DA835EC93A7F36A1F40F235D5D496594ED`
    - `releases/WorkLife-v3-release.aab`: `1,841,317` bayt · SHA-256 `997818BDD91379301578BF2FA494FD032CC4BD89932F0091EAFBD1B717797E13`
+
+## Vizual Kimlik #69 / #03 / #4 və Tam Terminologiya + Dil Təmizliyi (v5.1 — 2026-12-07)
+
+1. **Loqo #69 (`Negativ Məkan WL`) & Açılış Ekranı #03 (`Midnight Cobalt`):**
+   - `WorkLifeLogo69.tsx` + `public/favicon.svg` + `public/app-icon-69.svg` + `TopBar.tsx` + `AuthScreen.tsx`.
+   - `SplashScreen.tsx`: 2 saniyəlik `#0B1120` Midnight Cobalt açılış ekranı + pilləli dolma şkalası (`0% → 24% → 54% → 82% → 100%`).
+   - Android resursları (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `mipmap-*/ic_launcher*.png`, `drawable*/splash.png`) Loqo #69 ilə yenilənib.
+2. **Rəsmi Xəritə #4 (`Obsidian Gold Pro`):**
+   - `bakuFallbackTileLayer.ts`: `OBSIDIAN_GOLD_PRO_PALETTE` (`#111113` land, `#1C1C20` su/blok, `#2D2D33` yol, `#3A3A42` sərhəd, `#F59E0B` qızılı aksent, `rgba(245, 158, 11, 0.32)` marşrut parıltısı, `#A1A1AA` etiket, `#18181B`/`#27272A` kartlar).
+   - `CustomWorkLifeMap.tsx`, `mapIcons.ts`, `MapCanvas.tsx`, `index.css`: Obsidian Gold Pro ikili marşrut parıltısı, dönmə nöqtələri və `km • dəq` ETA nişanları.
+3. **"İşverən → İşsahibi" Əvəzlənməsi və 100% Dil Təmizliyi (`AZ / TR / RU / EN`):**
+   - Bütün `src/` və `index.html` fayllarında `işverən`/`iş verən`/`işəgötürən` terminləri **0 qalıqla** `İşsahibi` ilə əvəz edilib.
+   - `az.ts`, `tr.ts`, `ru.ts`, `en.ts`, `i18n.tsx`, `supportStore.ts`, `chatStore.ts`, `SettingsScreen.tsx`, `SupportScreen.tsx`, `PersonalMessagesScreen.tsx`, `RulesTermsModal.tsx`, `PrivacyScreen.tsx`, `CompanyMapView.tsx`, `HomeModule.tsx`, `MenuScreen.tsx`, `ProfileScreen.tsx`, `DualAndroidStage.tsx`, `AuthScreen.tsx` daxil bütün UI 100% seçilmiş dildə işləyir.
+4. **Yoxlama Nəticələri (`npm run verify` + Android):**
+   - `npm.cmd run verify` (`tsc --noEmit`, `eslint .`, `vitest run`, `vite build`): **26/26 test faylı, 85/85 test** keçdi (`terminologyAndLanguageAudit.test.tsx` və `brandIdentityAndVisualFlow.test.tsx` daxil).
+   - `releases/WorkLife-v3-debug.apk`: `4,299,157` bayt · SHA-256 `7EC30E4E70D384970E85713994DC575658FC5D0F23C837E8DC22456645EACC2E`
+   - `releases/WorkLife-v3-release.aab`: `1,870,905` bayt · SHA-256 `E570A4C82C3CCD81A8CB979D63E2FE091A15962CBB901990A9E5B74F08ABCDEC`

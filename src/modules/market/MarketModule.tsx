@@ -315,7 +315,7 @@ export function MarketModule({
                 isMarketOwner ? 'market' : 'employer',
                 isMarketOwner
                   ? 'Market sifarişi təsdiqlədi və materialları hazırlayır.'
-                  : 'İşəgötürən material smetasını təsdiqlədi.'
+                  : 'İşsahibi material smetasını təsdiqlədi.'
               )
             );
             onShowToast('Sifariş təsdiqləndi');
@@ -380,7 +380,7 @@ export function MarketModule({
             onShowToast(
               party === 'worker'
                 ? `Usta ilə qorunan əlaqə (${store.maskedProxy}) açıldı`
-                : `İşəgötürən ilə qorunan əlaqə (${store.maskedProxy}) açıldı`
+                : `İşsahibi ilə qorunan əlaqə (${store.maskedProxy}) açıldı`
             )
           }
         />

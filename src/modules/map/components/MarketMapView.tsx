@@ -230,7 +230,7 @@ export function MarketMapView({
             >
               <Truck className="w-3 h-3" />
               <span>
-                Kuryer İzləmə
+                {t('map.liveCourierTracking')}
                 {activeCourierTrackingOrders.length > 0
                   ? ` (${activeCourierTrackingOrders.length})`
                   : ''}
@@ -243,7 +243,7 @@ export function MarketMapView({
               className="min-h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
             >
               <Archive className="w-3 h-3" />
-              <span>Tarixçə</span>
+              <span>{t('map.archiveBtn')}</span>
             </button>
             <button
               type="button"
@@ -251,7 +251,7 @@ export function MarketMapView({
               className="min-h-8 px-2 rounded-lg bg-amber-500 text-slate-950 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
             >
               <Megaphone className="w-3 h-3" />
-              <span>Reklam</span>
+              <span>{t('map.promoBtn')}</span>
             </button>
           </div>
         </div>

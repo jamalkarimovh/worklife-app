@@ -7,6 +7,7 @@ import { ThemeProvider } from './core/theme.tsx';
 import { BottomNav, type MainTab } from './components/layout/BottomNav.tsx';
 import { TopBar } from './components/layout/TopBar.tsx';
 import { DualAndroidStage } from './components/ui/AndroidPhoneFrame.tsx';
+import { SplashScreen } from './components/ui/SplashScreen.tsx';
 import { AuthProvider, AuthScreen, useAuth } from './modules/auth/AuthModule.tsx';
 import { CustomWorkLifeMap } from './modules/map/CustomWorkLifeMap.tsx';
 import {
@@ -443,9 +444,12 @@ function WorkLifeWorkspace({
 }
 
 export default function App() {
+  const [splashDone, setSplashDone] = useState(false);
+
   return (
     <ThemeProvider>
       <I18nProvider>
+        {!splashDone && <SplashScreen onComplete={() => setSplashDone(true)} />}
         <DualAndroidStage
           leftPhone={
             <AuthProvider instanceId="device_1" defaultPresetPortal="employer" allowMultiPortalDemo>

@@ -65,7 +65,7 @@ describe('WorkLife 4-role workflow upgrades (Chat, Grouping, Withdraw, QR & Sequ
       paymentMethod: 'card',
       urgent: true,
       employerId: 'emp_chat_1',
-      employerName: 'Kamran İşəgötürən',
+      employerName: 'Kamran İşsahibi',
     });
 
     reserveJobByWorker(job.id, {
@@ -88,7 +88,7 @@ describe('WorkLife 4-role workflow upgrades (Chat, Grouping, Withdraw, QR & Sequ
       workerName: 'Rəşad Usta',
       workerPhone: '+994501112233',
       workerProfession: 'electrician',
-      employerName: 'Kamran İşəgötürən',
+      employerName: 'Kamran İşsahibi',
       jobAddress: job.exactAddressNote,
       jobCoords: job.exactCoords,
       itemsSummary: '3x Schneider 25A',

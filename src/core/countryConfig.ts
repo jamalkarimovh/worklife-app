@@ -244,7 +244,7 @@ export const SUBSCRIPTION_TIERS: Record<SubscriptionTierId, SubscriptionTierConf
     maxPortfolioImages: 6,
     priorityBoost: false,
     features: [
-      'Yalnız 1 aktiv bölmə (İş verən, Usta və ya Çatdırılma)',
+      'Yalnız 1 aktiv bölmə (İşsahibi, Usta və ya Çatdırılma)',
       '3 km axtarış və xəritə radiusu',
       'Maksimum 2 peşə seçimi',
       '6 portfolio şəkli',
@@ -278,7 +278,7 @@ export const SUBSCRIPTION_TIERS: Record<SubscriptionTierId, SubscriptionTierConf
     maxPortfolioImages: 30,
     priorityBoost: true,
     features: [
-      'Bütün bölmələri (İş verən, Usta, Çatdırılma, Market, Şirkət B2B) aktivləşdirmə',
+      'Bütün bölmələri (İşsahibi, Usta, Çatdırılma, Market, Şirkət B2B) aktivləşdirmə',
       'Bütün şəhər (50 km) limitsiz xəritə radiusu',
       'Maksimum 18 peşə və 30 portfolio şəkli',
       'VIP axtarış və elanlarda maksimum prioritet',

@@ -325,7 +325,7 @@ export function MenuScreen({
               data-testid={`menu-card-${c.id}`}
               onClick={() => {
                 if (isCompanyDeactivated) {
-                  onShowToast('Şirkətlər bölməsi gələcəkdə mümkün olacaq');
+                  onShowToast(t('company.comingSoonBadge'));
                   onChangeSubView(c.id);
                   return;
                 }
@@ -352,7 +352,7 @@ export function MenuScreen({
                         className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1"
                       >
                         <Lock className="w-2.5 h-2.5" />
-                        <span>Gələcəkdə mümkün olacaq</span>
+                        <span>{t('company.comingSoonBadge')}</span>
                       </span>
                     )}
                     {!isCompanyDeactivated && c.badge !== undefined && c.badge > 0 && (
@@ -362,9 +362,7 @@ export function MenuScreen({
                     )}
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {isCompanyDeactivated
-                      ? 'Gələcəkdə mümkün olacaq — hazırda əsas fokus İşverən, Usta, Market və Kuryerdir.'
-                      : c.desc}
+                    {isCompanyDeactivated ? t('company.menuSoonDesc') : c.desc}
                   </p>
                 </div>
               </div>

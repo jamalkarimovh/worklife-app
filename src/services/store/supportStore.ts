@@ -1,22 +1,26 @@
+import { getCurrentLocale, translateForLocale } from '../../core/locales/i18n.tsx';
 import { sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import { SUGGESTIONS_KEY, SUPPORT_CHAT_KEY, notifyStateChange } from './eventBus.ts';
 import type { SupportChatMessage, UserSuggestion } from './types.ts';
 
-const DEFAULT_SUPPORT_MESSAGES: SupportChatMessage[] = [
-  {
-    id: 'sup-init-1',
-    from: 'agent',
-    text: 'Salam! WorkLife dəstək xidmətinə xoş gəldiniz. Sizə necə kömək edə bilərik?',
-    time: '09:00',
-  },
-];
+function buildDefaultSupportMessages(): SupportChatMessage[] {
+  const loc = getCurrentLocale();
+  return [
+    {
+      id: 'sup-init-1',
+      from: 'agent',
+      text: translateForLocale(loc, 'support.welcomeMsg'),
+      time: '09:00',
+    },
+  ];
+}
 
 export function loadSupportMessages(): SupportChatMessage[] {
   const list = storageGet<unknown>(SUPPORT_CHAT_KEY, null);
   return Array.isArray(list) && list.length > 0
     ? (list as SupportChatMessage[])
-    : DEFAULT_SUPPORT_MESSAGES;
+    : buildDefaultSupportMessages();
 }
 
 export interface AppendSupportMediaOptions {
@@ -44,7 +48,11 @@ export function appendSupportMessage(
     from,
     text:
       clean ||
-      (hasImage ? 'Şəkil əlavə edildi' : hasAudio ? 'Səsli mesaj göndərildi' : ''),
+      (hasImage
+        ? translateForLocale(getCurrentLocale(), 'support.photoSent')
+        : hasAudio
+          ? translateForLocale(getCurrentLocale(), 'support.voiceSent')
+          : ''),
     time,
     kind: resolvedKind,
     imageDataUrl: hasImage ? media?.imageDataUrl : undefined,

@@ -127,7 +127,7 @@ export function HomeModule({
                           className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-[9.5px] font-extrabold text-amber-800 dark:text-amber-300 inline-flex items-center gap-1"
                         >
                           <Lock className="w-2.5 h-2.5" />
-                          <span>Gələcəkdə mümkün olacaq</span>
+                          <span>{t('company.comingSoonBadge')}</span>
                         </span>
                       ) : (
                         !isOwned && (
@@ -139,9 +139,7 @@ export function HomeModule({
                       )}
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                      {isCompanyDeactivated
-                        ? 'Şirkət (B2B) və BigEye idarəetmə modulu növbəti mərhələdə aktivləşdiriləcək.'
-                        : r.desc}
+                      {isCompanyDeactivated ? t('company.comingSoonDesc') : r.desc}
                     </p>
                   </div>
                 </div>

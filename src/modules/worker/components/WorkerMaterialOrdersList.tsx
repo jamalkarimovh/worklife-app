@@ -133,7 +133,7 @@ export function WorkerMaterialOrdersList({
                       }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Malı təhvil aldım</span>
+                      <span>{t('map.workerConfirmReceived')}</span>
                     </button>
                   </div>
                 )}

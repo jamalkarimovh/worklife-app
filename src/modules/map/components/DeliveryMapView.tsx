@@ -642,7 +642,7 @@ export function DeliveryMapView({
                         className="w-full min-h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Truck className="w-4 h-4" />
-                        <span>Malı təhvil aldım</span>
+                        <span>{t('map.courierPickedUp')}</span>
                       </button>
                     ) : (
                       <div
@@ -650,7 +650,7 @@ export function DeliveryMapView({
                         className="w-full min-h-8 px-2.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-300 text-[11px] font-bold flex items-center justify-center gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
-                        <span>Marketdən təhvil alındı · Ustaya çatdırılır</span>
+                        <span>{t('map.courierPickedUpBadge')}</span>
                       </div>
                     )}
                     <button
@@ -666,7 +666,7 @@ export function DeliveryMapView({
                       className="w-full min-h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Təhvil aldığım malı ustaya təhvil verdim</span>
+                      <span>{t('map.courierHandover')}</span>
                     </button>
                   </div>
                 ) : (

@@ -104,7 +104,7 @@ export function WorkerHandoverPinForm({
       )}
       {pinError && (
         <p role="alert" className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
-          PIN kodu yanlışdır. İşəgötürəndən 4 rəqəmli təhvil PIN-ini dəqiqləşdirin.
+          PIN kodu yanlışdır. İşsahibindən 4 rəqəmli təhvil PIN-ini dəqiqləşdirin.
         </p>
       )}
     </form>

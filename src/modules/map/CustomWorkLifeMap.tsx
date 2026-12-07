@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
+import { OBSIDIAN_GOLD_PRO_PALETTE } from './bakuFallbackTileLayer.ts';
 import {
   MARKET_SUBSCRIPTION_TIERS,
   SUBSCRIPTION_TIERS,
@@ -268,10 +269,10 @@ export function CustomWorkLifeMap({
     if (isWorker && isOnline) {
       radiusCircleRef.current = L.circle([userPos.lat, userPos.lng], {
         radius: radiusKm * 1000,
-        color: '#0D9488',
+        color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
         weight: 1.5,
-        opacity: 0.45,
-        fillColor: '#14B8A6',
+        opacity: 0.5,
+        fillColor: OBSIDIAN_GOLD_PRO_PALETTE.accent,
         fillOpacity: 0.08,
         interactive: false,
       }).addTo(map);
@@ -530,13 +531,22 @@ export function CustomWorkLifeMap({
           [userPos.lat, userPos.lng],
           [call.storeCoords.lat, call.storeCoords.lng],
         ];
-        L.polyline(pts, { color: '#D97706', weight: 4, opacity: 0.9 }).addTo(layers.routeLayer);
+        L.polyline(pts, {
+          color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+          weight: 10,
+          opacity: 0.32,
+        }).addTo(layers.routeLayer);
+        L.polyline(pts, {
+          color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+          weight: 4,
+          opacity: 0.95,
+        }).addTo(layers.routeLayer);
 
         const mid = pts[Math.floor(pts.length / 2)] ?? [call.storeCoords.lat, call.storeCoords.lng];
         const dKm = road?.distanceKm ?? calculateDistanceKm(userPos, call.storeCoords);
         const mins = road?.durationMinutes ?? Math.max(4, Math.round(dKm * 2.5 + 2));
         L.marker(mid, {
-          icon: createEtaChipIcon(`🚗 ${dKm} km · ${mins} ${t('map.etaMin')}`, 'amber'),
+          icon: createEtaChipIcon(`🚗 ${dKm} km • ${mins} ${t('map.etaMin')}`, 'amber'),
           interactive: false,
         }).addTo(layers.routeLayer);
       }
@@ -550,16 +560,22 @@ export function CustomWorkLifeMap({
           [ord.jobCoords.lat, ord.jobCoords.lng],
         ];
         L.polyline(pts, {
-          color: '#0284C7',
+          color: '#38BDF8',
+          weight: 8,
+          opacity: 0.28,
+        }).addTo(layers.routeLayer);
+        L.polyline(pts, {
+          color: '#38BDF8',
           weight: 3.5,
-          opacity: 0.85,
+          opacity: 0.9,
           dashArray: road?.isRoadAccurate ? undefined : '6, 6',
         }).addTo(layers.routeLayer);
 
         const mid = pts[Math.floor(pts.length / 2)] ?? [ord.jobCoords.lat, ord.jobCoords.lng];
         const dKm = road?.distanceKm ?? calculateDistanceKm(store.coords, ord.jobCoords);
+        const mins = road?.durationMinutes ?? Math.max(4, Math.round(dKm * 2.5 + 2));
         L.marker(mid, {
-          icon: createEtaChipIcon(`🚚 ${dKm} km ünvana`, 'sky'),
+          icon: createEtaChipIcon(`🚚 ${dKm} km • ${mins} ${t('map.etaMin')}`, 'sky'),
           interactive: false,
         }).addTo(layers.routeLayer);
       }
@@ -568,18 +584,36 @@ export function CustomWorkLifeMap({
 
     if (isWorker && isOnline && routeTargetEntry && activeRoadRoute) {
       L.polyline(activeRoadRoute.points, {
-        color: travelMode === 'walking' ? '#4F46E5' : '#0D9488',
+        color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+        weight: 10,
+        opacity: 0.32,
+      }).addTo(layers.routeLayer);
+      L.polyline(activeRoadRoute.points, {
+        color: travelMode === 'walking' ? '#FBBF24' : OBSIDIAN_GOLD_PRO_PALETTE.accent,
         weight: 4,
-        opacity: 0.9,
+        opacity: 0.96,
         dashArray: travelMode === 'walking' ? '6, 6' : undefined,
       }).addTo(layers.routeLayer);
+
+      // Turn/junction dot markers in Obsidian Gold Pro accent
+      const stepStride = Math.max(1, Math.floor(activeRoadRoute.points.length / 4));
+      for (let i = stepStride; i < activeRoadRoute.points.length - 1; i += stepStride) {
+        L.circleMarker(activeRoadRoute.points[i], {
+          radius: 4,
+          color: OBSIDIAN_GOLD_PRO_PALETTE.cardBg,
+          weight: 1.5,
+          fillColor: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+          fillOpacity: 1,
+          interactive: false,
+        }).addTo(layers.routeLayer);
+      }
 
       const mid = activeRoadRoute.points[Math.floor(activeRoadRoute.points.length / 2)];
       if (mid) {
         L.marker(mid, {
           icon: createEtaChipIcon(
-            `${travelMode === 'walking' ? '🚶' : '🚗'} ${activeRoadRoute.distanceKm} km · ${activeRoadRoute.durationMinutes} ${t('map.etaMin')}`,
-            travelMode === 'walking' ? 'indigo' : 'teal'
+            `${travelMode === 'walking' ? '🚶' : '🚗'} ${activeRoadRoute.distanceKm} km • ${activeRoadRoute.durationMinutes} ${t('map.etaMin')}`,
+            'amber'
           ),
           interactive: false,
         }).addTo(layers.routeLayer);
@@ -875,7 +909,7 @@ export function CustomWorkLifeMap({
         const next = workerWithdrawFromJob(jobId, currentUid, currentName);
         onJobsChanged(next);
         setSelectedJobId(null);
-        onShowToast('Sifarişdən imtina etdiniz. İşəgötürənə bildiriş göndərildi.');
+        onShowToast('Sifarişdən imtina etdiniz. İşsahibinə bildiriş göndərildi.');
       }}
       onCompleteWithPin={(jobId, pin) => {
         const res = completeJobWithPin(jobId, pin, currentUid);

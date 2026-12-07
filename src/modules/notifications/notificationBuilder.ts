@@ -89,7 +89,7 @@ export function buildWorkLifeNotifications(params: {
         summary: 'İş tamamlandı! Ustaya 1–5 ulduz və rəy verin.',
         details: [
           `Elan: #${job.jobNumber} — ${job.title}`,
-          'İşverən panelindən ustaya ulduz verə bilərsiniz.',
+          'İşsahibi panelindən ustaya ulduz verə bilərsiniz.',
         ],
         timeIso: job.completedAtIso || job.createdAtIso,
         target: { tab: 'map' },
@@ -229,7 +229,7 @@ export function buildWorkLifeNotifications(params: {
       title: 'WorkLife Hazırdır',
       summary: 'Yeni iş elanları, usta müraciətləri, market sifarişləri və balans əməliyyatları burada görünəcək.',
       details: [
-        'İş verən kimi yeni elan yarada və ya komanda yığa bilərsiniz.',
+        'İşsahibi kimi yeni elan yarada və ya komanda yığa bilərsiniz.',
         'Usta kimi ərazidəki elanları rezerv edib Bolt/Uber və ya marşrutla gedə bilərsiniz.',
         'Market və Çatdırılma bölmələrindən canlı sifariş və kuryer axınını idarə edə bilərsiniz.',
       ],

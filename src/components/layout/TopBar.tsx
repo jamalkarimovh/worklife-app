@@ -1,6 +1,7 @@
 import { ArrowLeft, MessageSquare, Moon, Sun } from 'lucide-react';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { useTheme } from '../../core/theme.tsx';
+import { WorkLifeLogo69 } from '../ui/WorkLifeLogo69.tsx';
 
 interface TopBarProps {
   pendingReservationsCount: number;
@@ -32,8 +33,9 @@ export function TopBar({
         </button>
 
         <div className="flex items-center gap-1.5 min-w-0">
+          <WorkLifeLogo69 dataTestId="topbar-logo-69" className="w-7 h-7 shrink-0" />
           <span className="font-display font-extrabold text-base tracking-tight text-slate-900 dark:text-white truncate">
-            WorkLife
+            {t('app.name')}
           </span>
           {pendingReservationsCount > 0 && (
             <span
