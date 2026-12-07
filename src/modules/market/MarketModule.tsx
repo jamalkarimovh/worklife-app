@@ -270,6 +270,7 @@ export function MarketModule({
 
       {isMarketOwner && ownerTab === 'couriers' && (
         <CourierFleetTab
+          ownerUid={account?.uid ?? 'demo_market_01'}
           managedStore={managedStore}
           storeCallouts={scopedCallouts}
           courierTrackingOrders={courierTrackingOrders}
@@ -295,10 +296,11 @@ export function MarketModule({
             handleDispatchCourier(order.id, courierName)
           }
           onProceedToMap={onProceedToMap}
+          onShowToast={onShowToast}
         />
       )}
 
-      {(!isMarketOwner || ownerTab === 'orders') && (
+      {activePortal !== 'delivery' && (!isMarketOwner || ownerTab === 'orders') && (
         <MaterialOrdersTab
           activePortal={activePortal}
           isMarketOwner={isMarketOwner}
@@ -356,9 +358,7 @@ export function MarketModule({
                 ? 'market'
                 : activePortal === 'employer'
                   ? 'employer'
-                  : activePortal === 'delivery'
-                    ? 'delivery'
-                    : 'worker';
+                  : 'worker';
             onOrdersChanged(sendMaterialOrderMessage(orderId, senderRole, `${prefix}${text}`));
             onShowToast('Mesaj çatdırıldı');
           }}

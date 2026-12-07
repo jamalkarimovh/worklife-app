@@ -10,6 +10,7 @@ import {
   Star,
   Store,
   Truck,
+  UserPlus,
   Wrench,
   X,
   XCircle,
@@ -19,12 +20,14 @@ import { useI18n } from '../../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
+  addPersonalCourier,
   advanceMaterialOrderStatus,
   cancelCourierCallout,
   createCourierCallout,
   createMarketPromotion,
   dispatchMaterialOrderToCourier,
   getTodayMarketAcceptedCount,
+  loadPersonalCouriers,
   sendMaterialOrderMessage,
   toggleMarketPromotion,
   type CourierCallout,
@@ -39,6 +42,7 @@ import { CourierTrackingModal } from '../../market/components/CourierTrackingMod
 import { MarketWorkerRequestsModal } from '../../market/components/MarketWorkerRequestsModal.tsx';
 
 interface MarketMapViewProps {
+  accountUid?: string;
   accountMarketName?: string;
   accountMarketAddress?: string;
   contactPhone: string;
@@ -59,11 +63,13 @@ interface MarketMapViewProps {
   onOpenTrackingInMenu?: () => void;
   onOpenArchiveInMenu?: () => void;
   onOpenRequestsInMenu?: () => void;
+  onOpenMenuArrivedCouriers?: () => void;
   onShowToast: (msg: string) => void;
   renderMapCanvas: () => React.ReactNode;
 }
 
 export function MarketMapView({
+  accountUid = 'demo_market_01',
   accountMarketName,
   accountMarketAddress,
   contactPhone,
@@ -84,6 +90,7 @@ export function MarketMapView({
   onOpenTrackingInMenu,
   onOpenArchiveInMenu,
   onOpenRequestsInMenu,
+  onOpenMenuArrivedCouriers,
   onShowToast,
   renderMapCanvas,
 }: MarketMapViewProps) {
@@ -107,6 +114,29 @@ export function MarketMapView({
     'market_dismissed_demand_job_ids',
     []
   );
+  const [personalCouriers, setPersonalCouriers] = useState(() => loadPersonalCouriers(accountUid));
+
+  const handleAddCalloutPersonalCourier = (call: CourierCallout) => {
+    const next = addPersonalCourier({
+      ownerUid: accountUid,
+      courierName: call.courierName,
+      courierPhone: call.courierPhone,
+      courierPlate: call.courierPlate,
+      courierVehicleBrand: call.courierVehicleBrand,
+      courierAvatarUrl: call.courierAvatarUrl,
+      courierRating: call.courierRating,
+      courierQrCode: call.courierQrCode,
+    });
+    setPersonalCouriers(next);
+    onShowToast(t('mkt.personalCourierAddedToast'));
+  };
+
+  const isCalloutSavedPersonal = (call: CourierCallout) =>
+    personalCouriers.some(
+      (pc) =>
+        pc.courierName.trim().toLowerCase() === call.courierName.trim().toLowerCase() &&
+        pc.courierPlate.trim().toUpperCase() === call.courierPlate.trim().toUpperCase()
+    );
 
   const selectedStore =
     MARKET_STORES.find((s) => s.id === selectedStoreId) ?? MARKET_STORES[0];
@@ -124,8 +154,11 @@ export function MarketMapView({
   const activeCallouts = courierCallouts.filter(
     (c) => c.storeId === selectedStore.id && c.status !== 'arrived'
   );
+  const arrivedMapCallouts = courierCallouts.filter(
+    (c) => c.status === 'arrived' && !dismissedCalloutIds.includes(c.id)
+  );
   const allStoreCallouts = courierCallouts.filter(
-    (c) => c.storeId === selectedStore.id && !dismissedCalloutIds.includes(c.id)
+    (c) => c.storeId === selectedStore.id && c.status !== 'arrived' && !dismissedCalloutIds.includes(c.id)
   );
   const activeCourierTrackingOrders = marketOrders.filter(
     (o) =>
@@ -337,6 +370,99 @@ export function MarketMapView({
       </div>
 
       {renderMapCanvas()}
+
+      {arrivedMapCallouts.length > 0 && (
+        <div className="px-3 space-y-2" data-testid="market-map-arrived-callouts">
+          {arrivedMapCallouts.map((call, idx) => {
+            const callTel = buildSafeTelHref(call.courierPhone);
+            const isSaved = isCalloutSavedPersonal(call);
+            return (
+              <div
+                key={`arrived-map-${call.id}`}
+                data-testid={`market-map-arrived-card-${call.id}`}
+                className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border-2 border-sky-400 dark:border-sky-600 shadow-sm space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="text-[11px] font-extrabold text-sky-900 dark:text-sky-100 truncate">
+                      Çağırış #{call.callNumber ?? idx + 1} · {call.storeName}
+                    </span>
+                    <span
+                      data-testid={`market-map-arrived-blink-${call.id}`}
+                      className="wl-arrived-blink px-2 py-0.5 rounded-full text-[10px] font-black"
+                    >
+                      Çatdı
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid={`dismiss-market-callout-${call.id}`}
+                    aria-label="Kuryer kartını bağla"
+                    onClick={() =>
+                      setDismissedCalloutIds((prev) =>
+                        prev.includes(call.id) ? prev : [...prev, call.id]
+                      )
+                    }
+                    className="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-slate-900 dark:text-white truncate">
+                    {call.courierName} ·{' '}
+                    <span className="text-amber-600 inline-flex items-center gap-0.5">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      {(call.courierRating ?? 4.9).toFixed(1)}
+                    </span>{' '}
+                    · {call.courierVehicleBrand || 'Avto'} ({call.courierPlate})
+                  </span>
+                  {callTel && (
+                    <a
+                      href={callTel}
+                      className="text-teal-700 dark:text-teal-300 font-bold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <PhoneCall className="w-3 h-3" />
+                      <span>{call.courierPhone}</span>
+                    </a>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {onOpenMenuArrivedCouriers && (
+                    <button
+                      type="button"
+                      data-testid={`market-map-open-menu-handover-${call.id}`}
+                      onClick={onOpenMenuArrivedCouriers}
+                      className="flex-1 min-h-8 px-2.5 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>{t('mkt.openInMenuBtn')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid={`map-add-personal-courier-${call.id}`}
+                    disabled={isSaved}
+                    onClick={() => handleAddCalloutPersonalCourier(call)}
+                    className={`min-h-8 px-2.5 rounded-lg text-[10.5px] font-extrabold inline-flex items-center gap-1 border shrink-0 ${
+                      isSaved
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300 cursor-default'
+                        : 'bg-white dark:bg-slate-900 border-sky-300 text-sky-800 dark:text-sky-200 hover:bg-sky-100 cursor-pointer'
+                    }`}
+                  >
+                    <UserPlus className="w-3 h-3" />
+                    <span>
+                      {isSaved ? t('mkt.personalCourierAddedBadge') : t('mkt.addPersonalCourierBtn')}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="px-3 space-y-2.5">
         {selectedWorkerOrder && (
@@ -625,6 +751,19 @@ export function MarketMapView({
                         </span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isCalloutSavedPersonal(call)}
+                          onClick={() => handleAddCalloutPersonalCourier(call)}
+                          className="min-h-7 px-2 rounded-lg bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-700 text-sky-800 dark:text-sky-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <UserPlus className="w-3 h-3" />
+                          <span>
+                            {isCalloutSavedPersonal(call)
+                              ? t('mkt.personalCourierAddedBadge')
+                              : t('mkt.addPersonalCourierBtn')}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => {

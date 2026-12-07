@@ -1,4 +1,5 @@
-import { MessageCircle, PhoneCall, Star } from 'lucide-react';
+import { MessageCircle, PhoneCall, Star, UserPlus } from 'lucide-react';
+import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
 import { buildLocalAvatarSvgDataUri, buildLocalVehicleSvgDataUri } from '../../../shared/utils/avatarFallback.ts';
 import { buildSafeTelHref, buildSafeWhatsAppHref } from '../../../shared/utils/contactLinks.ts';
@@ -15,6 +16,8 @@ interface CourierCardProps {
   statusBadge?: string;
   subtitle?: string;
   showContactLinks?: boolean;
+  onAddPersonalCourier?: () => void;
+  isPersonalCourier?: boolean;
 }
 
 export function CourierCard({
@@ -29,7 +32,10 @@ export function CourierCard({
   statusBadge,
   subtitle,
   showContactLinks = true,
+  onAddPersonalCourier,
+  isPersonalCourier = false,
 }: CourierCardProps) {
+  const { t } = useI18n();
   const safeAvatar = isSafeImageUrl(avatarUrl) ? avatarUrl : buildLocalAvatarSvgDataUri(name);
   const safeVehicle = isSafeImageUrl(vehiclePhotoUrl)
     ? vehiclePhotoUrl
@@ -110,6 +116,26 @@ export function CourierCard({
             </a>
           )}
         </div>
+      )}
+      {onAddPersonalCourier && (
+        <button
+          type="button"
+          data-testid="add-personal-courier-btn"
+          disabled={isPersonalCourier}
+          onClick={onAddPersonalCourier}
+          className={`w-full min-h-8 px-2.5 rounded-lg text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1 border ${
+            isPersonalCourier
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 cursor-default'
+              : 'bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-200 cursor-pointer'
+          }`}
+        >
+          <UserPlus className="w-3.5 h-3.5" />
+          <span>
+            {isPersonalCourier
+              ? t('mkt.personalCourierAddedBadge')
+              : t('mkt.addPersonalCourierBtn')}
+          </span>
+        </button>
       )}
     </div>
   );

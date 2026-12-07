@@ -1,3 +1,4 @@
+import { recordAuditEvent } from '../../core/auditLedger.ts';
 import type { Coordinates } from '../../core/countryConfig.ts';
 import { sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
@@ -8,6 +9,7 @@ import type {
   CourierCallout,
   CourierQrSession,
   MaterialOrder,
+  PersonalCourierItem,
 } from './types.ts';
 
 export const EXTRA_COURIER_POOL = [
@@ -45,6 +47,128 @@ export const EXTRA_COURIER_POOL = [
 
 const COURIER_QR_REGISTRY_KEY = 'worklife_courier_qr_registry_v4';
 const COURIER_FLEET_FUTURE_KEY = 'worklife_cargo_fleet_config_v4';
+const PERSONAL_COURIERS_KEY = 'worklife_personal_couriers_v1';
+
+export function getDeterministicCourierQr(courierName: string, plate?: string): string {
+  const session = getOrCreateCourierQrSession();
+  const normalized = courierName.trim().toLowerCase();
+  if (!normalized || normalized === session.courierName.trim().toLowerCase()) {
+    return session.qrCode;
+  }
+  const seed = `${normalized}:${(plate ?? '').trim().toUpperCase()}:wl_qr`;
+  return `WL-KRY-${deterministicCourierQrHex(seed)}`;
+}
+
+export function getAvailableCourierCatalog(): Array<{
+  name: string;
+  phone: string;
+  plate: string;
+  brand: string;
+  color: string;
+  avatar: string;
+  rating: number;
+  qrCode: string;
+}> {
+  const standby = getOrCreateCourierQrSession();
+  const base = {
+    name: standby.courierName,
+    phone: standby.courierPhone,
+    plate: standby.courierVehiclePlate,
+    brand: standby.courierVehicleBrand,
+    color: standby.courierVehicleColor,
+    avatar: standby.courierAvatarUrl,
+    rating: standby.courierRating,
+    qrCode: standby.qrCode,
+  };
+  const extras = EXTRA_COURIER_POOL.map((item) => ({
+    name: item.name,
+    phone: item.phone,
+    plate: item.plate,
+    brand: item.brand,
+    color: item.color,
+    avatar: item.avatar,
+    rating: item.rating,
+    qrCode: getDeterministicCourierQr(item.name, item.plate),
+  }));
+  const seen = new Set<string>([`${base.name.toLowerCase()}::${base.plate.toUpperCase()}`]);
+  const combined = [base];
+  for (const item of extras) {
+    const key = `${item.name.toLowerCase()}::${item.plate.toUpperCase()}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      combined.push(item);
+    }
+  }
+  return combined;
+}
+
+export function loadPersonalCouriers(ownerUid?: string): PersonalCourierItem[] {
+  const list = storageGet<unknown>(PERSONAL_COURIERS_KEY, []);
+  const typed = Array.isArray(list) ? (list as PersonalCourierItem[]) : [];
+  if (!ownerUid) return typed;
+  return typed.filter((item) => item.ownerUid === ownerUid);
+}
+
+export function addPersonalCourier(params: {
+  ownerUid: string;
+  courierName: string;
+  courierPhone?: string;
+  courierPlate: string;
+  courierVehicleBrand?: string;
+  courierVehicleColor?: string;
+  courierAvatarUrl?: string;
+  courierRating?: number;
+  courierQrCode?: string;
+}): PersonalCourierItem[] {
+  const cleanName = sanitizeText(params.courierName, 60) || 'Kuryer';
+  const cleanPlate = sanitizeText(params.courierPlate, 24).toUpperCase() || '99-WL-000';
+  const all = loadPersonalCouriers();
+  const exists = all.some(
+    (item) =>
+      item.ownerUid === params.ownerUid &&
+      item.courierName.trim().toLowerCase() === cleanName.toLowerCase() &&
+      item.courierPlate.trim().toUpperCase() === cleanPlate
+  );
+  if (exists) {
+    return params.ownerUid ? all.filter((i) => i.ownerUid === params.ownerUid) : all;
+  }
+  const qrCode =
+    sanitizeText(params.courierQrCode ?? '', 64) ||
+    getDeterministicCourierQr(cleanName, cleanPlate);
+  const entry: PersonalCourierItem = {
+    id: `pc_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    ownerUid: params.ownerUid,
+    courierName: cleanName,
+    courierPhone: sanitizeText(params.courierPhone ?? '', 32) || undefined,
+    courierPlate: cleanPlate,
+    courierVehicleBrand: sanitizeText(params.courierVehicleBrand ?? '', 50) || undefined,
+    courierVehicleColor: sanitizeText(params.courierVehicleColor ?? '', 30) || undefined,
+    courierAvatarUrl: params.courierAvatarUrl || buildLocalAvatarSvgDataUri(cleanName),
+    courierRating: params.courierRating ?? 4.9,
+    courierQrCode: qrCode,
+    addedAtIso: new Date().toISOString(),
+  };
+  const updated = [entry, ...all];
+  storageSet(PERSONAL_COURIERS_KEY, updated);
+  recordAuditEvent({
+    actorUid: params.ownerUid,
+    action: 'PERSONAL_COURIER_ADDED',
+    targetId: entry.id,
+    entityType: 'personal_courier',
+    summary: `${cleanName} (${cleanPlate}) Şəxsi Kuryerlərim siyahısına əlavə edildi`,
+  });
+  notifyStateChange();
+  return updated.filter((i) => i.ownerUid === params.ownerUid);
+}
+
+export function removePersonalCourier(ownerUid: string, id: string): PersonalCourierItem[] {
+  const updated = loadPersonalCouriers().filter(
+    (item) => !(item.id === id && item.ownerUid === ownerUid)
+  );
+  storageSet(PERSONAL_COURIERS_KEY, updated);
+  notifyStateChange();
+  return updated.filter((i) => i.ownerUid === ownerUid);
+}
 
 function deterministicCourierQrHex(input: string): string {
   let hash = 0x811c9dc5;
@@ -246,37 +370,83 @@ export function createCourierCallout(params: {
   storeAddress: string;
   storeCoords: Coordinates;
   storePhone?: string;
+  targetCourier?: {
+    name: string;
+    phone?: string;
+    plate: string;
+    brand?: string;
+    avatar?: string;
+    rating?: number;
+    qrCode?: string;
+    isPersonalCourier?: boolean;
+  };
 }): CourierCallout[] {
-  const existingActive = loadCourierCallouts().filter((c) => c.status !== 'arrived');
+  // Preserve existing arrived/handed-over callouts so Market Menyu retains full state and history
+  const existing = loadCourierCallouts().slice(0, 49);
   const courierSession = getOrCreateCourierQrSession();
-  const sameStoreCount = existingActive.filter((c) => c.storeId === params.storeId).length;
+  const sameStoreActiveCount = existing.filter(
+    (c) => c.storeId === params.storeId && c.status !== 'arrived'
+  ).length;
+  const totalStoreCount = existing.filter((c) => c.storeId === params.storeId).length;
   const extraCourier =
-    sameStoreCount > 0
-      ? EXTRA_COURIER_POOL[(sameStoreCount - 1) % EXTRA_COURIER_POOL.length]
+    !params.targetCourier && sameStoreActiveCount > 0
+      ? EXTRA_COURIER_POOL[(sameStoreActiveCount - 1) % EXTRA_COURIER_POOL.length]
       : null;
+
+  const chosenName = params.targetCourier
+    ? sanitizeText(params.targetCourier.name, 60) || courierSession.courierName
+    : extraCourier
+      ? extraCourier.name
+      : courierSession.courierName;
+  const chosenPlate = params.targetCourier
+    ? sanitizeText(params.targetCourier.plate, 24).toUpperCase() || courierSession.courierVehiclePlate
+    : extraCourier
+      ? extraCourier.plate
+      : courierSession.courierVehiclePlate;
+  const chosenQr =
+    params.targetCourier?.qrCode || getDeterministicCourierQr(chosenName, chosenPlate);
 
   const next: CourierCallout = {
     id: `call_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-    callNumber: sameStoreCount + 1,
+    callNumber: totalStoreCount + 1,
     storeId: params.storeId,
     storeName: sanitizeText(params.storeName, 80),
     storeAddress: sanitizeText(params.storeAddress, 140),
     storeCoords: params.storeCoords,
     storePhone: params.storePhone,
-    courierName: extraCourier ? extraCourier.name : courierSession.courierName,
-    courierPhone: extraCourier ? extraCourier.phone : courierSession.courierPhone,
-    courierPlate: extraCourier ? extraCourier.plate : courierSession.courierVehiclePlate,
-    courierVehicleBrand: extraCourier ? extraCourier.brand : courierSession.courierVehicleBrand,
-    courierAvatarUrl: extraCourier ? extraCourier.avatar : courierSession.courierAvatarUrl,
-    courierRating: extraCourier ? extraCourier.rating : courierSession.courierRating,
+    courierName: chosenName,
+    courierPhone: params.targetCourier
+      ? params.targetCourier.phone || courierSession.courierPhone
+      : extraCourier
+        ? extraCourier.phone
+        : courierSession.courierPhone,
+    courierPlate: chosenPlate,
+    courierVehicleBrand: params.targetCourier
+      ? params.targetCourier.brand || courierSession.courierVehicleBrand
+      : extraCourier
+        ? extraCourier.brand
+        : courierSession.courierVehicleBrand,
+    courierAvatarUrl: params.targetCourier
+      ? params.targetCourier.avatar || buildLocalAvatarSvgDataUri(chosenName)
+      : extraCourier
+        ? extraCourier.avatar
+        : courierSession.courierAvatarUrl,
+    courierRating: params.targetCourier
+      ? params.targetCourier.rating ?? 4.9
+      : extraCourier
+        ? extraCourier.rating
+        : courierSession.courierRating,
     courierCoords: {
-      lat: courierSession.courierCoords.lat + sameStoreCount * 0.004,
-      lng: courierSession.courierCoords.lng - sameStoreCount * 0.004,
+      lat: courierSession.courierCoords.lat + sameStoreActiveCount * 0.004,
+      lng: courierSession.courierCoords.lng - sameStoreActiveCount * 0.004,
     },
     status: 'calling',
     createdAtIso: new Date().toISOString(),
+    courierQrCode: chosenQr,
+    handoverStage: 'none',
+    isPersonalCourier: Boolean(params.targetCourier?.isPersonalCourier),
   };
-  const updated = [next, ...existingActive];
+  const updated = [next, ...existing];
   storageSet(COURIER_CALLOUTS_KEY, updated);
   notifyStateChange();
   return updated;
@@ -352,12 +522,86 @@ export function startCourierEnRoute(calloutId: string): CourierCallout[] {
 }
 
 export function markCourierArrived(calloutId: string): CourierCallout[] {
+  const nowIso = new Date().toISOString();
   const updated = loadCourierCallouts().map((c) =>
-    c.id === calloutId ? { ...c, status: 'arrived' as const } : c
+    c.id === calloutId
+      ? {
+          ...c,
+          status: 'arrived' as const,
+          arrivedAtIso: c.arrivedAtIso ?? nowIso,
+          handoverStage: c.handoverStage ?? ('none' as const),
+          courierQrCode: c.courierQrCode ?? getDeterministicCourierQr(c.courierName, c.courierPlate),
+        }
+      : c
   );
   storageSet(COURIER_CALLOUTS_KEY, updated);
   notifyStateChange();
   return updated;
+}
+
+export function initiateCalloutHandover(
+  calloutId: string,
+  actorUid = 'market_owner'
+): CourierCallout[] {
+  const updated = loadCourierCallouts().map((c) =>
+    c.id === calloutId
+      ? {
+          ...c,
+          status: 'arrived' as const,
+          handoverStage: 'ready_for_qr' as const,
+          courierQrCode: c.courierQrCode ?? getDeterministicCourierQr(c.courierName, c.courierPlate),
+        }
+      : c
+  );
+  storageSet(COURIER_CALLOUTS_KEY, updated);
+  recordAuditEvent({
+    actorUid,
+    action: 'CALLOUT_HANDOVER_INITIATED',
+    targetId: calloutId,
+    entityType: 'courier_callout',
+    summary: 'Market kuryerə malı təhvil vermə mərhələsinə (QR skan) başladı',
+  });
+  notifyStateChange();
+  return updated;
+}
+
+export function completeCalloutQrHandover(
+  calloutId: string,
+  scannedQrCode: string,
+  actorUid = 'market_owner',
+  linkedOrderId?: string
+): { ok: boolean; callouts: CourierCallout[]; error?: string } {
+  const cleanQr = sanitizeText(scannedQrCode, 64);
+  if (!cleanQr) {
+    return {
+      ok: false,
+      callouts: loadCourierCallouts(),
+      error: 'Kuryer QR kodu boş ola bilməz',
+    };
+  }
+  const nowIso = new Date().toISOString();
+  const updated = loadCourierCallouts().map((c) =>
+    c.id === calloutId
+      ? {
+          ...c,
+          status: 'arrived' as const,
+          handoverStage: 'handed_over' as const,
+          courierQrCode: cleanQr,
+          handedOverAtIso: nowIso,
+          linkedOrderId: linkedOrderId ?? c.linkedOrderId,
+        }
+      : c
+  );
+  storageSet(COURIER_CALLOUTS_KEY, updated);
+  recordAuditEvent({
+    actorUid,
+    action: 'CALLOUT_QR_HANDED_OVER',
+    targetId: calloutId,
+    entityType: 'courier_callout',
+    summary: `Mal kuryerə QR (${cleanQr}) təsdiqi ilə təhvil verildi`,
+  });
+  notifyStateChange();
+  return { ok: true, callouts: updated };
 }
 
 export function getTodayCourierAcceptedCount(

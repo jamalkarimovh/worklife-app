@@ -208,6 +208,26 @@ export interface CourierCallout {
   createdAtIso: string;
   acceptedAtIso?: string;
   departedAtIso?: string;
+  arrivedAtIso?: string;
+  courierQrCode?: string;
+  handoverStage?: 'none' | 'ready_for_qr' | 'handed_over';
+  handedOverAtIso?: string;
+  linkedOrderId?: string;
+  isPersonalCourier?: boolean;
+}
+
+export interface PersonalCourierItem {
+  id: string;
+  ownerUid: string;
+  courierName: string;
+  courierPhone?: string;
+  courierPlate: string;
+  courierVehicleBrand?: string;
+  courierVehicleColor?: string;
+  courierAvatarUrl?: string;
+  courierRating: number;
+  courierQrCode: string;
+  addedAtIso: string;
 }
 
 export interface WalletTransaction {

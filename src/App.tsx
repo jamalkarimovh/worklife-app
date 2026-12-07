@@ -208,20 +208,48 @@ function WorkLifeWorkspace({
     [jobs]
   );
 
+  const activePortal = ((account?.activePortal as PortalId) || 'worker') as PortalId;
+  const accountUid = account?.uid;
+
   const unreadNotificationsCount = useMemo(
     () =>
-      buildWorkLifeNotifications({ jobs, marketOrders, callouts, wallet }).filter(
-        (n) => !readNotifIds.includes(n.id)
-      ).length,
-    [jobs, marketOrders, callouts, wallet, readNotifIds]
+      buildWorkLifeNotifications({
+        jobs,
+        marketOrders,
+        callouts,
+        wallet,
+        activePortal,
+        userUid: accountUid,
+      }).filter((n) => !readNotifIds.includes(n.id)).length,
+    [jobs, marketOrders, callouts, wallet, readNotifIds, activePortal, accountUid]
   );
 
-  const menuBadgeCount = useMemo(
-    () =>
-      marketOrders.filter((o) => o.status === 'requested' || o.status === 'employer_approved')
-        .length,
-    [marketOrders]
-  );
+  const menuBadgeCount = useMemo(() => {
+    if (activePortal === 'market') {
+      const pendingOrders = marketOrders.filter(
+        (o) => o.status === 'requested' || o.status === 'employer_approved'
+      ).length;
+      const arrivedCallouts = callouts.filter(
+        (c) => c.status === 'arrived' && c.handoverStage !== 'handed_over'
+      ).length;
+      return pendingOrders + arrivedCallouts;
+    }
+    if (activePortal === 'delivery') {
+      const activeCalls = callouts.filter(
+        (c) => c.status === 'calling' || c.status === 'accepted_viewing' || c.status === 'en_route'
+      ).length;
+      const activeDeliveries = marketOrders.filter(
+        (o) => o.deliveryMethod !== 'pickup' && o.status === 'dispatched'
+      ).length;
+      return activeCalls + activeDeliveries;
+    }
+    if (activePortal === 'employer') {
+      return jobs.filter(
+        (j) => j.status === 'assigned' && (!accountUid || j.employerId === accountUid)
+      ).length;
+    }
+    return marketOrders.filter((o) => o.status === 'courier_delivered').length;
+  }, [activePortal, marketOrders, callouts, jobs, accountUid]);
 
   if (!account) {
     return (
@@ -238,7 +266,6 @@ function WorkLifeWorkspace({
     );
   }
 
-  const activePortal = (account.activePortal as PortalId) || 'worker';
   const isNative = Capacitor.isNativePlatform();
 
   const unifiedThreads = getUnifiedChatThreads({
@@ -409,6 +436,7 @@ function WorkLifeWorkspace({
           {(activeTab === 'notifications' || mountedTabs.includes('notifications')) && (
             <div className={activeTab === 'notifications' ? 'block h-full' : 'hidden'}>
               <NotificationsModule
+                activePortal={activePortal}
                 jobs={jobs}
                 marketOrders={marketOrders}
                 callouts={callouts}
@@ -437,6 +465,7 @@ function WorkLifeWorkspace({
                 activePortal={activePortal}
                 jobs={jobs}
                 orders={marketOrders}
+                callouts={callouts}
                 userCoords={defaultPosition}
                 selectedProfession={selectedProfession}
                 openCountsByProfession={openCountsByProfession}
@@ -445,6 +474,7 @@ function WorkLifeWorkspace({
                 onClearFocusedJobId={() => setMenuFocusedJobId(null)}
                 onSelectProfession={setSelectedProfession}
                 onOrdersChanged={setMarketOrders}
+                onCalloutsChanged={setCallouts}
                 onStartBoltMapPick={(draft) => {
                   setPendingMenuBoltDraft(draft);
                   setPickingBoltFromMenu(true);

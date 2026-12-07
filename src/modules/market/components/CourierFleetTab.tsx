@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { BellRing, MapPin, Navigation, PhoneCall, Truck, XCircle } from 'lucide-react';
+import { useI18n } from '../../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
+  addPersonalCourier,
+  loadPersonalCouriers,
   type CourierCallout,
   type CourierQrSession,
   type MarketStoreItem,
@@ -10,6 +14,7 @@ import {
 import { CourierCard } from './CourierCard.tsx';
 
 interface CourierFleetTabProps {
+  ownerUid?: string;
   managedStore: MarketStoreItem;
   storeCallouts: CourierCallout[];
   courierTrackingOrders: MaterialOrder[];
@@ -20,9 +25,11 @@ interface CourierFleetTabProps {
   onCancelCallout: (calloutId: string) => void;
   onAssignOrderToCourier: (order: MaterialOrder, courierName: string) => void;
   onProceedToMap?: () => void;
+  onShowToast?: (msg: string) => void;
 }
 
 export function CourierFleetTab({
+  ownerUid = 'demo_market_01',
   managedStore,
   storeCallouts,
   courierTrackingOrders,
@@ -33,8 +40,33 @@ export function CourierFleetTab({
   onCancelCallout,
   onAssignOrderToCourier,
   onProceedToMap,
+  onShowToast,
 }: CourierFleetTabProps) {
+  const { t } = useI18n();
+  const [personalCouriers, setPersonalCouriers] = useState(() => loadPersonalCouriers(ownerUid));
   const activeCallouts = storeCallouts.filter((c) => c.status !== 'arrived');
+
+  const isSavedPersonal = (name: string, plate?: string) =>
+    personalCouriers.some(
+      (pc) =>
+        pc.courierName.trim().toLowerCase() === name.trim().toLowerCase() &&
+        (!plate || pc.courierPlate.trim().toUpperCase() === plate.trim().toUpperCase())
+    );
+
+  const handleAddPersonal = (params: {
+    courierName: string;
+    courierPhone?: string;
+    courierPlate: string;
+    courierVehicleBrand?: string;
+    courierVehicleColor?: string;
+    courierAvatarUrl?: string;
+    courierRating?: number;
+    courierQrCode?: string;
+  }) => {
+    const next = addPersonalCourier({ ownerUid, ...params });
+    setPersonalCouriers(next);
+    onShowToast?.(t('mkt.personalCourierAddedToast'));
+  };
 
   return (
     <div className="space-y-3">
@@ -143,6 +175,18 @@ export function CourierFleetTab({
                     vehiclePlate={call.courierPlate}
                     avatarUrl={call.courierAvatarUrl}
                     subtitle={`Mağazadan məsafə: ${callDist} km`}
+                    isPersonalCourier={isSavedPersonal(call.courierName, call.courierPlate)}
+                    onAddPersonalCourier={() =>
+                      handleAddPersonal({
+                        courierName: call.courierName,
+                        courierPhone: call.courierPhone,
+                        courierPlate: call.courierPlate,
+                        courierVehicleBrand: call.courierVehicleBrand,
+                        courierAvatarUrl: call.courierAvatarUrl,
+                        courierRating: call.courierRating,
+                        courierQrCode: call.courierQrCode,
+                      })
+                    }
                   />
                   {firstDispatchable && call.status !== 'arrived' && (
                     <button
@@ -224,6 +268,22 @@ export function CourierFleetTab({
           avatarUrl={standbyCourier.courierAvatarUrl}
           vehiclePhotoUrl={standbyCourier.courierVehiclePhotoUrl}
           statusBadge="Onlayn"
+          isPersonalCourier={isSavedPersonal(
+            standbyCourier.courierName,
+            standbyCourier.courierVehiclePlate
+          )}
+          onAddPersonalCourier={() =>
+            handleAddPersonal({
+              courierName: standbyCourier.courierName,
+              courierPhone: standbyCourier.courierPhone,
+              courierPlate: standbyCourier.courierVehiclePlate,
+              courierVehicleBrand: standbyCourier.courierVehicleBrand,
+              courierVehicleColor: standbyCourier.courierVehicleColor,
+              courierAvatarUrl: standbyCourier.courierAvatarUrl,
+              courierRating: standbyCourier.courierRating,
+              courierQrCode: standbyCourier.qrCode,
+            })
+          }
         />
       </div>
     </div>

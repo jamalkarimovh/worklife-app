@@ -817,6 +817,7 @@ export function CustomWorkLifeMap({
     const activeMarketWorkerOrderId = focusedMarketOrderId ?? selectedMarketWorkerOrderId;
     return (
       <MarketMapView
+        accountUid={account?.uid}
         accountMarketName={account?.marketName}
         accountMarketAddress={account?.marketAddress}
         contactPhone={contactPhone}
@@ -850,6 +851,9 @@ export function CustomWorkLifeMap({
         }
         onOpenRequestsInMenu={
           onOpenMenuSubView ? () => onOpenMenuSubView('market_requests') : undefined
+        }
+        onOpenMenuArrivedCouriers={
+          onOpenMenuSubView ? () => onOpenMenuSubView('hub') : undefined
         }
         onShowToast={onShowToast}
         renderMapCanvas={renderCanvas}

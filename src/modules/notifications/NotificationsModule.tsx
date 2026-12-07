@@ -9,6 +9,7 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react';
+import type { PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { paginateList } from '../../core/storage.ts';
 import {
@@ -34,6 +35,7 @@ export { buildWorkLifeNotifications } from './notificationBuilder.ts';
 export { loadReadNotificationIds, markNotificationsRead } from './notificationReadStore.ts';
 
 interface NotificationsModuleProps {
+  activePortal?: PortalId;
   jobs: JobListing[];
   marketOrders: MaterialOrder[];
   callouts: CourierCallout[];
@@ -43,6 +45,7 @@ interface NotificationsModuleProps {
 }
 
 export function NotificationsModule({
+  activePortal,
   jobs,
   marketOrders,
   callouts,
@@ -53,6 +56,7 @@ export function NotificationsModule({
   const { t } = useI18n();
   const { account } = useAuth();
   const accountUid = account?.uid;
+  const effectivePortal = activePortal ?? (account?.activePortal as PortalId | undefined) ?? 'worker';
 
   const [readVersion, setReadVersion] = useState(0);
   const [selectedNotif, setSelectedNotif] = useState<WorkLifeNotification | null>(null);
@@ -87,8 +91,16 @@ export function NotificationsModule({
   };
 
   const notifications = useMemo(
-    () => buildWorkLifeNotifications({ jobs, marketOrders, callouts, wallet }),
-    [jobs, marketOrders, callouts, wallet]
+    () =>
+      buildWorkLifeNotifications({
+        jobs,
+        marketOrders,
+        callouts,
+        wallet,
+        activePortal: effectivePortal,
+        userUid: accountUid,
+      }),
+    [jobs, marketOrders, callouts, wallet, effectivePortal, accountUid]
   );
 
   const unreadCount = useMemo(

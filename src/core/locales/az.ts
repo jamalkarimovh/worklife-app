@@ -474,6 +474,27 @@ export const azTranslations = {
   'settings.toneCrispKey': 'Kəskin tık',
   'settings.toneChime': 'Zərif ton',
   'settings.soundSavedToast': 'Səs və vibrasiya ayarları yadda saxlanıldı',
+
+  // v7 Market–Courier handover, Şəxsi Kuryerlərim & Menyu isolation
+  'mkt.handoverStep1Btn': 'Malı kuryerə təhvil ver',
+  'mkt.handoverStep2QrBtn': 'QR skan et',
+  'mkt.handoverStep3DoneBtn': 'Mal kuryerə təhvil verildi',
+  'mkt.arrivedCouriersTitle': 'Çatmış Kuryerlər · 3 Addımlı Təhvil',
+  'mkt.arrivedCouriersDesc': 'Kuryer çatdıqdan sonra təhvil ver, QR skan et və təsdiqlə',
+  'mkt.personalCouriersTitle': 'Şəxsi Kuryerlərim',
+  'mkt.personalCouriersDesc': 'Yeni elan yaratmadan birbaşa öz kuryerinizi çağırın',
+  'mkt.addPersonalCourierBtn': '+ Şəxsi kuryerə əlavə et',
+  'mkt.personalCourierAddedBadge': 'Şəxsi kuryer ✓',
+  'mkt.personalCourierCallBtn': 'Çağır',
+  'mkt.personalCourierEmpty': 'Hələ şəxsi kuryer əlavə edilməyib',
+  'mkt.personalCourierAddedToast': 'Kuryer Şəxsi Kuryerlərim siyahısına əlavə edildi',
+  'mkt.personalCourierCalledToast': 'Şəxsi kuryerə birbaşa çağırış göndərildi',
+  'mkt.openInMenuBtn': 'Menyuda aç',
+  'courier.menuActiveTitle': 'Aktiv Çatdırılmalarım və Çağırışlar',
+  'courier.menuHistoryTitle': 'Tamamlanmış Çatdırılma Tarixçəsi',
+  'courier.menuNotifsTitle': 'Şəxsi Kuryer Bildirişlərim',
+  'courier.menuNoActive': 'Hazırda aktiv çağırış və ya çatdırılma yoxdur',
+  'courier.menuNoHistory': 'Hələ tamamlanmış çatdırılma yoxdur',
 } as const;
 
 export type TranslationKey = keyof typeof azTranslations;
