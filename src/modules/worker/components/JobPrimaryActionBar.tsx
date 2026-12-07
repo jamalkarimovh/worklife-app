@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Ban, CheckCircle2, Clock, X, XCircle } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, Flag, X, XCircle } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { JobListing, WorkerReservation } from '../../../services/worklifeStore.ts';
+import { formatJobPrice, type JobListing, type WorkerReservation } from '../../../services/worklifeStore.ts';
 
 interface JobPrimaryActionBarProps {
   job: JobListing;
@@ -9,6 +9,7 @@ interface JobPrimaryActionBarProps {
   isApprovedForMe: boolean;
   myReservation?: WorkerReservation;
   onReserve: (job: JobListing, etaMin: number) => void;
+  onMarkArrived?: (jobId: string) => void;
   onWithdrawJob?: (jobId: string) => void;
   onClose?: () => void;
 }
@@ -19,6 +20,7 @@ export function JobPrimaryActionBar({
   isApprovedForMe,
   myReservation,
   onReserve,
+  onMarkArrived,
   onWithdrawJob,
   onClose,
 }: JobPrimaryActionBarProps) {
@@ -58,11 +60,33 @@ export function JobPrimaryActionBar({
               <span>{t('map.reserveBtn')}</span>
               <span className="opacity-75">•</span>
               <span className="font-mono">
-                {job.price} {job.currencySymbol}
+                {formatJobPrice(job, t('emp.priceNegotiable'))}
               </span>
             </button>
           )}
         </div>
+
+        {isApprovedForMe && onMarkArrived && (
+          job.workerArrivedAtIso ? (
+            <span
+              data-testid={`job-bar-arrived-done-${job.id}`}
+              className="min-h-11 px-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{t('worker.arrivedDoneBadge')}</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              data-testid={`job-bar-arrived-btn-${job.id}`}
+              onClick={() => onMarkArrived(job.id)}
+              className="min-h-11 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1 shrink-0 shadow-xs cursor-pointer"
+            >
+              <Flag className="w-3.5 h-3.5" />
+              <span>{t('worker.arrivedBtn')}</span>
+            </button>
+          )
+        )}
 
         {isApprovedForMe && onWithdrawJob && (
           <button

@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { AZERBAIJAN_REGIONS } from '../../core/countryConfig.ts';
 
 export type MapColorTheme = 'light' | 'dark';
 
@@ -306,7 +307,7 @@ export function createBakuCanvasTileLayer(theme: MapColorTheme = 'light'): L.Gri
         ctx.fill();
       }
 
-      // 6. Landmarks (Metro & Districts using Color #4 accent)
+      // 6. Landmarks (Metro, Districts & All-Azerbaijan cities/regions using Color #4 accent)
       ctx.font = 'bold 10px sans-serif';
       for (const lm of BAKU_LANDMARKS) {
         const [px, py] = projectToTilePx(lm.lat, lm.lng, west, east, north, south, s);
@@ -320,6 +321,17 @@ export function createBakuCanvasTileLayer(theme: MapColorTheme = 'light'): L.Gri
         }
         ctx.fillStyle = lm.kind === 'metro' ? palette.accent : palette.labelText;
         ctx.fillText(lm.name, px + 6, py + 3);
+      }
+
+      for (const reg of AZERBAIJAN_REGIONS) {
+        const [px, py] = projectToTilePx(reg.coords.lat, reg.coords.lng, west, east, north, south, s);
+        if (px < -50 || px > s + 50 || py < -20 || py > s + 20) continue;
+        ctx.fillStyle = palette.accent;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = palette.labelText;
+        ctx.fillText(reg.nameAz, px + 6, py + 3);
       }
 
       return tile;

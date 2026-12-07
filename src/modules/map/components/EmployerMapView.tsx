@@ -18,6 +18,9 @@ interface EmployerMapViewProps {
   pendingDraft: DraftJobPayload | null;
   showCreateWizard: boolean;
   onOpenCreateWizard: () => void;
+  onOpenCreateJobInMenu?: () => void;
+  onOpenInProgressInMenu?: (jobId: string) => void;
+  onAcknowledgeWorkerArrival?: (jobId: string) => void;
   onCloseCreateWizard: () => void;
   onStartBoltMapPick: (draft: DraftJobPayload) => void;
   onCancelBoltMapPick: () => void;
@@ -29,7 +32,7 @@ interface EmployerMapViewProps {
   onReopenJob: (jobId: string) => void;
   onToggleShowMarkets: (jobId: string, show: boolean) => void;
   onRateWorker: (jobId: string, stars: number, comment: string, workerId?: string) => void;
-  onCreateCrewJob: (payload: {
+  onCreateCrewJob?: (payload: {
     professionId: ProfessionId;
     title: string;
     exactAddressNote: string;
@@ -50,6 +53,9 @@ export function EmployerMapView({
   pendingDraft,
   showCreateWizard,
   onOpenCreateWizard,
+  onOpenCreateJobInMenu,
+  onOpenInProgressInMenu,
+  onAcknowledgeWorkerArrival,
   onCloseCreateWizard,
   onStartBoltMapPick,
   onCancelBoltMapPick,
@@ -61,7 +67,6 @@ export function EmployerMapView({
   onReopenJob,
   onToggleShowMarkets,
   onRateWorker,
-  onCreateCrewJob,
   renderMapCanvas,
 }: EmployerMapViewProps) {
   const activeCount = employerMyJobs.filter(
@@ -129,14 +134,15 @@ export function EmployerMapView({
           currentCoords={userPos}
           selectedProfession={selectedProfession}
           onSelectProfession={onSelectProfession}
-          onCreateNewClick={onOpenCreateWizard}
+          onCreateNewClick={onOpenCreateJobInMenu ?? onOpenCreateWizard}
+          onOpenInProgressInMenu={onOpenInProgressInMenu}
+          onAcknowledgeWorkerArrival={onAcknowledgeWorkerArrival}
           onCancelJob={onCancelJob}
           onApproveWorker={onApproveWorker}
           onRejectWorker={onRejectWorker}
           onReopenJob={onReopenJob}
           onToggleShowMarkets={onToggleShowMarkets}
           onRateWorker={onRateWorker}
-          onCreateCrewJob={onCreateCrewJob}
         />
       </div>
     </div>

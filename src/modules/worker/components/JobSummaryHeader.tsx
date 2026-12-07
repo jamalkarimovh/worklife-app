@@ -1,6 +1,6 @@
 import { Lock, MapPin, Navigation } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { JobListing } from '../../../services/worklifeStore.ts';
+import { formatJobPrice, type JobListing } from '../../../services/worklifeStore.ts';
 
 interface JobSummaryHeaderProps {
   job: JobListing;
@@ -44,8 +44,8 @@ export function JobSummaryHeader({
         </div>
 
         <div className="text-right shrink-0">
-          <p className="font-mono text-base font-extrabold text-teal-600 dark:text-teal-400">
-            {job.price} {job.currencySymbol}
+          <p className="font-mono text-sm font-extrabold text-teal-600 dark:text-teal-400">
+            {formatJobPrice(job, t('emp.priceNegotiable'))}
           </p>
           <div className="flex items-center justify-end gap-1 flex-wrap mt-0.5">
             {methods.map((pm) => (

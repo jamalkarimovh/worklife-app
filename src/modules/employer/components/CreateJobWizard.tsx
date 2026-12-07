@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Banknote, Camera, CreditCard, ImagePlus, LocateFixed, MapPin, Trash2, X } from 'lucide-react';
-import { getActiveCountry, type Coordinates, type PaymentMethodId } from '../../../core/countryConfig.ts';
+import { Banknote, Camera, CreditCard, Handshake, ImagePlus, LocateFixed, MapPin, Trash2, X } from 'lucide-react';
+import {
+  AZERBAIJAN_REGIONS,
+  findNearestAzRegion,
+  getActiveCountry,
+  type Coordinates,
+  type PaymentMethodId,
+} from '../../../core/countryConfig.ts';
 import {
   clearPersistedDraft,
   loadPersistedDraft,
@@ -19,6 +25,7 @@ export interface DraftJobPayload {
   title: string;
   exactAddressNote: string;
   price: number;
+  priceNegotiable?: boolean;
   paymentMethod: PaymentMethodId;
   paymentMethods: PaymentMethodId[];
   urgent: boolean;
@@ -30,6 +37,7 @@ interface PersistedWizardDraft {
   title?: string;
   addressNote?: string;
   price?: string;
+  priceNegotiable?: boolean;
   paymentMethods?: PaymentMethodId[];
   urgent?: boolean;
   photoDataUrl?: string;
@@ -64,8 +72,10 @@ export function CreateJobWizard({
   const [title, setTitle] = useState(savedDraft.title ?? '');
   const [addressNote, setAddressNote] = useState(savedDraft.addressNote ?? '');
   const [resolvedCoords, setResolvedCoords] = useState<Coordinates>(currentCoords);
+  const [selectedRegionId, setSelectedRegionId] = useState<string>(() => findNearestAzRegion(currentCoords).id);
   const [sharedCurrentLocation, setSharedCurrentLocation] = useState(false);
   const [price, setPrice] = useState(savedDraft.price ?? '50');
+  const [priceNegotiable, setPriceNegotiable] = useState(savedDraft.priceNegotiable ?? false);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodId[]>(
     savedDraft.paymentMethods && savedDraft.paymentMethods.length > 0
       ? savedDraft.paymentMethods
@@ -81,11 +91,12 @@ export function CreateJobWizard({
       title,
       addressNote,
       price,
+      priceNegotiable,
       paymentMethods,
       urgent,
       photoDataUrl,
     });
-  }, [draftKey, professionId, title, addressNote, price, paymentMethods, urgent, photoDataUrl]);
+  }, [draftKey, professionId, title, addressNote, price, priceNegotiable, paymentMethods, urgent, photoDataUrl]);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -127,18 +138,20 @@ export function CreateJobWizard({
   const quickTasks = getQuickTasksForProfession(professionId, locale);
 
   const buildDraft = (): DraftJobPayload | null => {
-    const numericPrice = Math.round(Number(price));
-    if (!Number.isFinite(numericPrice) || numericPrice < 10) {
+    const numericPrice = priceNegotiable ? 0 : Math.round(Number(price));
+    if (!priceNegotiable && (!Number.isFinite(numericPrice) || numericPrice < 10)) {
       setFormError(`Qiymət ən azı 10 ${country.currencySymbol} olmalıdır.`);
       return null;
     }
     setFormError(null);
     const chosenTitle = title.trim() || quickTasks[0];
+    const nearestReg = findNearestAzRegion(resolvedCoords);
     return {
       professionId,
       title: chosenTitle,
-      exactAddressNote: addressNote.trim() || 'Mövcud ünvan (Bakı)',
+      exactAddressNote: addressNote.trim() || `Mövcud ünvan (${nearestReg.nameAz}, Azərbaycan)`,
       price: numericPrice,
+      priceNegotiable,
       paymentMethod: paymentMethods[0] ?? 'card',
       paymentMethods,
       urgent,
@@ -278,7 +291,7 @@ export function CreateJobWizard({
           )}
         </div>
 
-        {/* 4. Address & Geolocation */}
+        {/* 4. Address & Geolocation (All Azerbaijan Regions) */}
         <div className="space-y-1.5">
           <label
             htmlFor="create-job-address"
@@ -286,6 +299,27 @@ export function CreateJobWizard({
           >
             4. {t('emp.addressLabel')}
           </label>
+          <select
+            aria-label={t('emp.regionSelectLabel')}
+            data-testid="create-job-region-select"
+            value={selectedRegionId}
+            onChange={(e) => {
+              const region = AZERBAIJAN_REGIONS.find((r) => r.id === e.target.value);
+              if (!region) return;
+              setSelectedRegionId(region.id);
+              setResolvedCoords(region.coords);
+              if (!addressNote.trim() || AZERBAIJAN_REGIONS.some((r) => addressNote.startsWith(r.nameAz))) {
+                setAddressNote(`${region.nameAz}, Azərbaycan`);
+              }
+            }}
+            className="w-full min-h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-teal-500"
+          >
+            {AZERBAIJAN_REGIONS.map((reg) => (
+              <option key={reg.id} value={reg.id}>
+                {reg.nameAz} ({reg.coords.lat.toFixed(2)}, {reg.coords.lng.toFixed(2)})
+              </option>
+            ))}
+          </select>
           <input
             id="create-job-address"
             type="text"
@@ -334,28 +368,57 @@ export function CreateJobWizard({
           </div>
         </div>
 
-        {/* 5. Price & Multi-select Payment Methods */}
+        {/* 5. Price, Negotiable Option & Multi-select Payment Methods */}
         <div className="space-y-2">
-          <label
-            htmlFor="create-job-price"
-            className="text-[11px] font-bold text-slate-500 dark:text-slate-400"
-          >
-            5. {t('emp.priceLabel')} ({country.currencySymbol})
-          </label>
-          <div className="relative">
-            <input
-              id="create-job-price"
-              type="number"
-              min={10}
-              max={50000}
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="w-full min-h-10 px-3 pr-9 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-            />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-              {country.currencySymbol}
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="create-job-price"
+              className="text-[11px] font-bold text-slate-500 dark:text-slate-400"
+            >
+              5. {t('emp.priceLabel')} ({country.currencySymbol})
+            </label>
+            <button
+              type="button"
+              data-testid="price-negotiable-btn"
+              aria-pressed={priceNegotiable}
+              onClick={() => {
+                setFormError(null);
+                setPriceNegotiable((v) => !v);
+              }}
+              className={`min-h-8 px-2.5 rounded-xl text-[11px] font-extrabold border inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                priceNegotiable
+                  ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                  : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-teal-500'
+              }`}
+            >
+              <Handshake className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('emp.priceNegotiable')}</span>
+            </button>
           </div>
+          {priceNegotiable ? (
+            <div
+              data-testid="price-negotiable-active-badge"
+              className="w-full min-h-10 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-extrabold flex items-center justify-between"
+            >
+              <span>{t('emp.priceNegotiable')}</span>
+              <span className="text-[10px] font-semibold opacity-80">Rəqəm tələb olunmur</span>
+            </div>
+          ) : (
+            <div className="relative">
+              <input
+                id="create-job-price"
+                type="number"
+                min={10}
+                max={50000}
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                className="w-full min-h-10 px-3 pr-9 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                {country.currencySymbol}
+              </span>
+            </div>
+          )}
 
           <div className="space-y-1">
             <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">

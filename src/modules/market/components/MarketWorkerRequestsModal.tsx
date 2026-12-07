@@ -13,6 +13,7 @@ import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButto
 interface MarketWorkerRequestsModalProps {
   requestedOrders: MaterialOrder[];
   selectedStoreId: string;
+  inline?: boolean;
   onOrdersUpdated: (next: MaterialOrder[]) => void;
   onShowToast: (msg: string) => void;
   onClose: () => void;
@@ -21,6 +22,7 @@ interface MarketWorkerRequestsModalProps {
 export function MarketWorkerRequestsModal({
   requestedOrders,
   selectedStoreId,
+  inline = false,
   onOrdersUpdated,
   onShowToast,
   onClose,
@@ -29,15 +31,7 @@ export function MarketWorkerRequestsModal({
   const activeStore =
     MARKET_STORES.find((s) => s.id === selectedStoreId) ?? MARKET_STORES[0];
 
-  return (
-    <ModalSheet
-      title={`Usta Əlaqə Sorğuları (${requestedOrders.length})`}
-      icon={<Store className="w-4 h-4 text-rose-600" />}
-      headerClassName="bg-rose-50/80 dark:bg-rose-950/40"
-      panelClassName="border-rose-300 dark:border-rose-700"
-      closeLabel={t('common.close')}
-      onClose={onClose}
-    >
+  const body = (
       <div data-testid="market-worker-requests-modal" className="space-y-2.5 max-h-[65dvh] overflow-y-auto pr-0.5">
         {requestedOrders.length === 0 ? (
           <p className="text-xs text-slate-500 text-center py-6">
@@ -151,6 +145,30 @@ export function MarketWorkerRequestsModal({
           })
         )}
       </div>
+  );
+
+  if (inline) {
+    return (
+      <div className="space-y-3">
+        <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+          <Store className="w-4 h-4 text-rose-600" />
+          <span>Usta Əlaqə Sorğuları ({requestedOrders.length})</span>
+        </h2>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <ModalSheet
+      title={`Usta Əlaqə Sorğuları (${requestedOrders.length})`}
+      icon={<Store className="w-4 h-4 text-rose-600" />}
+      headerClassName="bg-rose-50/80 dark:bg-rose-950/40"
+      panelClassName="border-rose-300 dark:border-rose-700"
+      closeLabel={t('common.close')}
+      onClose={onClose}
+    >
+      {body}
     </ModalSheet>
   );
 }

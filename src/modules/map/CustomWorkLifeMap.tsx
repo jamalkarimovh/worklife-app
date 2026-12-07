@@ -14,6 +14,7 @@ import { useTheme } from '../../core/theme.tsx';
 import { calculateDistanceKm, type TravelMode } from '../../services/mobilityService.ts';
 import {
   MARKET_STORES,
+  acknowledgeWorkerArrivalByEmployer,
   approveWorkerForJob,
   cancelJobListing,
   completeJobWithPin,
@@ -25,6 +26,7 @@ import {
   loadMarketOrders,
   loadMarketPromotions,
   markJobCancelled,
+  markWorkerArrivedAtJob,
   rateCompletedJobWorker,
   rejectWorkerReservation,
   reopenJobToMap,
@@ -41,6 +43,7 @@ import {
 } from '../../services/worklifeStore.ts';
 import { useAuth } from '../auth/AuthModule.tsx';
 import type { DraftJobPayload } from '../employer/EmployerPanel.tsx';
+import type { MenuSubView } from '../menu/MenuProfileModules.tsx';
 import { CompanyMapView } from './components/CompanyMapView.tsx';
 import { DeliveryMapView } from './components/DeliveryMapView.tsx';
 import { EmployerMapView } from './components/EmployerMapView.tsx';
@@ -72,7 +75,11 @@ interface CustomWorkLifeMapProps {
   peerPosition?: Coordinates;
   peerLabel?: string;
   focusedMarketOrderId?: string | null;
+  externalPendingDraft?: DraftJobPayload | null;
+  externalPickingBoltLocation?: boolean;
+  onClearExternalBoltPick?: () => void;
   onClearFocusedMarketOrder?: () => void;
+  onOpenMenuSubView?: (subView: MenuSubView, jobId?: string) => void;
   onSelectProfession: (p: ProfessionId | 'all') => void;
   onJobsChanged: (next: JobListing[]) => void;
   onShowToast: (msg: string) => void;
@@ -85,7 +92,11 @@ export function CustomWorkLifeMap({
   selectedProfession,
   defaultPosition,
   focusedMarketOrderId,
+  externalPendingDraft,
+  externalPickingBoltLocation,
+  onClearExternalBoltPick,
   onClearFocusedMarketOrder,
+  onOpenMenuSubView,
   onSelectProfession,
   onJobsChanged,
   onShowToast,
@@ -169,9 +180,12 @@ export function CustomWorkLifeMap({
     });
   }, []);
 
+  const effectivePickingBoltLocation = pickingBoltLocation || Boolean(externalPickingBoltLocation);
+  const effectivePendingDraft = pendingDraft ?? externalPendingDraft ?? null;
+
   const { mapElRef, mapRef, layersRef, mapReadyVersion, flyTo, zoomIn, zoomOut } = useLeafletMap({
     initialCenter: defaultPosition ?? country.defaultCenter,
-    pickingBoltLocation,
+    pickingBoltLocation: effectivePickingBoltLocation,
     onPickedCenterChange: setPickedCenter,
     theme,
     persistenceKey: `${persistenceScope}_${activePortal}`,
@@ -301,9 +315,14 @@ export function CustomWorkLifeMap({
 
     if (isEmployer) {
       for (const job of employerMyJobs) {
-        if (job.status !== 'open') continue;
+        if (job.status !== 'open' || job.removedFromPublicMap) continue;
         L.marker([job.exactCoords.lat, job.exactCoords.lng], {
-          icon: createEmployerJobPinIcon(job.jobNumber, job.price, job.currencySymbol),
+          icon: createEmployerJobPinIcon(
+            job.jobNumber,
+            job.price,
+            job.currencySymbol,
+            job.priceNegotiable ? t('emp.priceNegotiable') : undefined
+          ),
         }).addTo(layers.jobsLayer);
       }
       return;
@@ -328,9 +347,14 @@ export function CustomWorkLifeMap({
 
       if (marketLayer === 'demand') {
         for (const job of jobs) {
-          if (job.status !== 'open') continue;
+          if (job.status !== 'open' || job.removedFromPublicMap) continue;
           L.marker([job.approxCoords.lat, job.approxCoords.lng], {
-            icon: createEmployerJobPinIcon(job.jobNumber, job.price, job.currencySymbol),
+            icon: createEmployerJobPinIcon(
+              job.jobNumber,
+              job.price,
+              job.currencySymbol,
+              job.priceNegotiable ? t('emp.priceNegotiable') : undefined
+            ),
           }).addTo(layers.jobsLayer);
         }
       }
@@ -467,6 +491,7 @@ export function CustomWorkLifeMap({
 
       for (const entry of workerVisibleEntries) {
         const { job, displayCoords, isAssignedToMe } = entry;
+        if (job.removedFromPublicMap) continue;
         const isSelected = job.id === selectedJobId;
         const isCancelled = job.status === 'cancelled';
 
@@ -480,6 +505,7 @@ export function CustomWorkLifeMap({
             requiredCount: job.requiredWorkers ?? 1,
             price: job.price,
             currencySymbol: job.currencySymbol,
+            priceLabel: job.priceNegotiable ? t('emp.priceNegotiable') : undefined,
             urgent: job.urgent,
           }),
           zIndexOffset: isSelected ? 700 : 100,
@@ -513,6 +539,7 @@ export function CustomWorkLifeMap({
     selectedStoreId,
     selectedWorkerMarketId,
     setSelectedJobId,
+    t,
     workerApprovedMarketJobs,
     workerVisibleEntries,
   ]);
@@ -651,6 +678,7 @@ export function CustomWorkLifeMap({
         exactAddressNote: draft.exactAddressNote,
         exactCoords: coords,
         price: draft.price,
+        priceNegotiable: draft.priceNegotiable,
         paymentMethod: draft.paymentMethod,
         paymentMethods: draft.paymentMethods,
         urgent: draft.urgent,
@@ -663,6 +691,7 @@ export function CustomWorkLifeMap({
       setShowCreateWizard(false);
       setPickingBoltLocation(false);
       setPendingDraft(null);
+      onClearExternalBoltPick?.();
       onShowToast(`#${created.jobNumber} elan xəritədə paylaşıldı`);
     } catch (err) {
       onShowToast(err instanceof Error ? err.message : 'Elan paylaşıla bilmədi');
@@ -674,7 +703,7 @@ export function CustomWorkLifeMap({
       mapElRef={mapElRef}
       theme={theme}
       mapStyle={mapStyle}
-      pickingBoltLocation={pickingBoltLocation}
+      pickingBoltLocation={effectivePickingBoltLocation}
       onToggleMapStyle={() => setMapStyle((s) => (s === 'obsidian' ? 'daylight' : 'obsidian'))}
       onZoomIn={zoomIn}
       onZoomOut={zoomOut}
@@ -694,11 +723,19 @@ export function CustomWorkLifeMap({
         onSelectProfession={onSelectProfession}
         draftPersistenceKey={`${persistenceScope}:create_job_draft`}
         userPos={userPos}
-        pickingBoltLocation={pickingBoltLocation}
+        pickingBoltLocation={effectivePickingBoltLocation}
         pickedCenter={pickedCenter}
-        pendingDraft={pendingDraft}
+        pendingDraft={effectivePendingDraft}
         showCreateWizard={showCreateWizard}
         onOpenCreateWizard={() => setShowCreateWizard(true)}
+        onOpenCreateJobInMenu={onOpenMenuSubView ? () => onOpenMenuSubView('create_job') : undefined}
+        onOpenInProgressInMenu={
+          onOpenMenuSubView ? (jobId) => onOpenMenuSubView('in_progress_jobs', jobId) : undefined
+        }
+        onAcknowledgeWorkerArrival={(jobId) => {
+          onJobsChanged(acknowledgeWorkerArrivalByEmployer(jobId, currentUid));
+          onShowToast(t('emp.workerArrivedAckToast'));
+        }}
         onCloseCreateWizard={() => setShowCreateWizard(false)}
         onStartBoltMapPick={(draft) => {
           setPendingDraft(draft);
@@ -709,9 +746,10 @@ export function CustomWorkLifeMap({
         onCancelBoltMapPick={() => {
           setPickingBoltLocation(false);
           setPendingDraft(null);
+          onClearExternalBoltPick?.();
         }}
         onConfirmBoltLocation={() => {
-          if (pendingDraft) publishDraft(pendingDraft, pickedCenter);
+          if (effectivePendingDraft) publishDraft(effectivePendingDraft, pickedCenter);
         }}
         onConfirmAndPublish={publishDraft}
         onCancelJob={(jobId) => {
@@ -804,6 +842,15 @@ export function CustomWorkLifeMap({
         onOrdersUpdated={setMarketOrders}
         courierCallouts={courierCallouts}
         onCalloutsUpdated={setCourierCallouts}
+        onOpenTrackingInMenu={
+          onOpenMenuSubView ? () => onOpenMenuSubView('courier_tracking') : undefined
+        }
+        onOpenArchiveInMenu={
+          onOpenMenuSubView ? () => onOpenMenuSubView('market_archive') : undefined
+        }
+        onOpenRequestsInMenu={
+          onOpenMenuSubView ? () => onOpenMenuSubView('market_requests') : undefined
+        }
         onShowToast={onShowToast}
         renderMapCanvas={renderCanvas}
       />
@@ -914,6 +961,20 @@ export function CustomWorkLifeMap({
         onShowToast(`${storeName} mağazasına sifariş göndərildi`);
       }}
       onVerifyPin={(jobId, pin) => verifyJobHandoverPin(jobId, pin, currentUid)}
+      onMarkArrived={(jobId) => {
+        const next = markWorkerArrivedAtJob(jobId, currentUid);
+        onJobsChanged(next);
+        onShowToast(`${t('worker.arrivedBtn')} · ${t('emp.workerArrivedFlashingBtn')}`);
+      }}
+      onOpenMaterialOrderInMenu={
+        onOpenMenuSubView
+          ? (job) => onOpenMenuSubView('worker_materials', job.id)
+          : undefined
+      }
+      onNavigateToAddress={(job) => {
+        flyTo(job.exactCoords, 16);
+        onShowToast(job.exactAddressNote);
+      }}
       onWithdrawJob={(jobId) => {
         const next = workerWithdrawFromJob(jobId, currentUid, currentName);
         onJobsChanged(next);

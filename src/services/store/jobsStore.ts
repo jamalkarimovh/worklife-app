@@ -7,18 +7,45 @@ import {
   recordAuditEvent,
   sanitizeText,
 } from '../../core/security.ts';
+import { playSoundForCategory } from '../../core/soundAndVibration.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import { JOBS_KEY, notifyStateChange } from './eventBus.ts';
 import type { JobListing, ProfessionId, WorkerReservation } from './types.ts';
 import { adjustWallet } from './walletStore.ts';
 
+const PERSISTENT_INPROGRESS_JOBS_KEY = 'worklife_persistent_inprogress_jobs_v1';
+
+export function formatJobPrice(
+  job: Pick<JobListing, 'price' | 'currencySymbol' | 'priceNegotiable'>,
+  negotiableLabel = 'Razılaşma yolu ilə'
+): string {
+  if (job.priceNegotiable) return negotiableLabel;
+  return `${job.price} ${job.currencySymbol}`;
+}
+
 export function loadJobs(): JobListing[] {
   const parsed = storageGet<unknown>(JOBS_KEY, []);
-  return Array.isArray(parsed) ? (parsed as JobListing[]) : [];
+  const primary = Array.isArray(parsed) ? (parsed as JobListing[]) : [];
+  const backupRaw = storageGet<unknown>(PERSISTENT_INPROGRESS_JOBS_KEY, []);
+  const backup = Array.isArray(backupRaw) ? (backupRaw as JobListing[]) : [];
+
+  if (backup.length === 0) return primary;
+
+  const existingIds = new Set(primary.map((j) => j.id));
+  const restored = backup.filter((b) => b.status === 'assigned' && !existingIds.has(b.id));
+  if (restored.length === 0) return primary;
+
+  const merged = [...restored, ...primary];
+  storageSet(JOBS_KEY, merged);
+  return merged;
 }
 
 export function saveJobs(jobs: JobListing[]): void {
   storageSet(JOBS_KEY, jobs);
+  storageSet(
+    PERSISTENT_INPROGRESS_JOBS_KEY,
+    jobs.filter((j) => j.status === 'assigned')
+  );
   notifyStateChange();
 }
 
@@ -28,6 +55,7 @@ export function createJobListing(params: {
   exactAddressNote: string;
   exactCoords: Coordinates;
   price: number;
+  priceNegotiable?: boolean;
   paymentMethod: PaymentMethodId;
   paymentMethods?: PaymentMethodId[];
   urgent: boolean;
@@ -68,7 +96,10 @@ export function createJobListing(params: {
       ? params.paymentMethods
       : [params.paymentMethod];
 
-  const boundedPrice = Math.min(policy.maxSingleJobPriceAzn, Math.max(10, Math.round(params.price)));
+  const isNegotiable = Boolean(params.priceNegotiable);
+  const boundedPrice = isNegotiable
+    ? 0
+    : Math.min(policy.maxSingleJobPriceAzn, Math.max(10, Math.round(params.price)));
 
   const created: JobListing = {
     id: `job_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
@@ -80,6 +111,7 @@ export function createJobListing(params: {
     exactCoords: params.exactCoords,
     approxCoords: generateApproximateCoords(params.exactCoords, nextNumber),
     price: boundedPrice,
+    priceNegotiable: isNegotiable,
     currencySymbol: country.currencySymbol,
     paymentMethod: methods[0],
     paymentMethods: methods,
@@ -101,7 +133,7 @@ export function createJobListing(params: {
 
   saveJobs([created, ...jobs]);
 
-  if (created.paymentMethod !== 'cash') {
+  if (created.price > 0 && created.paymentMethod !== 'cash') {
     adjustWallet({
       escrowDelta: created.price,
       workerDelta: 0,
@@ -391,7 +423,9 @@ export function completeJobWithPin(
 
   const commissionRate = getActivePolicy().commissionRatePercent;
   const commission = Math.round(target.price * (commissionRate / 100));
-  if (target.paymentMethod === 'cash') {
+  if (target.priceNegotiable || target.price <= 0) {
+    // Negotiable-price jobs complete cleanly without fixed escrow balance changes
+  } else if (target.paymentMethod === 'cash') {
     adjustWallet({
       escrowDelta: 0,
       workerDelta: -commission,
@@ -468,6 +502,50 @@ export function rateCompletedJobWorker(
     action: 'JOB_RATED',
     targetId: jobId,
     summary: `Employer rated worker ${safeStars}/5 stars for job ${jobId}`,
+  });
+  return updated;
+}
+
+export function markWorkerArrivedAtJob(jobId: string, workerId: string): JobListing[] {
+  const nowIso = new Date().toISOString();
+  const updated = loadJobs().map((j) =>
+    j.id === jobId &&
+    j.status === 'assigned' &&
+    (j.selectedWorkerId === workerId || j.approvedWorkerIds?.includes(workerId))
+      ? { ...j, workerArrivedAtIso: j.workerArrivedAtIso || nowIso }
+      : j
+  );
+  saveJobs(updated);
+  playSoundForCategory('notifications');
+  recordAuditEvent({
+    actorUid: workerId,
+    action: 'WORKER_ARRIVED_AT_JOB',
+    targetId: jobId,
+    summary: `Worker ${workerId} arrived at address for job ${jobId}`,
+  });
+  return updated;
+}
+
+export function acknowledgeWorkerArrivalByEmployer(
+  jobId: string,
+  employerUid: string
+): JobListing[] {
+  const nowIso = new Date().toISOString();
+  const updated = loadJobs().map((j) =>
+    j.id === jobId
+      ? {
+          ...j,
+          employerAckArrivalAtIso: nowIso,
+          removedFromPublicMap: true,
+        }
+      : j
+  );
+  saveJobs(updated);
+  recordAuditEvent({
+    actorUid: employerUid,
+    action: 'EMPLOYER_ACK_ARRIVAL_MAP_CLEARED',
+    targetId: jobId,
+    summary: `Employer ${employerUid} acknowledged arrival; job ${jobId} removed from public map`,
   });
   return updated;
 }

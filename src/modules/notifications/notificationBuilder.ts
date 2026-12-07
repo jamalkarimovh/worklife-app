@@ -1,9 +1,10 @@
 import type { MainTab } from '../../components/layout/BottomNav.tsx';
-import type {
-  CourierCallout,
-  JobListing,
-  MaterialOrder,
-  WalletState,
+import {
+  formatJobPrice,
+  type CourierCallout,
+  type JobListing,
+  type MaterialOrder,
+  type WalletState,
 } from '../../services/worklifeStore.ts';
 import type { AccountSubView, MenuSubView } from '../menu/MenuProfileModules.tsx';
 
@@ -33,10 +34,7 @@ export function buildWorkLifeNotifications(params: {
 
   for (const job of params.jobs) {
     const pendingCount = job.reservations.filter((r) => r.status === 'pending').length;
-    const crewInfo =
-      job.isCrewJob && (job.requiredWorkers ?? 1) > 1
-        ? `Komanda: ${job.approvedWorkerIds?.length ?? 0}/${job.requiredWorkers} usta`
-        : `${job.price} ${job.currencySymbol}`;
+    const crewInfo = formatJobPrice(job);
 
     const jobStatusLabel =
       job.status === 'completed'
@@ -63,6 +61,22 @@ export function buildWorkLifeNotifications(params: {
       target: { tab: 'map' },
       ctaLabel: 'Xəritədə Aç',
     });
+
+    if (job.workerArrivedAtIso && !job.employerAckArrivalAtIso) {
+      list.push({
+        id: `notif-arrived-${job.id}`,
+        category: 'job',
+        title: `Usta artıq ünvana çatdı · #${job.jobNumber}`,
+        summary: `${job.title} üzrə təyin edilən usta ünvana çatdığını bildirdi.`,
+        details: [
+          `Elan: #${job.jobNumber} — ${job.title}`,
+          `Ünvan: ${job.exactAddressNote}`,
+        ],
+        timeIso: job.workerArrivedAtIso,
+        target: { tab: 'menu', subView: 'in_progress_jobs' },
+        ctaLabel: 'İcraya Bax',
+      });
+    }
 
     if (job.withdrawnAtIso && job.lastWithdrawnWorkerName) {
       list.push({
@@ -229,7 +243,7 @@ export function buildWorkLifeNotifications(params: {
       title: 'WorkLife Hazırdır',
       summary: 'Yeni iş elanları, usta müraciətləri, market sifarişləri və balans əməliyyatları burada görünəcək.',
       details: [
-        'İşsahibi kimi yeni elan yarada və ya komanda yığa bilərsiniz.',
+        'İşsahibi kimi yeni elan yaradıb ustanı seçə bilərsiniz.',
         'Usta kimi ərazidəki elanları rezerv edib Bolt/Uber və ya marşrutla gedə bilərsiniz.',
         'Market və Çatdırılma bölmələrindən canlı sifariş və kuryer axınını idarə edə bilərsiniz.',
       ],

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import type { Coordinates, PortalId } from './core/countryConfig.ts';
+import { getActiveCountry, type Coordinates, type PortalId } from './core/countryConfig.ts';
 import { usePersistedState } from './core/draftPersistence.ts';
 import { I18nProvider, useI18n } from './core/locales/i18n.tsx';
+import { installGlobalButtonClickSound } from './core/soundAndVibration.ts';
 import { ThemeProvider } from './core/theme.tsx';
 import { BottomNav, type MainTab } from './components/layout/BottomNav.tsx';
 import { TopBar } from './components/layout/TopBar.tsx';
 import { DualAndroidStage } from './components/ui/AndroidPhoneFrame.tsx';
 import { SplashScreen } from './components/ui/SplashScreen.tsx';
 import { AuthProvider, AuthScreen, useAuth } from './modules/auth/AuthModule.tsx';
+import type { DraftJobPayload } from './modules/employer/EmployerPanel.tsx';
 import { CustomWorkLifeMap } from './modules/map/CustomWorkLifeMap.tsx';
 import {
   AccountScreen,
@@ -26,14 +28,20 @@ import { HomeModule } from './modules/portals/HomeModule.tsx';
 import { BellRing } from 'lucide-react';
 import { EmployerAutoRatingModal } from './modules/employer/components/EmployerAutoRatingModal.tsx';
 import {
+  acknowledgeWorkerArrivalByEmployer,
+  cancelJobListing,
+  createJobListing,
+  createMaterialOrder,
   getTotalUnreadChatCount,
   getUnifiedChatThreads,
   loadCourierCallouts,
   loadJobs,
   loadMarketOrders,
   loadWallet,
+  markJobCancelled,
   rateCompletedJobWorker,
   subscribeWorkLifeState,
+  toggleJobShowMarkets,
   type CourierCallout,
   type JobListing,
   type MaterialOrder,
@@ -90,8 +98,12 @@ function WorkLifeWorkspace({
   const [toast, setToast] = useState<string | null>(null);
   const [showChatHub, setShowChatHub] = useState(false);
   const [focusedMarketOrderId, setFocusedMarketOrderId] = useState<string | null>(null);
+  const [menuFocusedJobId, setMenuFocusedJobId] = useState<string | null>(null);
+  const [pendingMenuBoltDraft, setPendingMenuBoltDraft] = useState<DraftJobPayload | null>(null);
+  const [pickingBoltFromMenu, setPickingBoltFromMenu] = useState(false);
   const [dismissedAutoRatingJobIds, setDismissedAutoRatingJobIds] = useState<string[]>([]);
   const toastTimerRef = useRef<number | null>(null);
+  const cancelTimersRef = useRef<number[]>([]);
 
   const [jobs, setJobs] = useState<JobListing[]>(() => loadJobs());
   const [marketOrders, setMarketOrders] = useState<MaterialOrder[]>(() => loadMarketOrders());
@@ -122,6 +134,8 @@ function WorkLifeWorkspace({
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      cancelTimersRef.current.forEach((id) => window.clearTimeout(id));
+      cancelTimersRef.current = [];
     };
   }, []);
 
@@ -214,10 +228,11 @@ function WorkLifeWorkspace({
       <div
         className={
           Capacitor.isNativePlatform()
-            ? 'h-[100dvh] w-full overflow-y-auto overflow-x-hidden overscroll-y-contain'
-            : 'min-h-full w-full'
+            ? 'h-[100dvh] w-full flex flex-col overflow-y-auto overflow-x-hidden overscroll-y-contain'
+            : 'min-h-full w-full flex flex-col'
         }
       >
+        <NetworkStatusBanner />
         <AuthScreen />
       </div>
     );
@@ -235,6 +250,16 @@ function WorkLifeWorkspace({
   const unreadChatCount = getTotalUnreadChatCount(unifiedThreads);
   const pendingMarketRequests =
     activePortal === 'market' ? marketOrders.filter((o) => o.status === 'requested') : [];
+  const arrivedEmployerJobs =
+    activePortal === 'employer'
+      ? jobs.filter(
+          (j) =>
+            j.employerId === account.uid &&
+            j.status === 'assigned' &&
+            Boolean(j.workerArrivedAtIso) &&
+            !j.employerAckArrivalAtIso
+        )
+      : [];
   const pendingAutoRatingJob =
     activePortal === 'employer'
       ? jobs.find(
@@ -245,6 +270,12 @@ function WorkLifeWorkspace({
             !dismissedAutoRatingJobIds.includes(j.id)
         ) ?? null
       : null;
+
+  const openMenuSubView = (subView: MenuSubView, jobId?: string) => {
+    setMenuFocusedJobId(jobId ?? null);
+    setMenuSubView(subView);
+    navigateToTab('menu');
+  };
 
   return (
     <div
@@ -260,6 +291,29 @@ function WorkLifeWorkspace({
         onOpenChat={() => setShowChatHub(true)}
         onBack={handleBack}
       />
+
+      {arrivedEmployerJobs.length > 0 && (
+        <button
+          type="button"
+          data-testid="employer-top-worker-arrived-alert"
+          onClick={() => {
+            const targetJob = arrivedEmployerJobs[0];
+            setJobs(acknowledgeWorkerArrivalByEmployer(targetJob.id, account.uid));
+            showToast(t('emp.workerArrivedAckToast'));
+          }}
+          className="wl-alert-blink mx-3 mt-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-2 cursor-pointer shrink-0"
+        >
+          <span className="flex items-center gap-1.5 min-w-0 truncate">
+            <BellRing className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {t('emp.workerArrivedFlashingBtn')} · #{arrivedEmployerJobs[0].jobNumber}
+            </span>
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-slate-950/20 text-[10px] font-black shrink-0">
+            {t('common.confirm')}
+          </span>
+        </button>
+      )}
 
       {pendingMarketRequests.length > 0 && (
         <button
@@ -337,7 +391,14 @@ function WorkLifeWorkspace({
                 peerPosition={peerPosition}
                 peerLabel={peerLabel}
                 focusedMarketOrderId={focusedMarketOrderId}
+                externalPendingDraft={pendingMenuBoltDraft}
+                externalPickingBoltLocation={pickingBoltFromMenu}
+                onClearExternalBoltPick={() => {
+                  setPendingMenuBoltDraft(null);
+                  setPickingBoltFromMenu(false);
+                }}
                 onClearFocusedMarketOrder={() => setFocusedMarketOrderId(null)}
+                onOpenMenuSubView={openMenuSubView}
                 onSelectProfession={setSelectedProfession}
                 onJobsChanged={setJobs}
                 onShowToast={showToast}
@@ -379,8 +440,78 @@ function WorkLifeWorkspace({
                 userCoords={defaultPosition}
                 selectedProfession={selectedProfession}
                 openCountsByProfession={openCountsByProfession}
+                draftPersistenceKey={`${persistenceScope}:create_job_draft`}
+                focusedJobId={menuFocusedJobId}
+                onClearFocusedJobId={() => setMenuFocusedJobId(null)}
                 onSelectProfession={setSelectedProfession}
                 onOrdersChanged={setMarketOrders}
+                onStartBoltMapPick={(draft) => {
+                  setPendingMenuBoltDraft(draft);
+                  setPickingBoltFromMenu(true);
+                  setMenuSubView('hub');
+                  navigateToTab('map');
+                  showToast(t('map.pickCenterHint'));
+                }}
+                onConfirmAndPublishJob={(draft, coords) => {
+                  const country = getActiveCountry(account.countryCode || 'AZ');
+                  const created = createJobListing({
+                    professionId: draft.professionId,
+                    title: draft.title,
+                    exactAddressNote: draft.exactAddressNote,
+                    exactCoords: coords,
+                    price: draft.price,
+                    priceNegotiable: draft.priceNegotiable,
+                    paymentMethod: draft.paymentMethod,
+                    paymentMethods: draft.paymentMethods,
+                    urgent: draft.urgent,
+                    photoDataUrl: draft.photoDataUrl,
+                    employerId: account.uid,
+                    employerName: account.displayName,
+                    countryCode: country.code,
+                  });
+                  setJobs(loadJobs());
+                  showToast(`#${created.jobNumber} elan xəritədə paylaşıldı`);
+                }}
+                onCancelJob={(jobId) => {
+                  setJobs(markJobCancelled(jobId, account.uid));
+                  showToast('Elan ləğv edildi! İşçiyə 5 saniyəlik bildiriş göstərilir...');
+                  const tid = window.setTimeout(() => {
+                    setJobs(cancelJobListing(jobId, account.uid));
+                  }, 5000);
+                  cancelTimersRef.current.push(tid);
+                }}
+                onToggleShowMarkets={(jobId, show) => {
+                  setJobs(toggleJobShowMarkets(jobId, account.uid, show));
+                  showToast(show ? 'Marketlər aktiv edildi!' : 'Marketlər gizlədildi.');
+                }}
+                onAcknowledgeWorkerArrival={(jobId) => {
+                  setJobs(acknowledgeWorkerArrivalByEmployer(jobId, account.uid));
+                  showToast(t('emp.workerArrivedAckToast'));
+                }}
+                onSendWorkerMaterialOrder={(job, storeId, storeName, itemsSummary, totalAmount, deliveryMethod, paymentMethod) => {
+                  const next = createMaterialOrder({
+                    jobId: job.id,
+                    jobNumber: job.jobNumber,
+                    storeId,
+                    storeName,
+                    workerName: account.displayName,
+                    workerPhone: '',
+                    workerProfession: job.professionId,
+                    workerRating: account.rating,
+                    workerAvatarUrl: account.avatarUrl,
+                    employerName: job.employerName,
+                    jobAddress: job.exactAddressNote,
+                    jobCoords: job.exactCoords,
+                    itemsSummary,
+                    totalAmount,
+                    deliveryMethod,
+                    paymentMethod,
+                    workerConfirmed: true,
+                    actorUid: account.uid,
+                  });
+                  setMarketOrders(next);
+                  showToast(`${storeName} mağazasına sifariş göndərildi`);
+                }}
                 onProceedToMap={() => navigateToTab('map')}
                 onShowToast={showToast}
               />
@@ -446,6 +577,10 @@ function WorkLifeWorkspace({
 
 export default function App() {
   const [splashDone, setSplashDone] = useState(false);
+
+  useEffect(() => {
+    return installGlobalButtonClickSound();
+  }, []);
 
   return (
     <ThemeProvider>

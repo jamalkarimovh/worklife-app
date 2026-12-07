@@ -129,8 +129,8 @@ export const azTranslations = {
   'sub.pro': 'Pro',
   'sub.proDesc': '15 km radius',
   'sub.ultra': 'Ultra',
-  'sub.ultraDesc': 'Bütün şəhər',
-  'sub.fullCity': 'Bütün şəhər',
+  'sub.ultraDesc': 'Bütün Azərbaycan',
+  'sub.fullCity': 'Bütün Azərbaycan',
 
   // Professions
   'prof.heading': 'Xidmət kateqoriyaları',
@@ -445,6 +445,35 @@ export const azTranslations = {
   'profile.doneBadge': 'Bitdi',
   'profile.courierAssigning': 'Kuryer təyin olunur',
   'profile.vehicleDefault': 'Avtomobil',
+
+  // v6 13-point upgrades
+  'emp.professionsComingSoonTitle': 'Peşələr — Gələcəkdə mümkün olacaq',
+  'emp.professionsComingSoonDesc': 'Hazırda İşsahibi bölməsində peşə kateqoriyaları düymələri deaktiv edilib və gələcək yeniləmədə açılacaq.',
+  'emp.priceNegotiable': 'Razılaşma yolu ilə',
+  'emp.jobInProgressBtn': 'İş icra olunur',
+  'emp.workerArrivedFlashingBtn': 'Usta artıq ünvana çatdı',
+  'emp.workerArrivedAckToast': 'Ustanın ünvana çatması təsdiqləndi — elan ictimai xəritədən silindi.',
+  'emp.regionSelectLabel': 'Azərbaycan şəhər / rayon',
+  'worker.arrivedBtn': 'Çatdım',
+  'worker.arrivedDoneBadge': 'Ünvana çatdım ✓',
+  'worker.acceptedJobsTitle': 'Qəbul etdiyim işlər',
+  'worker.goToAddressBtn': 'Ünvana get',
+  'worker.openGoogleMaps': 'Google Maps',
+  'menu.inProgressJobsCard': 'İcra olunan işlər',
+  'menu.inProgressJobsDesc': 'Qəbul edilmiş aktiv işləriniz, usta əlaqəsi və Təhvil PIN nəzarəti',
+  'menu.createJobTitle': 'Yeni iş elanı paylaş',
+  'menu.workerMaterialsTitle': 'Marketə material siyahısı göndər',
+  'settings.soundVibrationTitle': 'Səs və Vibrasiya',
+  'settings.soundMessages': 'Mesaj səsləri',
+  'settings.soundNotifications': 'Bildiriş səsləri',
+  'settings.soundButtons': 'Buton (düymə) səsləri',
+  'settings.soundCalls': 'Zəng səsləri',
+  'settings.vibration': 'Vibrasiya',
+  'settings.soundToneLabel': 'Buton səs tonu',
+  'settings.toneSoftClick': 'Klaviatura tık',
+  'settings.toneCrispKey': 'Kəskin tık',
+  'settings.toneChime': 'Zərif ton',
+  'settings.soundSavedToast': 'Səs və vibrasiya ayarları yadda saxlanıldı',
 } as const;
 
 export type TranslationKey = keyof typeof azTranslations;

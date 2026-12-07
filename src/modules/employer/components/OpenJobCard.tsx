@@ -1,6 +1,6 @@
 import { MapPin, Trash2 } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { JobListing } from '../../../services/worklifeStore.ts';
+import { formatJobPrice, type JobListing } from '../../../services/worklifeStore.ts';
 import { ConfirmActionBox } from '../../../shared/components/ConfirmActionBox.tsx';
 
 interface OpenJobCardProps {
@@ -45,9 +45,11 @@ export function OpenJobCard({
             <span className="truncate">{job.exactAddressNote}</span>
           </p>
         </div>
-        <span className="font-mono text-sm font-extrabold text-slate-900 dark:text-white shrink-0">
-          {job.price} {job.currencySymbol}
-          {job.isCrewJob ? '/nəfər' : ''}
+        <span
+          data-testid={`open-job-price-${job.id}`}
+          className="font-mono text-xs font-extrabold text-slate-900 dark:text-white shrink-0"
+        >
+          {formatJobPrice(job, t('emp.priceNegotiable'))}
         </span>
       </div>
 

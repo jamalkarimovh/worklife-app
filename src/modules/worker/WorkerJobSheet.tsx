@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MessageSquare } from 'lucide-react';
+import { ExternalLink, MessageSquare, Navigation } from 'lucide-react';
 import type { Coordinates } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { JobChatModal } from '../../shared/components/JobChatModal.tsx';
+import {
+  buildExternalAppLaunchPayload,
+  launchExternalTransportApp,
+} from '../../services/externalAppLauncher.ts';
 import { estimateRideMinutes } from '../../services/mobilityService.ts';
 import {
   confirmMaterialReceivedByWorker,
+  formatJobPrice,
   loadMarketOrders,
   sendMaterialOrderMessage,
   subscribeWorkLifeState,
@@ -40,6 +45,9 @@ interface WorkerJobSheetProps {
   ) => void;
   onCompleteWithPin: (jobId: string, pin: string) => boolean;
   onVerifyPin?: (jobId: string, pin: string) => boolean;
+  onMarkArrived?: (jobId: string) => void;
+  onOpenMaterialOrderInMenu?: (job: JobListing) => void;
+  onNavigateToAddress?: (job: JobListing) => void;
   onWithdrawJob?: (jobId: string) => void;
   onClose?: () => void;
 }
@@ -55,12 +63,16 @@ export function WorkerJobSheet({
   onSendMaterialOrder,
   onCompleteWithPin,
   onVerifyPin,
+  onMarkArrived,
+  onOpenMaterialOrderInMenu,
+  onNavigateToAddress,
   onWithdrawJob,
   onClose,
 }: WorkerJobSheetProps) {
   const { t } = useI18n();
   const [showCargoModal, setShowCargoModal] = useState(false);
   const [showJobChatModal, setShowJobChatModal] = useState(false);
+  const [showNavOptions, setShowNavOptions] = useState(false);
   const [ordersVersion, setOrdersVersion] = useState(0);
 
   const jobOrders = useMemo(() => {
@@ -100,6 +112,7 @@ export function WorkerJobSheet({
           isApprovedForMe={isApprovedForMe}
           myReservation={myReservation}
           onReserve={onReserve}
+          onMarkArrived={onMarkArrived}
           onWithdrawJob={onWithdrawJob}
           onClose={onClose}
         />
@@ -121,7 +134,7 @@ export function WorkerJobSheet({
             title: `Sifariş #${job.jobNumber}`,
             subtitle: job.title,
             lines: [
-              { label: 'Məbləğ', value: `${job.price} ${job.currencySymbol}` },
+              { label: 'Məbləğ', value: formatJobPrice(job, t('emp.priceNegotiable')) },
               { label: 'Ünvan', value: isApprovedForMe || isEmployerView ? job.exactAddressNote : 'Gizli' },
               { label: 'Məsafə', value: `${distanceKm} km (~${etaMinutes} dəq)` },
             ],
@@ -132,6 +145,66 @@ export function WorkerJobSheet({
 
       {isApprovedForMe && !isEmployerView && (
         <div className="space-y-3 pt-1">
+          <button
+            type="button"
+            data-testid={`worker-go-to-address-btn-${job.id}`}
+            onClick={() => {
+              setShowNavOptions((v) => !v);
+              onNavigateToAddress?.(job);
+            }}
+            className="w-full min-h-10 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Navigation className="w-4 h-4 shrink-0" />
+            <span>{t('worker.goToAddressBtn')}</span>
+          </button>
+
+          {showNavOptions && (() => {
+            const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${workerOrigin.lat.toFixed(5)},${workerOrigin.lng.toFixed(5)}&destination=${job.exactCoords.lat.toFixed(5)},${job.exactCoords.lng.toFixed(5)}&travelmode=driving`;
+            const wazeNav = buildExternalAppLaunchPayload('waze', workerOrigin, job.exactCoords, job.exactAddressNote);
+            const boltNav = buildExternalAppLaunchPayload('bolt', workerOrigin, job.exactCoords, job.exactAddressNote);
+            return (
+              <div
+                data-testid={`worker-navigation-options-${job.id}`}
+                className="p-2.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-2"
+              >
+                <p className="text-[11px] font-bold text-teal-900 dark:text-teal-200">
+                  {job.exactAddressNote} ({job.exactCoords.lat.toFixed(4)}, {job.exactCoords.lng.toFixed(4)})
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <a
+                    href={gmapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-h-8 px-2 rounded-lg bg-teal-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>{t('worker.openGoogleMaps')}</span>
+                  </a>
+                  <a
+                    href={wazeNav.webUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => launchExternalTransportApp(e, wazeNav, currentWorkerUid)}
+                    className="min-h-8 px-2 rounded-lg bg-sky-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
+                  >
+                    <Navigation className="w-3 h-3" />
+                    <span>{t('deliv.openWaze')}</span>
+                  </a>
+                  <a
+                    href={boltNav.webUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => launchExternalTransportApp(e, boltNav, currentWorkerUid)}
+                    className="min-h-8 px-2 rounded-lg bg-emerald-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
+                  >
+                    <Navigation className="w-3 h-3" />
+                    <span>{t('map.boltBtn')}</span>
+                  </a>
+                </div>
+              </div>
+            );
+          })()}
+
           <JobMobilityTransitPanel
             workerOrigin={workerOrigin}
             jobCoords={job.exactCoords}
@@ -149,7 +222,11 @@ export function WorkerJobSheet({
             <span>{t('chat.openBtn')}</span>
           </button>
 
-          <WorkerMaterialOrderPicker job={job} onSendMaterialOrder={onSendMaterialOrder} />
+          <WorkerMaterialOrderPicker
+            job={job}
+            onRequestOpenInMenu={onOpenMaterialOrderInMenu}
+            onSendMaterialOrder={onSendMaterialOrder}
+          />
 
           <WorkerMaterialOrdersList
             jobOrders={jobOrders}

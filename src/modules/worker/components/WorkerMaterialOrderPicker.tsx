@@ -11,6 +11,8 @@ import {
 
 interface WorkerMaterialOrderPickerProps {
   job: JobListing;
+  defaultOpen?: boolean;
+  onRequestOpenInMenu?: (job: JobListing) => void;
   onSendMaterialOrder: (
     job: JobListing,
     storeId: string,
@@ -24,18 +26,20 @@ interface WorkerMaterialOrderPickerProps {
 
 export function WorkerMaterialOrderPicker({
   job,
+  defaultOpen = false,
+  onRequestOpenInMenu,
   onSendMaterialOrder,
 }: WorkerMaterialOrderPickerProps) {
   const { locale, t } = useI18n();
-  const [showPicker, setShowPicker] = useState(false);
+  const [showPicker, setShowPicker] = useState(defaultOpen);
 
   const storesInRadius = useMemo(() => {
-    return MARKET_STORES.map((s) => ({
+    const allSorted = MARKET_STORES.map((s) => ({
       store: s,
       distKm: calculateDistanceKm(job.exactCoords, s.coords),
-    }))
-      .filter((x) => x.distKm <= 12)
-      .sort((a, b) => a.distKm - b.distKm);
+    })).sort((a, b) => a.distKm - b.distKm);
+    const nearby = allSorted.filter((x) => x.distKm <= 12);
+    return nearby.length > 0 ? nearby : allSorted;
   }, [job.exactCoords]);
 
   const [selectedStoreId, setSelectedStoreId] = useState<string>(() => {
@@ -94,7 +98,14 @@ export function WorkerMaterialOrderPicker({
     <div className="space-y-2">
       <button
         type="button"
-        onClick={() => setShowPicker((v) => !v)}
+        data-testid="worker-open-material-menu-btn"
+        onClick={() => {
+          if (onRequestOpenInMenu) {
+            onRequestOpenInMenu(job);
+            return;
+          }
+          setShowPicker((v) => !v);
+        }}
         className="w-full min-h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
       >
         <Store className="w-4 h-4" />

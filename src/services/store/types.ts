@@ -39,12 +39,16 @@ export interface JobListing {
   exactCoords: Coordinates;
   approxCoords: Coordinates;
   price: number;
+  priceNegotiable?: boolean;
   currencySymbol: string;
   paymentMethod: PaymentMethodId;
   paymentMethods?: PaymentMethodId[];
   urgent: boolean;
   status: 'open' | 'assigned' | 'cancelled' | 'completed';
   cancelledAtIso?: string;
+  workerArrivedAtIso?: string;
+  employerAckArrivalAtIso?: string;
+  removedFromPublicMap?: boolean;
   employerId: string;
   employerName: string;
   employerMaskedProxy: string;

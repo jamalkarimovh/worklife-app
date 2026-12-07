@@ -20,14 +20,17 @@ export function NetworkStatusBanner() {
   useEffect(() => {
     const onOnline = () => setOnline(true);
     const onOffline = () => setOnline(false);
+    const onNetworkError = () => setOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('worklife:network-error', onNetworkError);
     const unsubQueue = subscribeOfflineQueue(() => {
       setPendingCount(getPendingOfflineMutations().length);
     });
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('worklife:network-error', onNetworkError);
       unsubQueue();
     };
   }, []);
@@ -49,9 +52,10 @@ export function NetworkStatusBanner() {
       <div
         role="status"
         aria-live="polite"
-        className="px-3 py-1.5 bg-amber-500 text-slate-950 text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0"
+        data-testid="network-offline-banner"
+        className="px-3 py-2 bg-rose-600 text-white text-[11.5px] font-extrabold flex items-center justify-center gap-1.5 shrink-0 shadow-sm"
       >
-        <WifiOff className="w-3.5 h-3.5 shrink-0" />
+        <WifiOff className="w-4 h-4 shrink-0" />
         <span>
           {t('common.offlineBanner')}
           {pendingCount > 0 ? ` (${pendingCount} ${t('common.pendingSync')})` : ''}

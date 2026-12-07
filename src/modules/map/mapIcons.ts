@@ -15,8 +15,13 @@ export function createUserDotIcon(): L.DivIcon {
   });
 }
 
-export function createEmployerJobPinIcon(jobNumber: number, price: number, currencySymbol: string): L.DivIcon {
-  const safePrice = escapeHtml(`${price} ${currencySymbol}`);
+export function createEmployerJobPinIcon(
+  jobNumber: number,
+  price: number,
+  currencySymbol: string,
+  priceLabel?: string
+): L.DivIcon {
+  const safePrice = escapeHtml(priceLabel ?? `${price} ${currencySymbol}`);
   return L.divIcon({
     className: 'wl-emp-pin',
     html: `<div style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:9999px;background:#4F46E5;color:#fff;font-weight:800;font-size:11px;border:1.5px solid #fff;box-shadow:0 4px 12px rgba(79,70,229,0.45);white-space:nowrap;">#${jobNumber} · ${safePrice}</div>`,
@@ -34,6 +39,7 @@ export function createWorkerJobPinIcon(params: {
   requiredCount: number;
   price: number;
   currencySymbol: string;
+  priceLabel?: string;
   urgent: boolean;
 }): L.DivIcon {
   const bg = params.isCancelled
@@ -53,11 +59,12 @@ export function createWorkerJobPinIcon(params: {
         : '#CBD5E1';
   const dotColor = params.urgent ? '#EF4444' : '#0D9488';
 
+  const basePriceLabel = params.priceLabel ?? `${params.price} ${params.currencySymbol}`;
   const labelText = params.isCancelled
     ? 'Elan ləğv edildi'
     : params.isCrewJob && params.requiredCount > 1
-      ? `👥 ${params.approvedCount}/${params.requiredCount} · ${params.price}${params.currencySymbol}`
-      : `${params.price} ${params.currencySymbol}`;
+      ? `👥 ${params.approvedCount}/${params.requiredCount} · ${basePriceLabel}`
+      : basePriceLabel;
 
   return L.divIcon({
     className: 'wl-job-pin',

@@ -56,6 +56,9 @@ interface MarketMapViewProps {
   onOrdersUpdated: (next: MaterialOrder[]) => void;
   courierCallouts: CourierCallout[];
   onCalloutsUpdated: (next: CourierCallout[]) => void;
+  onOpenTrackingInMenu?: () => void;
+  onOpenArchiveInMenu?: () => void;
+  onOpenRequestsInMenu?: () => void;
   onShowToast: (msg: string) => void;
   renderMapCanvas: () => React.ReactNode;
 }
@@ -78,6 +81,9 @@ export function MarketMapView({
   onOrdersUpdated,
   courierCallouts,
   onCalloutsUpdated,
+  onOpenTrackingInMenu,
+  onOpenArchiveInMenu,
+  onOpenRequestsInMenu,
   onShowToast,
   renderMapCanvas,
 }: MarketMapViewProps) {
@@ -161,6 +167,11 @@ export function MarketMapView({
           type="button"
           data-testid="market-map-flashing-alert"
           onClick={() => {
+            if (onOpenRequestsInMenu) {
+              onOpenRequestsInMenu();
+              onSelectWorkerOrder?.(requestedOrders[0].id);
+              return;
+            }
             setShowRequestsModal(true);
             onSelectWorkerOrder?.(requestedOrders[0].id);
           }}
@@ -225,7 +236,10 @@ export function MarketMapView({
             <button
               type="button"
               data-testid="market-live-tracking-btn"
-              onClick={() => setShowTrackingModal(true)}
+              onClick={() => {
+                if (onOpenTrackingInMenu) onOpenTrackingInMenu();
+                else setShowTrackingModal(true);
+              }}
               className="min-h-8 px-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
             >
               <Truck className="w-3 h-3" />
@@ -239,7 +253,10 @@ export function MarketMapView({
             <button
               type="button"
               data-testid="market-archive-btn"
-              onClick={() => setShowArchiveModal(true)}
+              onClick={() => {
+                if (onOpenArchiveInMenu) onOpenArchiveInMenu();
+                else setShowArchiveModal(true);
+              }}
               className="min-h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
             >
               <Archive className="w-3 h-3" />

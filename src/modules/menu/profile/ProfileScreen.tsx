@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, LogOut, MessageSquare, Star, Truck, X } from 'lucide-react';
-import type { PortalId } from '../../../core/countryConfig.ts';
+import { BellRing, BriefcaseBusiness, CheckCircle2, ExternalLink, Flag, LogOut, MapPin, MessageSquare, Navigation, Star, Truck, X } from 'lucide-react';
+import type { Coordinates, PortalId } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
 import {
+  buildExternalAppLaunchPayload,
+  launchExternalTransportApp,
+} from '../../../services/externalAppLauncher.ts';
+import {
+  acknowledgeWorkerArrivalByEmployer,
   confirmMaterialReceivedByWorker,
+  formatJobPrice,
   loadJobs,
   loadMarketOrders,
+  markWorkerArrivedAtJob,
   subscribeWorkLifeState,
 } from '../../../services/worklifeStore.ts';
 import { copyTextToClipboard } from '../../../shared/utils/clipboard.ts';
@@ -54,12 +61,33 @@ export function ProfileScreen({
   const [pendingSubTier, setPendingSubTier] = useState<PendingSubscriptionTarget | null>(null);
   const [jobsVersion, setJobsVersion] = useState(0);
   const [dismissedOrderIds, setDismissedOrderIds] = useState<string[]>([]);
+  const [expandedNavJobId, setExpandedNavJobId] = useState<string | null>(null);
   const pickersRef = useRef<{ openGallery: () => void; openCamera: () => void } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return subscribeWorkLifeState(() => setJobsVersion((v) => v + 1));
   }, []);
+
+  const acceptedWorkerJobs = useMemo(() => {
+    void jobsVersion;
+    if (!account) return [];
+    return loadJobs().filter(
+      (j) =>
+        j.status === 'assigned' &&
+        (j.selectedWorkerId === account.uid ||
+          j.approvedWorkerIds?.includes(account.uid) ||
+          j.reservations.some((r) => r.workerId === account.uid && r.status === 'approved'))
+    );
+  }, [account, jobsVersion]);
+
+  const employerInProgressJobs = useMemo(() => {
+    void jobsVersion;
+    if (!account) return [];
+    return loadJobs().filter(
+      (j) => j.status === 'assigned' && j.employerId === account.uid
+    );
+  }, [account, jobsVersion]);
 
   const completedWorkerJobs = useMemo(() => {
     void jobsVersion;
@@ -126,6 +154,173 @@ export function ProfileScreen({
         onCopyIdCode={() => void handleCopyIdCode()}
       />
 
+      {activePortal === 'employer' && employerInProgressJobs.length > 0 && (
+        <div
+          data-testid="employer-profile-inprogress-jobs"
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-amber-300 dark:border-amber-700 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <BriefcaseBusiness className="w-4 h-4 text-amber-600" />
+              <span>{t('emp.inProgressJobs')}</span>
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
+              {t('emp.jobInProgressBtn')} ({employerInProgressJobs.length})
+            </span>
+          </div>
+          <div className="space-y-2">
+            {employerInProgressJobs.map((job) => {
+              const hasArrival = Boolean(job.workerArrivedAtIso) && !job.employerAckArrivalAtIso;
+              return (
+                <div
+                  key={job.id}
+                  data-testid={`employer-profile-job-${job.id}`}
+                  className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-slate-900 dark:text-white truncate">
+                      #{job.jobNumber} · {job.title}
+                    </span>
+                    <span className="font-mono text-[11px] font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
+                      {formatJobPrice(job, t('emp.priceNegotiable'))}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                    <span>{job.exactAddressNote}</span>
+                  </p>
+                  {hasArrival && (
+                    <button
+                      type="button"
+                      data-testid={`profile-worker-arrived-alert-${job.id}`}
+                      onClick={() => {
+                        acknowledgeWorkerArrivalByEmployer(job.id, account.uid);
+                        setJobsVersion((v) => v + 1);
+                        notify(t('emp.workerArrivedAckToast'));
+                      }}
+                      className="wl-alert-blink w-full min-h-9 px-3 rounded-lg border text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <BellRing className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('emp.workerArrivedFlashingBtn')}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {activePortal === 'worker' && acceptedWorkerJobs.length > 0 && (
+        <div
+          data-testid="worker-profile-accepted-jobs"
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-300 dark:border-teal-700 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <BriefcaseBusiness className="w-4 h-4 text-teal-600" />
+              <span>{t('worker.acceptedJobsTitle')}</span>
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
+              {acceptedWorkerJobs.length}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {acceptedWorkerJobs.map((job) => {
+              const workerOrigin: Coordinates = { lat: 40.3768, lng: 49.8262 };
+              const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${workerOrigin.lat.toFixed(5)},${workerOrigin.lng.toFixed(5)}&destination=${job.exactCoords.lat.toFixed(5)},${job.exactCoords.lng.toFixed(5)}&travelmode=driving`;
+              const wazePayload = buildExternalAppLaunchPayload('waze', workerOrigin, job.exactCoords, job.exactAddressNote);
+              const navOpen = expandedNavJobId === job.id;
+              return (
+                <div
+                  key={job.id}
+                  data-testid={`worker-accepted-job-card-${job.id}`}
+                  className="p-2.5 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-2 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-slate-900 dark:text-white truncate">
+                        #{job.jobNumber} · {job.title}
+                      </p>
+                      <p className="text-[10.5px] text-slate-600 dark:text-slate-300 flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                        <span>{job.exactAddressNote}</span>
+                      </p>
+                    </div>
+                    <span className="font-mono text-[11px] font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
+                      {formatJobPrice(job, t('emp.priceNegotiable'))}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {job.workerArrivedAtIso ? (
+                      <span
+                        data-testid={`worker-arrived-done-${job.id}`}
+                        className="min-h-9 px-2.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-[11px] font-extrabold flex items-center justify-center gap-1"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('worker.arrivedDoneBadge')}</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid={`worker-arrived-btn-${job.id}`}
+                        onClick={() => {
+                          markWorkerArrivedAtJob(job.id, account.uid);
+                          setJobsVersion((v) => v + 1);
+                          notify(`${t('worker.arrivedBtn')} · ${t('emp.workerArrivedFlashingBtn')}`);
+                        }}
+                        className="min-h-9 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Flag className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('worker.arrivedBtn')}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      data-testid={`profile-go-to-address-btn-${job.id}`}
+                      onClick={() => setExpandedNavJobId(navOpen ? null : job.id)}
+                      className="min-h-9 px-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Navigation className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('worker.goToAddressBtn')}</span>
+                    </button>
+                  </div>
+
+                  {navOpen && (
+                    <div
+                      data-testid={`profile-nav-options-${job.id}`}
+                      className="grid grid-cols-2 gap-1.5 pt-1"
+                    >
+                      <a
+                        href={gmapsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="min-h-8 px-2 rounded-lg bg-slate-900 text-white text-[10.5px] font-bold flex items-center justify-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>{t('worker.openGoogleMaps')}</span>
+                      </a>
+                      <a
+                        href={wazePayload.webUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => launchExternalTransportApp(e, wazePayload, account.uid)}
+                        className="min-h-8 px-2 rounded-lg bg-sky-600 text-white text-[10.5px] font-bold flex items-center justify-center gap-1"
+                      >
+                        <Navigation className="w-3 h-3" />
+                        <span>{t('deliv.openWaze')}</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {activePortal === 'worker' && (
         <div
           data-testid="worker-completed-history"
@@ -160,7 +355,7 @@ export function ProfileScreen({
                         #{job.jobNumber} · {job.title}
                       </p>
                       <p className="text-[10.5px] text-slate-500 truncate">
-                        {job.exactAddressNote} · {job.price} {job.currencySymbol}
+                        {job.exactAddressNote} · {formatJobPrice(job, t('emp.priceNegotiable'))}
                       </p>
                     </div>
                     {earnedStars ? (

@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { JobListing, WorkerReservation } from '../../../services/worklifeStore.ts';
+import { formatJobPrice, type JobListing, type WorkerReservation } from '../../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../../shared/components/AvatarBadge.tsx';
 import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 
@@ -101,7 +101,7 @@ export function PendingReservationsSection({
                   { label: 'Usta', value: res.workerName },
                   { label: 'Reytinq', value: `${res.rating.toFixed(1)} ⭐ (${res.completedJobs} iş)` },
                   { label: 'ETA', value: `~${res.etaMinutes} dəq` },
-                  { label: 'Təklif', value: `${job.price} ${job.currencySymbol}` },
+                  { label: 'Təklif', value: formatJobPrice(job, t('emp.priceNegotiable')) },
                 ],
                 timestampIso: res.reservedAtIso,
               }}

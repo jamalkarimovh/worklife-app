@@ -327,16 +327,15 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
     expect(onChangeTravelMode).toHaveBeenCalledWith('walking');
   });
 
-  it('fixes Employer inline "Elan yarat" + "Peşə seç" and strictly isolates 3 concurrent in-progress jobs', async () => {
+  it('renders Employer inline "Elan yarat", removes professions & Komanda, and strictly isolates 3 concurrent in-progress jobs', async () => {
     const user = userEvent.setup();
-    const onSelectProf = vi.fn();
 
     const { unmount } = render(
       <TestShell>
         <EmployerMapView
           employerMyJobs={[]}
           selectedProfession="all"
-          onSelectProfession={onSelectProf}
+          onSelectProfession={vi.fn()}
           userPos={{ lat: 40.4093, lng: 49.8671 }}
           pickingBoltLocation={false}
           pickedCenter={{ lat: 40.4093, lng: 49.8671 }}
@@ -364,11 +363,12 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
     expect(screen.getByTestId('inline-create-job-wizard')).toBeInTheDocument();
     expect(screen.getByTestId('publish-job-confirm-btn')).toBeInTheDocument();
 
-    // "Peşə seç" opens all professions
-    await user.click(screen.getByTestId('employer-select-profession-btn'));
-    expect(screen.getByTestId('employer-profession-picker')).toBeInTheDocument();
-    await user.click(screen.getByTestId('employer-prof-option-plumber'));
-    expect(onSelectProf).toHaveBeenCalledWith('plumber');
+    // Professions & "Komanda Yığ" buttons replaced with coming-soon card
+    expect(screen.queryByTestId('employer-select-profession-btn')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Komanda Yığ/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('employer-professions-coming-soon')).toHaveTextContent(
+      /Gələcəkdə mümkün olacaq/i
+    );
     unmount();
 
     // Now test 3 simultaneous in-progress jobs with 100% isolation

@@ -1,20 +1,53 @@
-import { Archive, ArrowRight, Building2, Lock, MapPin, MessageCircle, Store, Wrench } from 'lucide-react';
+import { useMemo } from 'react';
+import {
+  Archive,
+  ArrowRight,
+  BriefcaseBusiness,
+  Building2,
+  Lock,
+  MapPin,
+  MessageCircle,
+  Package,
+  Store,
+  Wrench,
+} from 'lucide-react';
 import { getActiveCountry, type Coordinates, type PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../services/mobilityService.ts';
 import {
   MARKET_STORES,
+  confirmMaterialReceivedByWorker,
   createMaterialOrder,
+  formatJobPrice,
+  loadMarketOrders,
   type JobListing,
+  type MaterialDeliveryMethod,
   type MaterialOrder,
   type ProfessionId,
 } from '../../services/worklifeStore.ts';
+import { EmptyState } from '../../shared/components/EmptyState.tsx';
 import { useAuth } from '../auth/AuthModule.tsx';
+import { CreateJobWizard, type DraftJobPayload } from '../employer/components/CreateJobWizard.tsx';
+import { InProgressJobsModal } from '../employer/components/InProgressJobsModal.tsx';
+import { CourierTrackingModal } from '../market/components/CourierTrackingModal.tsx';
 import { MarketArchiveView } from '../market/components/MarketArchiveView.tsx';
+import { MarketWorkerRequestsModal } from '../market/components/MarketWorkerRequestsModal.tsx';
 import { MarketModule } from '../market/MarketModule.tsx';
 import { ProfessionsModule } from '../professions/ProfessionsModule.tsx';
+import { WorkerMaterialOrderPicker } from '../worker/components/WorkerMaterialOrderPicker.tsx';
+import { WorkerMaterialOrdersList } from '../worker/components/WorkerMaterialOrdersList.tsx';
 
-export type MenuSubView = 'hub' | 'markets' | 'professions' | 'company' | 'market_archive';
+export type MenuSubView =
+  | 'hub'
+  | 'markets'
+  | 'professions'
+  | 'company'
+  | 'market_archive'
+  | 'in_progress_jobs'
+  | 'create_job'
+  | 'worker_materials'
+  | 'market_requests'
+  | 'courier_tracking';
 
 interface MenuScreenProps {
   subView: MenuSubView;
@@ -25,8 +58,25 @@ interface MenuScreenProps {
   userCoords?: Coordinates;
   selectedProfession: ProfessionId | 'all';
   openCountsByProfession: Record<string, number>;
+  draftPersistenceKey?: string;
+  focusedJobId?: string | null;
+  onClearFocusedJobId?: () => void;
   onSelectProfession: (prof: ProfessionId | 'all') => void;
   onOrdersChanged: (next: MaterialOrder[]) => void;
+  onStartBoltMapPick?: (draft: DraftJobPayload) => void;
+  onConfirmAndPublishJob?: (draft: DraftJobPayload, coords: Coordinates) => void;
+  onCancelJob?: (jobId: string) => void;
+  onToggleShowMarkets?: (jobId: string, show: boolean) => void;
+  onAcknowledgeWorkerArrival?: (jobId: string) => void;
+  onSendWorkerMaterialOrder?: (
+    job: JobListing,
+    storeId: string,
+    storeName: string,
+    itemsSummary: string,
+    totalAmount: number,
+    deliveryMethod: MaterialDeliveryMethod,
+    paymentMethod: 'wallet' | 'm10' | 'gpay' | 'card' | 'cash'
+  ) => void;
   onProceedToMap: () => void;
   onShowToast: (msg: string) => void;
 }
@@ -40,13 +90,253 @@ export function MenuScreen({
   userCoords,
   selectedProfession,
   openCountsByProfession,
+  draftPersistenceKey,
+  focusedJobId,
+  onClearFocusedJobId,
   onSelectProfession,
   onOrdersChanged,
+  onStartBoltMapPick,
+  onConfirmAndPublishJob,
+  onCancelJob,
+  onToggleShowMarkets,
+  onAcknowledgeWorkerArrival,
+  onSendWorkerMaterialOrder,
   onProceedToMap,
   onShowToast,
 }: MenuScreenProps) {
   const { t } = useI18n();
   const { account, contactPhone } = useAuth();
+  const currentUid = account?.uid ?? 'demo_worker_01';
+  const currentName = account?.displayName ?? 'Usta';
+
+  const accountUid = account?.uid;
+  const employerInProgressJobs = useMemo(
+    () =>
+      jobs.filter(
+        (j) =>
+          j.status === 'assigned' &&
+          (!accountUid || j.employerId === accountUid)
+      ),
+    [jobs, accountUid]
+  );
+
+  const ordersByJobId = useMemo(() => {
+    const grouped: Record<string, MaterialOrder[]> = {};
+    for (const ord of orders) {
+      if (!grouped[ord.jobId]) grouped[ord.jobId] = [];
+      grouped[ord.jobId].push(ord);
+    }
+    return grouped;
+  }, [orders]);
+
+  const backToHub = () => {
+    onClearFocusedJobId?.();
+    onChangeSubView('hub');
+  };
+
+  if (subView === 'in_progress_jobs') {
+    return (
+      <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
+        <button
+          type="button"
+          onClick={backToHub}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <InProgressJobsModal
+          inline
+          selectedJobId={focusedJobId}
+          inProgressJobs={employerInProgressJobs}
+          ordersByJobId={ordersByJobId}
+          onToggleShowMarkets={(jobId, show) => onToggleShowMarkets?.(jobId, show)}
+          onAcknowledgeWorkerArrival={onAcknowledgeWorkerArrival}
+          onCancelJob={(jobId) => onCancelJob?.(jobId)}
+          onClose={backToHub}
+        />
+      </div>
+    );
+  }
+
+  if (subView === 'create_job') {
+    return (
+      <div data-testid="menu-create-job-view" className="py-3 space-y-3">
+        <div className="px-4">
+          <button
+            type="button"
+            onClick={backToHub}
+            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          >
+            ← {t('nav.menu')}
+          </button>
+        </div>
+        <CreateJobWizard
+          inline
+          draftKey={draftPersistenceKey ?? 'employer_create_wizard'}
+          currentCoords={userCoords ?? getActiveCountry().defaultCenter}
+          defaultProfession={selectedProfession === 'all' ? 'electrician' : selectedProfession}
+          onClose={backToHub}
+          onStartBoltMapPick={(draft) => {
+            onStartBoltMapPick?.(draft);
+          }}
+          onConfirmAndPublish={(draft, coords) => {
+            onConfirmAndPublishJob?.(draft, coords);
+            onChangeSubView('hub');
+            onProceedToMap();
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (subView === 'worker_materials') {
+    const approvedWorkerJobs = jobs.filter(
+      (j) =>
+        j.status === 'assigned' &&
+        (j.selectedWorkerId === currentUid ||
+          j.approvedWorkerIds?.includes(currentUid) ||
+          j.reservations.some((r) => r.workerId === currentUid && r.status === 'approved'))
+    );
+    const targetJob =
+      (focusedJobId ? jobs.find((j) => j.id === focusedJobId) : undefined) ??
+      approvedWorkerJobs[0] ??
+      jobs.find((j) => j.status === 'assigned') ??
+      jobs[0];
+
+    const targetOrders = targetJob ? orders.filter((o) => o.jobId === targetJob.id) : [];
+
+    return (
+      <div data-testid="menu-worker-materials-view" className="p-4 space-y-3">
+        <button
+          type="button"
+          onClick={backToHub}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white">
+          {t('menu.workerMaterialsTitle')}
+        </h1>
+        {!targetJob ? (
+          <EmptyState
+            icon={<Package className="w-5 h-5" />}
+            title="Aktiv iş tapılmadı"
+            description="Material sifarişi göndərmək üçün əvvəlcə aktiv iş seçin."
+          />
+        ) : (
+          <div className="space-y-3">
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+              <p className="font-extrabold text-slate-900 dark:text-white">
+                #{targetJob.jobNumber} · {targetJob.title}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {targetJob.exactAddressNote} · {formatJobPrice(targetJob, t('emp.priceNegotiable'))}
+              </p>
+            </div>
+            <WorkerMaterialOrderPicker
+              job={targetJob}
+              defaultOpen
+              onSendMaterialOrder={(job, storeId, storeName, itemsSummary, totalAmount, deliveryMethod, paymentMethod) => {
+                if (onSendWorkerMaterialOrder) {
+                  onSendWorkerMaterialOrder(
+                    job,
+                    storeId,
+                    storeName,
+                    itemsSummary,
+                    totalAmount,
+                    deliveryMethod,
+                    paymentMethod
+                  );
+                } else {
+                  const next = createMaterialOrder({
+                    jobId: job.id,
+                    jobNumber: job.jobNumber,
+                    storeId,
+                    storeName,
+                    workerName: currentName,
+                    workerPhone: contactPhone,
+                    workerProfession: job.professionId,
+                    workerRating: account?.rating,
+                    workerAvatarUrl: account?.avatarUrl,
+                    employerName: job.employerName,
+                    jobAddress: job.exactAddressNote,
+                    jobCoords: job.exactCoords,
+                    itemsSummary,
+                    totalAmount,
+                    deliveryMethod,
+                    paymentMethod,
+                    workerConfirmed: true,
+                    actorUid: currentUid,
+                  });
+                  onOrdersChanged(next);
+                  onShowToast(`${storeName} mağazasına sifariş göndərildi`);
+                }
+              }}
+            />
+            {targetOrders.length > 0 && (
+              <WorkerMaterialOrdersList
+                jobOrders={targetOrders}
+                onOpenCargoModal={onProceedToMap}
+                onConfirmReceived={(orderId) => {
+                  confirmMaterialReceivedByWorker(orderId, currentUid);
+                  onOrdersChanged(loadMarketOrders());
+                  onShowToast(t('map.receivedNotifiedToast'));
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (subView === 'courier_tracking') {
+    const activeCourierOrders = orders.filter(
+      (o) =>
+        o.deliveryMethod !== 'pickup' &&
+        (o.status === 'dispatched' || o.status === 'courier_delivered')
+    );
+    return (
+      <div data-testid="menu-courier-tracking-view" className="p-4 space-y-3">
+        <button
+          type="button"
+          onClick={backToHub}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <CourierTrackingModal
+          inline
+          orders={activeCourierOrders}
+          onProceedToMap={onProceedToMap}
+          onClose={backToHub}
+        />
+      </div>
+    );
+  }
+
+  if (subView === 'market_requests') {
+    const requestedOrders = orders.filter((o) => o.status === 'requested');
+    return (
+      <div data-testid="menu-market-requests-view" className="p-4 space-y-3">
+        <button
+          type="button"
+          onClick={backToHub}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <MarketWorkerRequestsModal
+          inline
+          requestedOrders={requestedOrders}
+          selectedStoreId={MARKET_STORES[0].id}
+          onOrdersUpdated={onOrdersChanged}
+          onShowToast={onShowToast}
+          onClose={backToHub}
+        />
+      </div>
+    );
+  }
 
   if (subView === 'markets') {
     return (
@@ -54,7 +344,7 @@ export function MenuScreen({
         <div className="px-4 pt-3">
           <button
             type="button"
-            onClick={() => onChangeSubView('hub')}
+            onClick={backToHub}
             className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
           >
             ← {t('nav.menu')}
@@ -78,7 +368,7 @@ export function MenuScreen({
         <div className="px-4 pt-3">
           <button
             type="button"
-            onClick={() => onChangeSubView('hub')}
+            onClick={backToHub}
             className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
           >
             ← {t('nav.menu')}
@@ -99,7 +389,7 @@ export function MenuScreen({
       <div className="p-4 space-y-3">
         <button
           type="button"
-          onClick={() => onChangeSubView('hub')}
+          onClick={backToHub}
           className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
         >
           ← {t('nav.menu')}
@@ -117,7 +407,7 @@ export function MenuScreen({
       <div className="space-y-3 p-4">
         <button
           type="button"
-          onClick={() => onChangeSubView('hub')}
+          onClick={backToHub}
           className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
         >
           ← {t('nav.menu')}
@@ -128,13 +418,13 @@ export function MenuScreen({
         >
           <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10.5px] font-extrabold">
             <Lock className="w-3 h-3" />
-            <span>Gələcəkdə mümkün olacaq</span>
+            <span>{t('company.comingSoonBadge')}</span>
           </div>
           <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
             Şirkətlər Bölməsi Deaktivdir
           </h2>
           <p className="text-[11px] text-slate-600 dark:text-slate-400">
-            Şirkətlər (B2B) və BigEye sistemi növbəti mərhələdə aktivləşdiriləcək.
+            {t('company.comingSoonDesc')}
           </p>
         </div>
       </div>
@@ -142,7 +432,7 @@ export function MenuScreen({
   }
 
   const cards: Array<{
-    id: Exclude<MenuSubView, 'hub'>;
+    id: 'markets' | 'professions' | 'company';
     title: string;
     desc: string;
     icon: typeof Store;
@@ -174,8 +464,6 @@ export function MenuScreen({
     },
   ];
 
-  const currentUid = account?.uid ?? 'demo_worker_01';
-  const currentName = account?.displayName ?? 'Usta';
   const approvedMarketJob = jobs.find(
     (j) =>
       j.status === 'assigned' &&
@@ -292,6 +580,40 @@ export function MenuScreen({
       )}
 
       <div className="space-y-2.5">
+        {activePortal === 'employer' && (
+          <button
+            type="button"
+            data-testid="menu-employer-inprogress-card"
+            onClick={() => {
+              onClearFocusedJobId?.();
+              onChangeSubView('in_progress_jobs');
+            }}
+            className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+                <BriefcaseBusiness className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    {t('menu.inProgressJobsCard')}
+                  </h2>
+                  {employerInProgressJobs.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
+                      {employerInProgressJobs.length} · {t('emp.jobInProgressBtn')}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  {t('menu.inProgressJobsDesc')}
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+          </button>
+        )}
+
         {activePortal === 'market' && (
           <button
             type="button"
@@ -315,6 +637,7 @@ export function MenuScreen({
             <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
           </button>
         )}
+
         {cards.map((c) => {
           const Icon = c.icon;
           const isCompanyDeactivated = c.id === 'company';

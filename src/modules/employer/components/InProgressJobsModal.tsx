@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  BellRing,
   BriefcaseBusiness,
   KeyRound,
   MapPin,
@@ -7,7 +8,6 @@ import {
   MessageSquare,
   PackageCheck,
   PhoneCall,
-  RotateCcw,
   ShieldCheck,
   Star,
   Store,
@@ -15,7 +15,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { JobListing, MaterialOrder } from '../../../services/worklifeStore.ts';
+import { formatJobPrice, type JobListing, type MaterialOrder } from '../../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../../shared/components/AvatarBadge.tsx';
 import { ConfirmActionBox } from '../../../shared/components/ConfirmActionBox.tsx';
 import { EmptyState } from '../../../shared/components/EmptyState.tsx';
@@ -26,20 +26,23 @@ import { buildSafeTelHref, buildSafeWhatsAppHref } from '../../../shared/utils/c
 
 interface InProgressJobsModalProps {
   selectedJobId?: string | null;
+  inline?: boolean;
   inProgressJobs: JobListing[];
   ordersByJobId: Record<string, MaterialOrder[]>;
   onToggleShowMarkets: (jobId: string, show: boolean) => void;
-  onReopenJob: (jobId: string) => void;
+  onAcknowledgeWorkerArrival?: (jobId: string) => void;
+  onReopenJob?: (jobId: string) => void;
   onCancelJob: (jobId: string) => void;
   onClose: () => void;
 }
 
 export function InProgressJobsModal({
   selectedJobId,
+  inline = false,
   inProgressJobs,
   ordersByJobId,
   onToggleShowMarkets,
-  onReopenJob,
+  onAcknowledgeWorkerArrival,
   onCancelJob,
   onClose,
 }: InProgressJobsModalProps) {
@@ -56,15 +59,8 @@ export function InProgressJobsModal({
       ? `İş #${visibleJobs[0].jobNumber} · ${visibleJobs[0].title}`
       : `${t('emp.inProgressJobs')} (${visibleJobs.length})`;
 
-  return (
-    <ModalSheet
-      title={modalTitle}
-      icon={<BriefcaseBusiness className="w-4 h-4 text-amber-600" />}
-      headerClassName="bg-amber-50/70 dark:bg-amber-950/30"
-      panelClassName="border-amber-300 dark:border-amber-700"
-      closeLabel={t('common.close')}
-      onClose={onClose}
-    >
+  const contentBody = (
+    <>
       {visibleJobs.length === 0 ? (
         <EmptyState
           icon={<BriefcaseBusiness className="w-5 h-5" />}
@@ -84,6 +80,8 @@ export function InProgressJobsModal({
             // Strictly isolated orders ONLY belonging to this job.id
             const jobOrders = ordersByJobId[job.id] ?? [];
             const marketsShown = job.showMarketsToWorker !== false;
+            const formattedPrice = formatJobPrice(job, t('emp.priceNegotiable'));
+            const hasUnackArrival = Boolean(job.workerArrivedAtIso) && !job.employerAckArrivalAtIso;
 
             const uniqueMarkets = Array.from(
               new Map(
@@ -118,6 +116,9 @@ export function InProgressJobsModal({
                       <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
                         #{job.jobNumber} · {t(`prof.${job.professionId}`)}
                       </span>
+                      <span className="ml-1.5 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+                        {t('emp.jobInProgressBtn')}
+                      </span>
                       <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-1">
                         {job.title}
                       </p>
@@ -135,18 +136,30 @@ export function InProgressJobsModal({
                           subtitle: job.title,
                           lines: [
                             { label: 'Ünvan', value: job.exactAddressNote },
-                            { label: 'Məbləğ', value: `${job.price} ${job.currencySymbol}` },
+                            { label: 'Məbləğ', value: formattedPrice },
                             { label: 'Təsdiq PİN', value: job.handoverPin },
                             { label: 'Usta', value: worker?.workerName ?? 'Təyin edilib' },
                           ],
                           timestampIso: job.createdAtIso,
                         }}
                       />
-                      <span className="font-mono text-sm font-extrabold text-teal-700 dark:text-teal-300">
-                        {job.price} {job.currencySymbol}
+                      <span className="font-mono text-xs font-extrabold text-teal-700 dark:text-teal-300">
+                        {formattedPrice}
                       </span>
                     </div>
                   </div>
+
+                  {hasUnackArrival && onAcknowledgeWorkerArrival && (
+                    <button
+                      type="button"
+                      data-testid={`inprog-worker-arrived-alert-${job.id}`}
+                      onClick={() => onAcknowledgeWorkerArrival(job.id)}
+                      className="wl-alert-blink w-full min-h-10 px-3 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <BellRing className="w-4 h-4 shrink-0" />
+                      <span>{t('emp.workerArrivedFlashingBtn')}</span>
+                    </button>
+                  )}
 
                   <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-between">
                     <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
@@ -410,17 +423,8 @@ export function InProgressJobsModal({
                   )}
                 </div>
 
-                {/* Actions */}
+                {/* Actions: Only explicit Employer cancellation or Worker withdrawal ends an active job */}
                 <div className="space-y-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onReopenJob(job.id)}
-                    className="w-full min-h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{t('emp.reopenBtn')}</span>
-                  </button>
-
                   {confirmCancelJobId === job.id ? (
                     <ConfirmActionBox
                       promptText="Buna əminsiniz?"
@@ -461,6 +465,36 @@ export function InProgressJobsModal({
           onClose={() => setActiveChatJob(null)}
         />
       )}
+    </>
+  );
+
+  if (inline) {
+    return (
+      <div
+        data-testid="inline-inprogress-jobs-panel"
+        className="space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2 pb-1">
+          <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <BriefcaseBusiness className="w-4 h-4 text-amber-600" />
+            <span>{modalTitle}</span>
+          </h2>
+        </div>
+        {contentBody}
+      </div>
+    );
+  }
+
+  return (
+    <ModalSheet
+      title={modalTitle}
+      icon={<BriefcaseBusiness className="w-4 h-4 text-amber-600" />}
+      headerClassName="bg-amber-50/70 dark:bg-amber-950/30"
+      panelClassName="border-amber-300 dark:border-amber-700"
+      closeLabel={t('common.close')}
+      onClose={onClose}
+    >
+      {contentBody}
     </ModalSheet>
   );
 }

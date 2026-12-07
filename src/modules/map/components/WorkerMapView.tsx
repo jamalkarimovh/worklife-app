@@ -22,6 +22,7 @@ import { calculateDistanceKm } from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
   createMaterialOrder,
+  formatJobPrice,
   sendMaterialOrderMessage,
   type JobListing,
   type MaterialDeliveryMethod,
@@ -80,6 +81,9 @@ interface WorkerMapViewProps {
   ) => void;
   onCompleteWithPin: (jobId: string, pin: string) => boolean;
   onVerifyPin?: (jobId: string, pin: string) => boolean;
+  onMarkArrived?: (jobId: string) => void;
+  onOpenMaterialOrderInMenu?: (job: JobListing) => void;
+  onNavigateToAddress?: (job: JobListing) => void;
   onWithdrawJob?: (jobId: string) => void;
   onShowToast: (msg: string) => void;
   renderMapCanvas: () => React.ReactNode;
@@ -116,6 +120,9 @@ export function WorkerMapView({
   onSendMaterialOrder,
   onCompleteWithPin,
   onVerifyPin,
+  onMarkArrived,
+  onOpenMaterialOrderInMenu,
+  onNavigateToAddress,
   onWithdrawJob,
   onShowToast,
   renderMapCanvas,
@@ -234,7 +241,7 @@ export function WorkerMapView({
             aria-label={t('map.radius')}
             min={1}
             max={tierConfig.radiusKm}
-            step={1}
+            step={tierConfig.radiusKm > 100 ? 10 : 1}
             value={Math.min(radiusKm, tierConfig.radiusKm)}
             onChange={(e) => onChangeRadius(Number(e.target.value))}
             className="w-full accent-teal-600 cursor-pointer"
@@ -473,6 +480,9 @@ export function WorkerMapView({
             onVerifyPin={onVerifyPin}
             onWithdrawJob={onWithdrawJob}
             onCompleteWithPin={onCompleteWithPin}
+            onMarkArrived={onMarkArrived}
+            onOpenMaterialOrderInMenu={onOpenMaterialOrderInMenu}
+            onNavigateToAddress={onNavigateToAddress}
             onClose={() => onSelectJobId(null)}
           />
         </div>
@@ -509,7 +519,7 @@ export function WorkerMapView({
                   </p>
                 </div>
                 <span className="font-mono text-xs font-extrabold text-teal-600 dark:text-teal-400 shrink-0">
-                  {entry.job.price} {entry.job.currencySymbol}
+                  {formatJobPrice(entry.job, t('emp.priceNegotiable'))}
                 </span>
               </button>
             ))

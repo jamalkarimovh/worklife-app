@@ -10,26 +10,21 @@ import { CourierCard } from './CourierCard.tsx';
 
 interface CourierTrackingModalProps {
   orders: MaterialOrder[];
+  inline?: boolean;
   onClose: () => void;
   onProceedToMap?: () => void;
 }
 
 export function CourierTrackingModal({
   orders,
+  inline = false,
   onClose,
   onProceedToMap,
 }: CourierTrackingModalProps) {
   const { t } = useI18n();
 
-  return (
-    <ModalSheet
-      title={t('map.courierTrackingTitle')}
-      icon={<Truck className="w-4 h-4 text-amber-600" />}
-      headerClassName="bg-amber-50/70 dark:bg-amber-950/30"
-      panelClassName="border-amber-400/70"
-      closeLabel={t('common.close')}
-      onClose={onClose}
-    >
+  const body = (
+    <>
       {orders.length === 0 ? (
         <EmptyState
           icon={<Truck className="w-5 h-5" />}
@@ -174,6 +169,31 @@ export function CourierTrackingModal({
           })}
         </div>
       )}
+    </>
+  );
+
+  if (inline) {
+    return (
+      <div data-testid="inline-courier-tracking" className="space-y-3">
+        <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+          <Truck className="w-4 h-4 text-amber-600" />
+          <span>{t('map.courierTrackingTitle')}</span>
+        </h2>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <ModalSheet
+      title={t('map.courierTrackingTitle')}
+      icon={<Truck className="w-4 h-4 text-amber-600" />}
+      headerClassName="bg-amber-50/70 dark:bg-amber-950/30"
+      panelClassName="border-amber-400/70"
+      closeLabel={t('common.close')}
+      onClose={onClose}
+    >
+      {body}
     </ModalSheet>
   );
 }
