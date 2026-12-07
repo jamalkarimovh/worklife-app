@@ -474,11 +474,17 @@ export function InProgressJobsModal({
         data-testid="inline-inprogress-jobs-panel"
         className="space-y-3"
       >
-        <div className="flex items-center justify-between gap-2 pb-1">
-          <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-            <BriefcaseBusiness className="w-4 h-4 text-amber-600" />
-            <span>{modalTitle}</span>
-          </h2>
+        <div
+          data-testid="inprogress-section-header"
+          className="px-3.5 py-2.5 rounded-2xl bg-amber-400 text-slate-950 font-display text-sm font-extrabold flex items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-2 min-w-0 truncate">
+            <BriefcaseBusiness className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('emp.inProgressJobs')}</span>
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-slate-950 text-amber-300 font-mono text-xs shrink-0">
+            {visibleJobs.length}
+          </span>
         </div>
         {contentBody}
       </div>

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import {
+  Check,
   Clock,
   Crown,
   MapPin,
   MessageCircle,
   PhoneCall,
   Send,
+  SlidersHorizontal,
   Store,
   Wifi,
   WifiOff,
@@ -56,7 +58,9 @@ interface WorkerMapViewProps {
   radiusKm: number;
   onChangeRadius: (km: number) => void;
   selectedProfession: ProfessionId | 'all';
+  selectedProfessions?: ProfessionId[];
   onSelectProfession: (p: ProfessionId | 'all') => void;
+  onChangeSelectedProfessions?: (profs: ProfessionId[]) => void;
   allOpenJobsCount: number;
   workerVisibleEntries: WorkerVisibleJobEntry[];
   activeEntry: WorkerVisibleJobEntry | null;
@@ -103,7 +107,9 @@ export function WorkerMapView({
   radiusKm,
   onChangeRadius,
   selectedProfession,
+  selectedProfessions = [],
   onSelectProfession,
+  onChangeSelectedProfessions,
   allOpenJobsCount,
   workerVisibleEntries,
   activeEntry,
@@ -130,7 +136,38 @@ export function WorkerMapView({
   const { t } = useI18n();
   const [workerMaterialListDraft, setWorkerMaterialListDraft] = useState('');
   const [closedRouteKey, setClosedRouteKey] = useState<string | null>(null);
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const [localSelectedProfessions, setLocalSelectedProfessions] = useState<ProfessionId[]>(
+    () =>
+      selectedProfessions.length > 0
+        ? selectedProfessions
+        : selectedProfession !== 'all'
+          ? [selectedProfession]
+          : []
+  );
   const tierConfig = SUBSCRIPTION_TIERS[currentTier] ?? SUBSCRIPTION_TIERS.standart;
+
+  const activeFilterList = onChangeSelectedProfessions
+    ? selectedProfessions
+    : localSelectedProfessions;
+
+  const toggleFilterProfession = (profId: ProfessionId) => {
+    const base = showFilterPanel ? localSelectedProfessions : activeFilterList;
+    const next = base.includes(profId)
+      ? base.filter((id) => id !== profId)
+      : [...base, profId];
+    setLocalSelectedProfessions(next);
+  };
+
+  const applyFilterAndReturn = () => {
+    onChangeSelectedProfessions?.(localSelectedProfessions);
+    if (localSelectedProfessions.length === 1) {
+      onSelectProfession(localSelectedProfessions[0]);
+    } else {
+      onSelectProfession('all');
+    }
+    setShowFilterPanel(false);
+  };
 
   const selectedMarket = selectedWorkerMarketId
     ? MARKET_STORES.find((s) => s.id === selectedWorkerMarketId)
@@ -158,36 +195,88 @@ export function WorkerMapView({
 
   return (
     <div className="space-y-3 pb-4">
-      {/* Profession Filter Chips */}
-      <div className="px-3 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        <button
-          type="button"
-          onClick={() => onSelectProfession('all')}
-          className={`min-h-8 px-3 rounded-full text-xs font-bold shrink-0 border transition-colors cursor-pointer ${
-            selectedProfession === 'all'
-              ? 'bg-slate-900 text-white border-slate-900 dark:bg-teal-600 dark:border-teal-600'
-              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-          }`}
-        >
-          {t('common.all')} ({allOpenJobsCount})
-        </button>
-        {PROFESSIONS_LIST.map((p) => {
-          const active = selectedProfession === p.id;
-          return (
+      {/* Single Filter Button + Expandable Multi-Profession Filter Section */}
+      <div className="px-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="worker-map-filter-btn"
+            onClick={() => {
+              setLocalSelectedProfessions(activeFilterList);
+              setShowFilterPanel((v) => !v);
+            }}
+            className="min-h-10 px-3.5 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-extrabold inline-flex items-center gap-2 shadow-none cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-teal-600" />
+            <span>{t('worker.filterBtn')}</span>
+            {activeFilterList.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">
+                {activeFilterList.length}
+              </span>
+            )}
+          </button>
+
+          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            {t('common.all')}: {allOpenJobsCount}
+          </span>
+        </div>
+
+        {showFilterPanel && (
+          <div
+            data-testid="worker-filter-panel"
+            className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-300 dark:border-teal-700 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                {t('worker.filterBtn')} · Peşə seçimi
+              </span>
+              <button
+                type="button"
+                data-testid="worker-filter-select-all-btn"
+                onClick={() => setLocalSelectedProfessions([])}
+                className={`min-h-9 px-3 rounded-lg text-[11px] font-bold border shadow-none cursor-pointer ${
+                  localSelectedProfessions.length === 0
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {t('common.all')}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
+              {PROFESSIONS_LIST.map((p) => {
+                const picked = localSelectedProfessions.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-testid={`worker-filter-prof-${p.id}`}
+                    aria-pressed={picked}
+                    onClick={() => toggleFilterProfession(p.id)}
+                    className={`min-h-9 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border flex items-center justify-between gap-1 text-left shadow-none cursor-pointer ${
+                      picked
+                        ? 'bg-teal-600 text-white border-teal-600'
+                        : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <span className="truncate">{t(p.titleKey)}</span>
+                    {picked && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+
             <button
-              key={p.id}
               type="button"
-              onClick={() => onSelectProfession(p.id)}
-              className={`min-h-8 px-3 rounded-full text-xs font-bold shrink-0 border transition-colors cursor-pointer ${
-                active
-                  ? 'bg-teal-600 text-white border-teal-600'
-                  : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-              }`}
+              data-testid="worker-filter-back-btn"
+              onClick={applyFilterAndReturn}
+              className="w-full min-h-10 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-extrabold shadow-none cursor-pointer"
             >
-              {t(p.titleKey)}
+              {t('worker.filterBackBtn')}
             </button>
-          );
-        })}
+          </div>
+        )}
       </div>
 
       {/* Worker Online / Tier / Radius Control Card */}

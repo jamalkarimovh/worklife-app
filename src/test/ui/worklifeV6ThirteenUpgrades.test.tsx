@@ -446,8 +446,7 @@ describe('WorkLife v6 13-Point Upgrades Verification Suite', () => {
     expect(openInProgSpy).toHaveBeenCalledWith(job.id);
     empMap.unmount();
 
-    // Worker material list routes to Menyu
-    const openMatMenuSpy = vi.fn();
+    // v9 removes inline yellow material picker from WorkerJobSheet
     const workerView = render(
       <Shell portal="worker">
         <WorkerJobSheet
@@ -459,12 +458,10 @@ describe('WorkLife v6 13-Point Upgrades Verification Suite', () => {
           onReserve={vi.fn()}
           onSendMaterialOrder={vi.fn()}
           onCompleteWithPin={() => true}
-          onOpenMaterialOrderInMenu={openMatMenuSpy}
         />
       </Shell>
     );
-    await user.click(screen.getByTestId('worker-open-material-menu-btn'));
-    expect(openMatMenuSpy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('worker-open-material-menu-btn')).not.toBeInTheDocument();
     workerView.unmount();
 
     // Market tracking & archive buttons route to Menyu
@@ -483,7 +480,25 @@ describe('WorkLife v6 13-Point Upgrades Verification Suite', () => {
           jobs={loadJobs()}
           marketPromos={[]}
           onPromosUpdated={vi.fn()}
-          marketOrders={[]}
+          marketOrders={[
+            {
+              id: 'ord_track_v6',
+              jobId: 'job_track_v6',
+              jobNumber: 999,
+              storeId: 'mkt_1',
+              storeName: 'VoltPro',
+              workerName: 'Murad Usta',
+              employerName: 'Orxan',
+              itemsSummary: 'Kabel',
+              totalAmount: 40,
+              deliveryMethod: 'delivery',
+              status: 'dispatched',
+              courierName: 'Rəşad Kuryer',
+              courierPickedUpAtIso: new Date().toISOString(),
+              messages: [],
+              createdAtIso: new Date().toISOString(),
+            },
+          ]}
           onOrdersUpdated={vi.fn()}
           courierCallouts={[]}
           onCalloutsUpdated={vi.fn()}

@@ -93,6 +93,14 @@
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+
+  /* Matte, shadowless buttons with uniform minimum dimensions matching Day/Night button (min-w-9 min-h-9 = 36px) */
+  button {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
 }
 
 .pt-safe {
@@ -127,13 +135,11 @@
     background-color: #16A34A;
     color: #FFFFFF;
     border-color: #15803D;
-    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35);
   }
   50% {
     background-color: #FACC15;
     color: #0F172A;
     border-color: #EAB308;
-    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
   }
 }
 
@@ -148,13 +154,11 @@
     background-color: #E11D48;
     color: #FFFFFF;
     border-color: #BE123C;
-    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.35);
   }
   50% {
     background-color: #F59E0B;
     color: #0F172A;
     border-color: #D97706;
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45);
   }
 }
 

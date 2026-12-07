@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Banknote, Camera, CreditCard, Handshake, ImagePlus, LocateFixed, MapPin, Trash2, X } from 'lucide-react';
+import { Banknote, Camera, CreditCard, Handshake, ImagePlus, LocateFixed, Lock, MapPin, Trash2, X } from 'lucide-react';
 import {
   AZERBAIJAN_REGIONS,
   findNearestAzRegion,
@@ -53,6 +53,14 @@ interface CreateJobWizardProps {
   onStartBoltMapPick: (draft: DraftJobPayload) => void;
 }
 
+const ALLOWED_CREATE_PROFESSIONS: ProfessionId[] = [
+  'electrician',
+  'plumber',
+  'cleaning',
+  'construction',
+  'it_digital',
+];
+
 export function CreateJobWizard({
   currentCoords,
   defaultProfession,
@@ -66,8 +74,16 @@ export function CreateJobWizard({
   const country = getActiveCountry('AZ');
   const savedDraft = loadPersistedDraft<PersistedWizardDraft>(draftKey, {});
 
-  const [professionId, setProfessionId] = useState<ProfessionId>(
-    savedDraft.professionId ?? defaultProfession
+  const initialProfession =
+    savedDraft.professionId && ALLOWED_CREATE_PROFESSIONS.includes(savedDraft.professionId)
+      ? savedDraft.professionId
+      : ALLOWED_CREATE_PROFESSIONS.includes(defaultProfession)
+        ? defaultProfession
+        : 'electrician';
+
+  const [professionId, setProfessionId] = useState<ProfessionId>(initialProfession);
+  const allowedProfessionsList = PROFESSIONS_LIST.filter((p) =>
+    ALLOWED_CREATE_PROFESSIONS.includes(p.id)
   );
   const [title, setTitle] = useState(savedDraft.title ?? '');
   const [addressNote, setAddressNote] = useState(savedDraft.addressNote ?? '');
@@ -177,20 +193,21 @@ export function CreateJobWizard({
         </div>
       )}
 
-        {/* 1. Profession Selection */}
+        {/* 1. Profession Selection (5 core professions + coming soon) */}
         <div className="space-y-1.5">
           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
             1. Peşə seçimi
           </p>
-          <div className="grid grid-cols-3 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
-            {PROFESSIONS_LIST.map((p) => {
+          <div className="grid grid-cols-2 gap-1.5" data-testid="create-job-professions-grid">
+            {allowedProfessionsList.map((p) => {
               const active = professionId === p.id;
               return (
                 <button
                   key={p.id}
                   type="button"
+                  data-testid={`create-job-prof-${p.id}`}
                   onClick={() => setProfessionId(p.id)}
-                  className={`min-h-10 px-1.5 py-2 rounded-xl border text-[11px] font-bold text-center truncate cursor-pointer transition-colors ${
+                  className={`min-h-10 px-2 py-2 rounded-xl border text-[11px] font-bold text-center truncate cursor-pointer shadow-none transition-colors ${
                     active
                       ? 'bg-teal-600 text-white border-teal-600'
                       : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
@@ -201,6 +218,15 @@ export function CreateJobWizard({
               );
             })}
           </div>
+          <button
+            type="button"
+            disabled
+            data-testid="other-professions-soon-btn"
+            className="w-full min-h-9 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900/60 text-[11px] font-bold text-slate-500 dark:text-slate-400 inline-flex items-center justify-center gap-1.5 shadow-none cursor-not-allowed"
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('emp.otherProfessionsSoon')}</span>
+          </button>
         </div>
 
         {/* 2. Task description & quick presets */}
@@ -217,7 +243,7 @@ export function CreateJobWizard({
                 key={qt}
                 type="button"
                 onClick={() => setTitle(qt)}
-                className={`min-h-8 px-2.5 py-1 rounded-full text-[10.5px] font-semibold border cursor-pointer transition-colors ${
+                className={`min-h-9 px-2.5 py-1 rounded-full text-[10.5px] font-semibold border cursor-pointer shadow-none transition-colors ${
                   title === qt
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
@@ -229,12 +255,12 @@ export function CreateJobWizard({
           </div>
           <textarea
             id="create-job-title"
-            rows={2}
-            maxLength={200}
+            rows={3}
+            maxLength={400}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t('emp.jobTitlePlaceholder')}
-            className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
+            className="w-full min-h-24 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
           />
         </div>
 
@@ -368,15 +394,41 @@ export function CreateJobWizard({
           </div>
         </div>
 
-        {/* 5. Price, Negotiable Option & Multi-select Payment Methods */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="create-job-price"
-              className="text-[11px] font-bold text-slate-500 dark:text-slate-400"
-            >
-              5. {t('emp.priceLabel')} ({country.currencySymbol})
-            </label>
+        {/* 5. Price & Negotiable side-by-side (50% + 50% on 1 row) + 2 Payments + Coming Soon */}
+        <div className="space-y-2.5">
+          <label
+            htmlFor="create-job-price"
+            className="block text-[11px] font-bold text-slate-500 dark:text-slate-400"
+          >
+            5. {t('emp.priceLabel')} ({country.currencySymbol})
+          </label>
+          <div
+            data-testid="price-negotiable-row"
+            className="grid grid-cols-2 gap-2 items-center"
+          >
+            {priceNegotiable ? (
+              <div
+                data-testid="price-negotiable-active-badge"
+                className="min-h-9 px-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-[11px] font-extrabold flex items-center justify-center truncate"
+              >
+                <span>{t('emp.priceNegotiable')}</span>
+              </div>
+            ) : (
+              <div className="relative">
+                <input
+                  id="create-job-price"
+                  type="number"
+                  min={10}
+                  max={50000}
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className="w-full min-h-9 px-2.5 pr-7 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
+                />
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">
+                  {country.currencySymbol}
+                </span>
+              </div>
+            )}
             <button
               type="button"
               data-testid="price-negotiable-btn"
@@ -385,148 +437,58 @@ export function CreateJobWizard({
                 setFormError(null);
                 setPriceNegotiable((v) => !v);
               }}
-              className={`min-h-8 px-2.5 rounded-xl text-[11px] font-extrabold border inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              className={`min-h-9 px-2 rounded-xl text-[11px] font-extrabold border inline-flex items-center justify-center gap-1 shadow-none cursor-pointer transition-colors ${
                 priceNegotiable
-                  ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                  ? 'bg-teal-600 text-white border-teal-600'
                   : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-teal-500'
               }`}
             >
               <Handshake className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('emp.priceNegotiable')}</span>
+              <span className="truncate">{t('emp.priceNegotiable')}</span>
             </button>
           </div>
-          {priceNegotiable ? (
-            <div
-              data-testid="price-negotiable-active-badge"
-              className="w-full min-h-10 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-extrabold flex items-center justify-between"
-            >
-              <span>{t('emp.priceNegotiable')}</span>
-              <span className="text-[10px] font-semibold opacity-80">Rəqəm tələb olunmur</span>
-            </div>
-          ) : (
-            <div className="relative">
-              <input
-                id="create-job-price"
-                type="number"
-                min={10}
-                max={50000}
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full min-h-10 px-3 pr-9 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-teal-500"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                {country.currencySymbol}
-              </span>
-            </div>
-          )}
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
-              {t('emp.paymentLabel')} (birdən çox seçə bilərsiniz)
+              {t('emp.paymentLabel')}
             </span>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
+                data-testid="payment-method-card"
                 onClick={() => togglePaymentMethod('card')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 cursor-pointer ${
+                className={`min-h-9 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 shadow-none cursor-pointer ${
                   paymentMethods.includes('card')
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                 }`}
               >
-                <CreditCard className="w-3 h-3" />
+                <CreditCard className="w-3.5 h-3.5" />
                 <span>Kart</span>
               </button>
               <button
                 type="button"
+                data-testid="payment-method-cash"
                 onClick={() => togglePaymentMethod('cash')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 cursor-pointer ${
+                className={`min-h-9 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 shadow-none cursor-pointer ${
                   paymentMethods.includes('cash')
                     ? 'bg-teal-600 text-white border-teal-600'
                     : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                 }`}
               >
-                <Banknote className="w-3 h-3" />
+                <Banknote className="w-3.5 h-3.5" />
                 <span>Nağd</span>
               </button>
-              <button
-                type="button"
-                onClick={() => togglePaymentMethod('m10')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  paymentMethods.includes('m10')
-                    ? 'bg-amber-500 text-slate-950 border-amber-500'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                m10
-              </button>
-              <button
-                type="button"
-                onClick={() => togglePaymentMethod('birbank')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  paymentMethods.includes('birbank')
-                    ? 'bg-rose-600 text-white border-rose-600'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                Birbank
-              </button>
-              <button
-                type="button"
-                onClick={() => togglePaymentMethod('abb')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  paymentMethods.includes('abb')
-                    ? 'bg-sky-600 text-white border-sky-600'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                ABB
-              </button>
-              <button
-                type="button"
-                onClick={() => togglePaymentMethod('pashabank')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  paymentMethods.includes('pashabank')
-                    ? 'bg-emerald-700 text-white border-emerald-700'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                PASHA
-              </button>
-              <button
-                type="button"
-                onClick={() => togglePaymentMethod('million')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  paymentMethods.includes('million')
-                    ? 'bg-orange-600 text-white border-orange-600'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                MilliÖN
-              </button>
-              <button
-                type="button"
-                onClick={() => togglePaymentMethod('anipay')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  paymentMethods.includes('anipay')
-                    ? 'bg-cyan-700 text-white border-cyan-700'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                AniPay
-              </button>
-              <button
-                type="button"
-                onClick={() => togglePaymentMethod('gpay')}
-                className={`min-h-9 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                  paymentMethods.includes('gpay')
-                    ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                GPay
-              </button>
             </div>
+            <button
+              type="button"
+              disabled
+              data-testid="payment-methods-soon-btn"
+              className="w-full min-h-9 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900/60 text-[11px] font-bold text-slate-500 dark:text-slate-400 inline-flex items-center justify-center gap-1.5 shadow-none cursor-not-allowed"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('emp.morePaymentsSoon')}</span>
+            </button>
           </div>
 
           <label className="flex items-center gap-2 pt-1 cursor-pointer">
@@ -548,7 +510,7 @@ export function CreateJobWizard({
     return (
       <div
         data-testid="inline-create-job-wizard"
-        className="mx-3 p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-indigo-400 dark:border-indigo-700 shadow-md space-y-3"
+        className="mx-3 p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-indigo-400 dark:border-indigo-700 space-y-3"
       >
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
           <h3 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
@@ -558,7 +520,7 @@ export function CreateJobWizard({
             type="button"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="min-w-8 min-h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+            className="min-w-9 min-h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shadow-none cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -570,9 +532,9 @@ export function CreateJobWizard({
           type="button"
           data-testid="publish-job-confirm-btn"
           onClick={handlePublishConfirm}
-          className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+          className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold shadow-none cursor-pointer"
         >
-          {t('common.confirm')} · {t('emp.publishBtn')}
+          {t('emp.confirmAndPublishBtn')}
         </button>
       </div>
     );
@@ -588,9 +550,9 @@ export function CreateJobWizard({
           type="button"
           data-testid="publish-job-confirm-btn"
           onClick={handlePublishConfirm}
-          className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold cursor-pointer"
+          className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold shadow-none cursor-pointer"
         >
-          {t('common.confirm')} · {t('emp.publishBtn')}
+          {t('emp.confirmAndPublishBtn')}
         </button>
       }
     >

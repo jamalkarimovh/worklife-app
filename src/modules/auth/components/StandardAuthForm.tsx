@@ -10,7 +10,6 @@ interface StandardAuthFormProps {
   acceptedSecurity: boolean;
   onChangeRules: (val: boolean) => void;
   onChangeSecurity: (val: boolean) => void;
-  onOpenRulesModal: () => void;
   onToggleMode: () => void;
   onSubmit: (payload: {
     identifier: string;
@@ -27,7 +26,6 @@ export function StandardAuthForm({
   acceptedSecurity,
   onChangeRules,
   onChangeSecurity,
-  onOpenRulesModal,
   onToggleMode,
   onSubmit,
 }: StandardAuthFormProps) {
@@ -161,43 +159,37 @@ export function StandardAuthForm({
         </div>
       </div>
 
-      {(!acceptedRules || !acceptedSecurity) && (
-        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 space-y-1.5">
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={acceptedRules}
-              onChange={(e) => onChangeRules(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-            />
-            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              {t('auth.rulesAcceptLabel')}
-            </span>
-          </label>
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={acceptedSecurity}
-              onChange={(e) => onChangeSecurity(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-            />
-            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              {t('auth.securityAcceptLabel')}
-            </span>
-          </label>
-          <button
-            type="button"
-            onClick={onOpenRulesModal}
-            className="text-[11px] font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            {t('auth.viewRulesBtn')} →
-          </button>
-        </div>
-      )}
+      <div
+        data-testid="auth-consent-box"
+        className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 space-y-1.5"
+      >
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={acceptedRules}
+            onChange={(e) => onChangeRules(e.target.checked)}
+            className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+          />
+          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+            {t('auth.rulesAcceptLabel')}
+          </span>
+        </label>
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={acceptedSecurity}
+            onChange={(e) => onChangeSecurity(e.target.checked)}
+            className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+          />
+          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+            {t('auth.securityAcceptLabel')}
+          </span>
+        </label>
+      </div>
 
       <button
         type="submit"
-        className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-none cursor-pointer"
       >
         <span>{isRegisterMode ? t('auth.createAccountBtn') : t('auth.signInBtn')}</span>
         <ArrowRight className="w-4 h-4" />
@@ -207,7 +199,7 @@ export function StandardAuthForm({
         <button
           type="button"
           onClick={onToggleMode}
-          className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          className="min-h-9 min-w-9 px-3 rounded-lg text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline shadow-none cursor-pointer"
         >
           {isRegisterMode ? t('auth.backToLoginLink') : t('auth.registerLink')}
         </button>

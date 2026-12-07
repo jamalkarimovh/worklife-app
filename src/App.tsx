@@ -51,6 +51,7 @@ import {
 import { ErrorBoundary } from './shared/components/ErrorBoundary.tsx';
 import { NetworkStatusBanner } from './shared/components/NetworkStatusBanner.tsx';
 import { UnifiedChatHubModal } from './shared/components/UnifiedChatHubModal.tsx';
+import { parseSharedJobNumberFromSearch } from './shared/utils/jobShareLink.ts';
 
 // Exact 5.0 km apart in Baku:
 // Employer (Nərimanov / Gənclik) <-> Worker (Yasamal / Elmlər)
@@ -110,6 +111,28 @@ function WorkLifeWorkspace({
   const [callouts, setCallouts] = useState<CourierCallout[]>(() => loadCourierCallouts());
   const [wallet, setWallet] = useState<WalletState>(() => loadWallet());
   const [readVersion, setReadVersion] = useState(0);
+
+  const sharedDeepLinkJobNumber = useMemo(
+    () =>
+      typeof window !== 'undefined' ? parseSharedJobNumberFromSearch(window.location.search) : null,
+    []
+  );
+  const sharedDeepLinkJob = useMemo(
+    () =>
+      sharedDeepLinkJobNumber
+        ? jobs.find((j) => j.jobNumber === sharedDeepLinkJobNumber) ?? null
+        : null,
+    [jobs, sharedDeepLinkJobNumber]
+  );
+  const appliedDeepLinkRef = useRef(false);
+
+  useEffect(() => {
+    if (sharedDeepLinkJob && !appliedDeepLinkRef.current) {
+      appliedDeepLinkRef.current = true;
+      setMountedTabs((prev) => (prev.includes('map') ? prev : [...prev, 'map']));
+      setActiveTab('map');
+    }
+  }, [sharedDeepLinkJob, setActiveTab]);
 
   const readNotifIds = useMemo(
     () => {
@@ -275,8 +298,6 @@ function WorkLifeWorkspace({
     marketOrders,
   });
   const unreadChatCount = getTotalUnreadChatCount(unifiedThreads);
-  const pendingMarketRequests =
-    activePortal === 'market' ? marketOrders.filter((o) => o.status === 'requested') : [];
   const arrivedEmployerJobs =
     activePortal === 'employer'
       ? jobs.filter(
@@ -342,28 +363,6 @@ function WorkLifeWorkspace({
         </button>
       )}
 
-      {pendingMarketRequests.length > 0 && (
-        <button
-          type="button"
-          data-testid="market-top-flashing-alert"
-          onClick={() => {
-            setFocusedMarketOrderId(pendingMarketRequests[0].id);
-            navigateToTab('map');
-          }}
-          className="wl-alert-blink mx-3 mt-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-2 cursor-pointer shrink-0"
-        >
-          <span className="flex items-center gap-1.5 min-w-0 truncate">
-            <BellRing className="w-4 h-4 shrink-0" />
-            <span className="truncate">
-              Usta əlaqə sorğusu: {pendingMarketRequests[0].workerName} (#{pendingMarketRequests[0].jobNumber})
-            </span>
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-slate-950/20 text-[10px] font-black shrink-0">
-            Aç →
-          </span>
-        </button>
-      )}
-
       <NetworkStatusBanner />
 
       {toast && (
@@ -418,6 +417,7 @@ function WorkLifeWorkspace({
                 peerPosition={peerPosition}
                 peerLabel={peerLabel}
                 focusedMarketOrderId={focusedMarketOrderId}
+                initialSharedJobId={sharedDeepLinkJob?.id ?? null}
                 externalPendingDraft={pendingMenuBoltDraft}
                 externalPickingBoltLocation={pickingBoltFromMenu}
                 onClearExternalBoltPick={() => {

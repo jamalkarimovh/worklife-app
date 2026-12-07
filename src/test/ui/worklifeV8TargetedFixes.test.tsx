@@ -190,9 +190,10 @@ describe('WorkLife v8: 5 Targeted Minimal Fixes', () => {
     expect(screen.getByTestId('external-launch-uber')).toBeInTheDocument();
     expect(screen.getByTestId('external-launch-waze')).toBeInTheDocument();
 
-    // Press "Çatdım"
+    // Press "Çatdım" -> "Çatdım" disappears, as do navigation buttons
     await user.click(screen.getByTestId(`job-bar-arrived-btn-${job.id}`));
-    expect(screen.getByTestId(`job-bar-arrived-done-${job.id}`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`job-bar-arrived-btn-${job.id}`)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(`job-bar-arrived-done-${job.id}`)).not.toBeInTheDocument();
 
     // After arrival: "Ünvana get", Google Maps, Bolt, Uber, Waze MUST be hidden
     expect(screen.queryByTestId(`worker-go-to-address-btn-${job.id}`)).not.toBeInTheDocument();

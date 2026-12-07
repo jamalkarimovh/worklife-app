@@ -164,8 +164,12 @@ export function MarketMapView({
   const activeCourierTrackingOrders = marketOrders.filter(
     (o) =>
       o.deliveryMethod !== 'pickup' &&
-      (o.status === 'dispatched' || o.status === 'courier_delivered')
+      (o.status === 'dispatched' || o.status === 'courier_delivered') &&
+      Boolean(o.courierPickedUpAtIso)
   );
+  const canTrackLiveCourier =
+    activeCourierTrackingOrders.length > 0 ||
+    courierCallouts.some((c) => c.status === 'arrived' && c.handoverStage === 'handed_over');
   const deliveredWorkerConfirmedOrders = marketOrders.filter(
     (o) =>
       o.status === 'delivered' &&
@@ -267,23 +271,25 @@ export function MarketMapView({
             <span className="truncate">Market</span>
           </span>
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              data-testid="market-live-tracking-btn"
-              onClick={() => {
-                if (onOpenTrackingInMenu) onOpenTrackingInMenu();
-                else setShowTrackingModal(true);
-              }}
-              className="min-h-8 px-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Truck className="w-3 h-3" />
-              <span>
-                {t('map.liveCourierTracking')}
-                {activeCourierTrackingOrders.length > 0
-                  ? ` (${activeCourierTrackingOrders.length})`
-                  : ''}
-              </span>
-            </button>
+            {canTrackLiveCourier && (
+              <button
+                type="button"
+                data-testid="market-live-tracking-btn"
+                onClick={() => {
+                  if (onOpenTrackingInMenu) onOpenTrackingInMenu();
+                  else setShowTrackingModal(true);
+                }}
+                className="min-h-9 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 shadow-none cursor-pointer"
+              >
+                <Truck className="w-3 h-3" />
+                <span>
+                  {t('map.liveCourierTracking')}
+                  {activeCourierTrackingOrders.length > 0
+                    ? ` (${activeCourierTrackingOrders.length})`
+                    : ''}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               data-testid="market-archive-btn"
@@ -440,6 +446,20 @@ export function MarketMapView({
                     >
                       <Truck className="w-3.5 h-3.5" />
                       <span>{t('mkt.openInMenuBtn')}</span>
+                    </button>
+                  )}
+                  {call.handoverStage === 'handed_over' && (
+                    <button
+                      type="button"
+                      data-testid={`market-card-live-tracking-${call.id}`}
+                      onClick={() => {
+                        if (onOpenTrackingInMenu) onOpenTrackingInMenu();
+                        else setShowTrackingModal(true);
+                      }}
+                      className="min-h-9 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1 shadow-none cursor-pointer"
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>{t('map.liveCourierTracking')}</span>
                     </button>
                   )}
                   <button
@@ -916,37 +936,55 @@ export function MarketMapView({
                                 onOrdersUpdated(next);
                                 onShowToast('Ustaya bildiriş göndərildi');
                               }}
-                              className={`min-h-8 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 cursor-pointer ${
+                              className={`min-h-9 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 shadow-none cursor-pointer ${
                                 marketLimitReached ? 'bg-slate-400' : 'bg-teal-600'
                               }`}
                             >
                               Ustaya Göndər
                             </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (marketLimitReached) {
-                                  onShowToast('Günlük market sifariş limitinə çatdınız.');
-                                  return;
-                                }
-                                const courierChoice =
-                                  allStoreCallouts[0]?.courierName || 'Rəşad Kuryer';
-                                const res = dispatchMaterialOrderToCourier(ord.id, courierChoice);
-                                if (res.ok) {
-                                  onOrdersUpdated(res.orders);
-                                  onShowToast('Mal kuryerə təhvil verildi!');
-                                } else {
-                                  onShowToast(res.error || 'Xəta baş verdi');
-                                }
-                              }}
-                              className={`min-h-8 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 cursor-pointer ${
-                                marketLimitReached ? 'bg-slate-400' : 'bg-sky-600'
-                              }`}
-                            >
-                              Kuryerə Ver
-                            </button>
-                          )
+                          ) : (() => {
+                            const arrivedCourier = courierCallouts.find(
+                              (c) => c.storeId === ord.storeId && c.status === 'arrived'
+                            );
+                            if (!arrivedCourier) {
+                              return (
+                                <span
+                                  data-testid={`awaiting-courier-callout-${ord.id}`}
+                                  className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400"
+                                >
+                                  Əvvəlcə Kuryer Çağır elanından kuryerin gəlməsi gözlənilir
+                                </span>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                data-testid={`market-dispatch-arrived-btn-${ord.id}`}
+                                onClick={() => {
+                                  if (marketLimitReached) {
+                                    onShowToast('Günlük market sifariş limitinə çatdınız.');
+                                    return;
+                                  }
+                                  const res = dispatchMaterialOrderToCourier(
+                                    ord.id,
+                                    arrivedCourier.courierName,
+                                    arrivedCourier.courierQrCode
+                                  );
+                                  if (res.ok) {
+                                    onOrdersUpdated(res.orders);
+                                    onShowToast('Mal kuryerə təhvil verildi!');
+                                  } else {
+                                    onShowToast(res.error || 'Xəta baş verdi');
+                                  }
+                                }}
+                                className={`min-h-9 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 shadow-none cursor-pointer ${
+                                  marketLimitReached ? 'bg-slate-400' : 'bg-sky-600'
+                                }`}
+                              >
+                                Kuryerə Ver · {arrivedCourier.courierName}
+                              </button>
+                            );
+                          })()
                         ) : (
                           <span className="text-[11px] font-bold text-teal-600 shrink-0">
                             {ord.status === 'delivered'

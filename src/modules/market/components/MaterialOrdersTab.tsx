@@ -3,9 +3,7 @@ import {
   CheckCircle2,
   MapPin,
   MessageCircle,
-  Navigation,
   Package,
-  QrCode,
   Send,
   Truck,
   XCircle,
@@ -44,21 +42,22 @@ export function MaterialOrdersTab({
   isMarketOwner,
   orders,
   requestedOrders,
-  callouts,
-  standbyCourier,
+  callouts: _callouts,
+  standbyCourier: _standbyCourier,
   marketLimitReached,
   onApproveOrder,
   onRejectOrder,
   onDispatchPickup,
-  onDispatchCourierDirect,
-  onOpenQrScanner,
+  onDispatchCourierDirect: _onDispatchCourierDirect,
+  onOpenQrScanner: _onOpenQrScanner,
   onSendMessage,
 }: MaterialOrdersTabProps) {
+  void _callouts;
+  void _standbyCourier;
+  void _onDispatchCourierDirect;
+  void _onOpenQrScanner;
   const { t } = useI18n();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
-  const [selectedCourierByOrderId, setSelectedCourierByOrderId] = useState<Record<string, string>>(
-    {}
-  );
   const [openChatTarget, setOpenChatTarget] = useState<{
     orderId: string;
     recipient: 'worker' | 'courier';
@@ -163,24 +162,16 @@ export function MaterialOrdersTab({
         ) : (
           <div className="space-y-2.5">
             {paged.items.map((ord) => {
-              const storeCallouts = callouts.filter((c) => c.storeId === ord.storeId);
-              const courierOptions = Array.from(
-                new Set([
-                  ...storeCallouts.map((c) => c.courierName),
-                  standbyCourier.courierName,
-                ])
-              );
-              const chosenCourier =
-                selectedCourierByOrderId[ord.id] || courierOptions[0] || standbyCourier.courierName;
               const isChatWorkerOpen =
                 openChatTarget?.orderId === ord.id && openChatTarget.recipient === 'worker';
               const isChatCourierOpen =
                 openChatTarget?.orderId === ord.id && openChatTarget.recipient === 'courier';
 
               const workerWaHref = buildSafeWhatsAppHref(ord.workerPhone);
-              const courierWaHref = ord.courierName
-                ? buildSafeWhatsAppHref(ord.courierPhone)
-                : null;
+              const courierWaHref =
+                ord.courierName && ord.status === 'dispatched'
+                  ? buildSafeWhatsAppHref(ord.courierPhone)
+                  : null;
 
               return (
                 <div
@@ -254,12 +245,12 @@ export function MaterialOrdersTab({
 
                     {isMarketOwner &&
                       (ord.status === 'requested' || ord.status === 'employer_approved') &&
-                      (ord.deliveryMethod === 'pickup' ? (
+                      ord.deliveryMethod === 'pickup' && (
                         <button
                           type="button"
                           disabled={marketLimitReached}
                           onClick={() => onDispatchPickup(ord.id)}
-                          className={`w-full min-h-9 rounded-xl text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 ${
+                          className={`w-full min-h-9 rounded-xl text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 shadow-none ${
                             marketLimitReached
                               ? 'bg-slate-400 cursor-not-allowed'
                               : 'bg-teal-600 hover:bg-teal-700 cursor-pointer'
@@ -268,55 +259,7 @@ export function MaterialOrdersTab({
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Hazırla və Ustaya Göndər</span>
                         </button>
-                      ) : (
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5">
-                            <select
-                              aria-label="Kuryer seçin"
-                              value={chosenCourier}
-                              onChange={(e) =>
-                                setSelectedCourierByOrderId((prev) => ({
-                                  ...prev,
-                                  [ord.id]: e.target.value,
-                                }))
-                              }
-                              className="flex-1 min-h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-900 dark:text-white outline-none"
-                            >
-                              {courierOptions.map((cName) => (
-                                <option key={cName} value={cName}>
-                                  Kuryer: {cName}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              disabled={marketLimitReached}
-                              onClick={() => onOpenQrScanner(ord, chosenCourier)}
-                              className={`min-h-9 px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 shrink-0 ${
-                                marketLimitReached
-                                  ? 'bg-slate-400 text-white cursor-not-allowed'
-                                  : 'bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer'
-                              }`}
-                            >
-                              <QrCode className="w-3.5 h-3.5" />
-                              <span>QR</span>
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={marketLimitReached}
-                            onClick={() => onDispatchCourierDirect(ord.id, chosenCourier)}
-                            className={`w-full min-h-9 rounded-xl text-white text-[11px] font-extrabold flex items-center justify-center gap-1.5 ${
-                              marketLimitReached
-                                ? 'bg-slate-400 cursor-not-allowed'
-                                : 'bg-sky-600 hover:bg-sky-700 cursor-pointer'
-                            }`}
-                          >
-                            <Navigation className="w-3.5 h-3.5" />
-                            <span>Malı Təhvil Ver · Yola Sal və Konumu Göndər</span>
-                          </button>
-                        </div>
-                      ))}
+                      )}
 
                     {ord.status === 'dispatched' && (
                       <div className="w-full min-h-9 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1.5">
@@ -351,8 +294,8 @@ export function MaterialOrdersTab({
                     )}
                   </div>
 
-                  {/* In-app Chat + WhatsApp */}
-                  <div className="grid grid-cols-2 gap-1.5">
+                  {/* In-app Chat + WhatsApp (no courier actions until courier is actually assigned) */}
+                  <div className={ord.courierName ? 'grid grid-cols-2 gap-1.5' : 'grid grid-cols-1 gap-1.5'}>
                     <button
                       type="button"
                       data-testid="market-msg-worker-btn"
@@ -363,27 +306,29 @@ export function MaterialOrdersTab({
                             : { orderId: ord.id, recipient: 'worker' }
                         )
                       }
-                      className="min-h-8 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                      className="min-h-9 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10.5px] font-bold flex items-center justify-center gap-1 shadow-none cursor-pointer"
                     >
                       <MessageCircle className="w-3 h-3 text-teal-600" />
                       <span>Ustaya mesaj göndər</span>
                     </button>
 
-                    <button
-                      type="button"
-                      data-testid="market-msg-courier-btn"
-                      onClick={() =>
-                        setOpenChatTarget((prev) =>
-                          prev?.orderId === ord.id && prev.recipient === 'courier'
-                            ? null
-                            : { orderId: ord.id, recipient: 'courier' }
-                        )
-                      }
-                      className="min-h-8 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Truck className="w-3 h-3 text-sky-600" />
-                      <span>Karqoya mesaj göndər</span>
-                    </button>
+                    {ord.courierName && (
+                      <button
+                        type="button"
+                        data-testid="market-msg-courier-btn"
+                        onClick={() =>
+                          setOpenChatTarget((prev) =>
+                            prev?.orderId === ord.id && prev.recipient === 'courier'
+                              ? null
+                              : { orderId: ord.id, recipient: 'courier' }
+                          )
+                        }
+                        className="min-h-9 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10.5px] font-bold flex items-center justify-center gap-1 shadow-none cursor-pointer"
+                      >
+                        <Truck className="w-3 h-3 text-sky-600" />
+                        <span>Karqoya mesaj göndər</span>
+                      </button>
+                    )}
                   </div>
 
                   {(workerWaHref || courierWaHref) && (

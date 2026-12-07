@@ -174,15 +174,15 @@ export function EmployerControlSection({
         </div>
       )}
 
-      {/* 3. Primary Employer Action: Elan yarat ("Komanda yığ" & profession buttons removed) */}
+      {/* 3. Primary Employer Action: Matte Green Sürətli yarat ("Komanda yığ" & profession buttons removed) */}
       <button
         type="button"
         data-testid="employer-create-job-btn"
         onClick={onCreateNewClick}
-        className="w-full min-h-11 px-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+        className="w-full min-h-11 px-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-display text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-none transition-colors cursor-pointer"
       >
         <Plus className="w-4 h-4 shrink-0" />
-        <span>{openJobs.length === 0 ? 'Elan yarat' : 'Yeni elan'}</span>
+        <span>{openJobs.length === 0 ? t('emp.quickCreateBtn') : t('emp.newJobBtn')}</span>
       </button>
 
       {openJobs.length > 0 && (

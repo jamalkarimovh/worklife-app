@@ -5,13 +5,13 @@ import { I18nProvider } from '../../core/locales/i18n.tsx';
 import { ThemeProvider } from '../../core/theme.tsx';
 import { AuthProvider } from '../../modules/auth/AuthModule.tsx';
 import { MarketModule } from '../../modules/market/MarketModule.tsx';
+import { WorkerMaterialOrderPicker } from '../../modules/worker/components/WorkerMaterialOrderPicker.tsx';
 import { WorkerJobSheet } from '../../modules/worker/WorkerJobSheet.tsx';
 import {
   createJobListing,
   createMaterialOrder,
   dispatchMaterialOrderToCourier,
   loadJobs,
-  loadMarketOrders,
   type JobListing,
 } from '../../services/worklifeStore.ts';
 
@@ -92,7 +92,20 @@ describe('WorkerJobSheet & MarketModule UI behavior', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // Open material picker and test +/- increment/decrement
+    // WorkerJobSheet no longer shows the yellow inline material picker on the card;
+    // test WorkerMaterialOrderPicker independently (it now lives inside Menyu).
+    expect(
+      screen.queryByRole('button', { name: /Marketə material siyahısı göndər/i })
+    ).not.toBeInTheDocument();
+
+    const picker = render(
+      <ThemeProvider>
+        <I18nProvider>
+          <WorkerMaterialOrderPicker job={assignedJob1} onSendMaterialOrder={vi.fn()} />
+        </I18nProvider>
+      </ThemeProvider>
+    );
+
     await user.click(screen.getByRole('button', { name: /Marketə material siyahısı göndər/i }));
     const addBtn = screen.getAllByRole('button', { name: /əlavə et/i })[0];
     await user.click(addBtn);
@@ -101,8 +114,9 @@ describe('WorkerJobSheet & MarketModule UI behavior', () => {
     const decBtn = screen.getAllByRole('button', { name: /azalt/i })[0];
     await user.click(decBtn);
     expect(screen.getByText('x1')).toBeInTheDocument();
+    picker.unmount();
 
-    // Rerender with job2 key -> material picker should be reset
+    // Rerender with job2 key -> material picker state is isolated per job
     rerender(
       <ThemeProvider>
         <I18nProvider>
@@ -171,10 +185,10 @@ describe('WorkerJobSheet & MarketModule UI behavior', () => {
     expect(catSelect).not.toHaveTextContent('Rəngsaz');
     expect(catSelect).toHaveTextContent('Kombi və Kondisioner');
 
-    // QR button opens QrScannerModal and completes dispatch
-    await user.click(screen.getByRole('button', { name: 'QR' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('QR Kod Oxuyucu');
-    await user.click(screen.getByRole('button', { name: 'QR Kodu Skan Et' }));
-    expect(loadMarketOrders()[0].status).toBe('dispatched');
+    // Delivery orders must NOT expose premature courier selector or "Malı Təhvil Ver · Yola Sal" controls
+    expect(screen.queryByRole('button', { name: 'QR' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Malı Təhvil Ver · Yola Sal və Konumu Göndər/i)
+    ).not.toBeInTheDocument();
   });
 });

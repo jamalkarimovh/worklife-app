@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Globe, Moon, Phone, ShieldCheck, Sparkles, Sun } from 'lucide-react';
+import { BookOpen, Globe, Moon, Phone, ShieldCheck, Sparkles, Sun } from 'lucide-react';
 import { WorkLifeLogo69 } from '../../components/ui/WorkLifeLogo69.tsx';
 import { getActiveCountry, type LanguageCode } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
@@ -27,6 +27,7 @@ export function AuthScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const phonePanelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!showLangMenu) return;
@@ -38,6 +39,21 @@ export function AuthScreen() {
     window.addEventListener('mousedown', handleOutsideClick);
     return () => window.removeEventListener('mousedown', handleOutsideClick);
   }, [showLangMenu]);
+
+  useEffect(() => {
+    if (!showPhoneForm) return;
+    const handleOutsidePhoneClick = (e: MouseEvent | TouchEvent) => {
+      if (phonePanelRef.current && !phonePanelRef.current.contains(e.target as Node)) {
+        setShowPhoneForm(false);
+      }
+    };
+    window.addEventListener('mousedown', handleOutsidePhoneClick);
+    window.addEventListener('touchstart', handleOutsidePhoneClick);
+    return () => {
+      window.removeEventListener('mousedown', handleOutsidePhoneClick);
+      window.removeEventListener('touchstart', handleOutsidePhoneClick);
+    };
+  }, [showPhoneForm]);
 
   const allRulesAccepted = acceptedRules && acceptedSecurity;
 
@@ -164,9 +180,10 @@ export function AuthScreen() {
 
           <button
             type="button"
+            data-testid="auth-theme-toggle-btn"
             onClick={toggleTheme}
             aria-label={t('acc.theme')}
-            className="min-w-9 min-h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+            className="min-w-9 min-h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shadow-none cursor-pointer"
           >
             {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
@@ -200,7 +217,6 @@ export function AuthScreen() {
             acceptedSecurity={acceptedSecurity}
             onChangeRules={setAcceptedRules}
             onChangeSecurity={setAcceptedSecurity}
-            onOpenRulesModal={() => setShowRulesModal(true)}
             onToggleMode={() => {
               setErrorMsg(null);
               setIsRegisterMode((v) => !v);
@@ -211,7 +227,7 @@ export function AuthScreen() {
           <button
             type="button"
             onClick={() => void handleDemoQuickSignIn()}
-            className="w-full min-h-10 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100/70 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            className="w-full min-h-10 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100/70 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-center gap-1.5 shadow-none cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>{t('auth.demoQuickBtn')}</span>
@@ -227,7 +243,7 @@ export function AuthScreen() {
             <button
               type="button"
               onClick={handleGmailClick}
-              className="w-full min-h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full min-h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 shadow-none cursor-pointer"
             >
               <span className="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
                 G
@@ -235,41 +251,62 @@ export function AuthScreen() {
               <span>{t('auth.continueWithGmail')}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setShowPhoneForm((v) => !v)}
-              className="w-full min-h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Phone className="w-3.5 h-3.5 text-teal-600" />
-              <span>{t('auth.continueWithPhone')}</span>
-            </button>
+            <div ref={phonePanelRef} className="space-y-2">
+              <button
+                type="button"
+                data-testid="auth-continue-phone-btn"
+                onClick={() => setShowPhoneForm((v) => !v)}
+                className="w-full min-h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 shadow-none cursor-pointer"
+              >
+                <Phone className="w-3.5 h-3.5 text-teal-600" />
+                <span>{t('auth.continueWithPhone')}</span>
+              </button>
+
+              {showPhoneForm && (
+                <PhoneAuthForm
+                  phonePrefix={country.phonePrefix}
+                  acceptedRules={acceptedRules}
+                  acceptedSecurity={acceptedSecurity}
+                  onError={setErrorMsg}
+                  onSubmitPhone={handlePhoneSubmit}
+                />
+              )}
+            </div>
           </div>
 
-          {showPhoneForm && (
-            <PhoneAuthForm
-              phonePrefix={country.phonePrefix}
-              acceptedRules={acceptedRules}
-              acceptedSecurity={acceptedSecurity}
-              onError={setErrorMsg}
-              onSubmitPhone={handlePhoneSubmit}
-            />
-          )}
+          {/* Dedicated Rules Section placed directly below "Mobil nömrə ilə davam et" */}
+          <div
+            data-testid="auth-rules-section"
+            className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-teal-600" />
+                <span>{t('auth.rulesSectionTitle')}</span>
+              </span>
+              <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+                {allRulesAccepted ? t('auth.rulesAcceptedTag') : t('auth.rulesPreviewTag')}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="auth-open-rules-btn"
+              onClick={() => setShowRulesModal(true)}
+              className="w-full min-h-9 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-center justify-center shadow-none cursor-pointer"
+            >
+              {t('auth.rulesModalTitle')}
+            </button>
+          </div>
         </div>
       </div>
 
       <div className="pt-3 space-y-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <ShieldCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-            <span className="truncate">{t('auth.securityNote')}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowRulesModal(true)}
-            className="text-teal-600 dark:text-teal-400 font-bold hover:underline shrink-0 cursor-pointer"
-          >
-            {t('auth.viewRulesBtn')}
-          </button>
+        <div
+          data-testid="auth-bottom-security-note"
+          className="flex items-center justify-center gap-1.5"
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+          <span className="text-center font-semibold">{t('auth.securityNote')}</span>
         </div>
         <p
           data-testid="auth-rights-reserved"

@@ -76,6 +76,7 @@ interface CustomWorkLifeMapProps {
   peerPosition?: Coordinates;
   peerLabel?: string;
   focusedMarketOrderId?: string | null;
+  initialSharedJobId?: string | null;
   externalPendingDraft?: DraftJobPayload | null;
   externalPickingBoltLocation?: boolean;
   onClearExternalBoltPick?: () => void;
@@ -134,6 +135,7 @@ export function CustomWorkLifeMap({
   defaultPosition,
   peerPosition,
   focusedMarketOrderId,
+  initialSharedJobId,
   externalPendingDraft,
   externalPickingBoltLocation,
   onClearExternalBoltPick,
@@ -165,7 +167,11 @@ export function CustomWorkLifeMap({
     customRadiusKm !== null ? Math.min(customRadiusKm, tierConfig.radiusKm) : tierConfig.radiusKm;
   const [selectedJobId, setSelectedJobId] = usePersistedState<string | null>(
     `${persistenceScope}:selectedJobId`,
-    null
+    initialSharedJobId ?? null
+  );
+  const [selectedProfessions, setSelectedProfessions] = usePersistedState<ProfessionId[]>(
+    `${persistenceScope}:selectedProfessions`,
+    []
   );
   const [travelMode, setTravelMode] = usePersistedState<TravelMode>(
     `${persistenceScope}:travelMode`,
@@ -250,11 +256,21 @@ export function CustomWorkLifeMap({
     [jobs, currentUid]
   );
 
+  useEffect(() => {
+    if (initialSharedJobId) {
+      setSelectedJobId(initialSharedJobId);
+    }
+  }, [initialSharedJobId, setSelectedJobId]);
+
   const workerVisibleEntries = useMemo<WorkerVisibleJobEntry[]>(() => {
     const entries: WorkerVisibleJobEntry[] = [];
     for (const j of jobs) {
       if (j.status === 'completed') continue;
-      if (selectedProfession !== 'all' && j.professionId !== selectedProfession) continue;
+      if (selectedProfessions.length > 0) {
+        if (!selectedProfessions.includes(j.professionId)) continue;
+      } else if (selectedProfession !== 'all' && j.professionId !== selectedProfession) {
+        continue;
+      }
       const isAssignedToMe =
         (j.status === 'assigned' && j.selectedWorkerId === currentUid) ||
         Boolean(j.approvedWorkerIds?.includes(currentUid));
@@ -266,7 +282,7 @@ export function CustomWorkLifeMap({
       }
     }
     return entries.sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [jobs, selectedProfession, currentUid, userPos, radiusKm]);
+  }, [jobs, selectedProfession, selectedProfessions, currentUid, userPos, radiusKm]);
 
   const activeEntry = useMemo(
     () => workerVisibleEntries.find((e) => e.job.id === selectedJobId) ?? null,
@@ -327,15 +343,16 @@ export function CustomWorkLifeMap({
       radiusCircleRef.current = null;
     }
 
-    if (isWorker && isOnline) {
+    if (!isCompany && (!isWorker || isOnline)) {
       radiusCircleRef.current = L.circle([userPos.lat, userPos.lng], {
         radius: radiusKm * 1000,
-        color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
-        weight: 1.5,
-        opacity: 0.5,
-        fillColor: OBSIDIAN_GOLD_PRO_PALETTE.accent,
-        fillOpacity: 0.08,
+        color: '#92400E',
+        weight: 2.5,
+        opacity: 0.9,
+        fillColor: '#0F172A',
+        fillOpacity: 0.22,
         interactive: false,
+        className: 'wl-view-radius-circle',
       }).addTo(map);
     }
 
@@ -344,7 +361,7 @@ export function CustomWorkLifeMap({
       interactive: false,
       zIndexOffset: 500,
     }).addTo(layers.userLayer);
-  }, [isOnline, isWorker, layersRef, mapReadyVersion, mapRef, radiusKm, userPos]);
+  }, [isCompany, isOnline, isWorker, layersRef, mapReadyVersion, mapRef, radiusKm, userPos]);
 
   // Render portal-specific markers (jobs, markets, couriers)
   useEffect(() => {
@@ -954,7 +971,9 @@ export function CustomWorkLifeMap({
       radiusKm={radiusKm}
       onChangeRadius={setCustomRadiusKm}
       selectedProfession={selectedProfession}
+      selectedProfessions={selectedProfessions}
       onSelectProfession={onSelectProfession}
+      onChangeSelectedProfessions={setSelectedProfessions}
       allOpenJobsCount={jobs.filter((j) => j.status === 'open').length}
       workerVisibleEntries={workerVisibleEntries}
       activeEntry={activeEntry}
@@ -983,6 +1002,7 @@ export function CustomWorkLifeMap({
           email,
           bio: `${t(`prof.${job.professionId}`)} sahəsi üzrə peşəkar xidmət.`,
           maskedProxy: `WL-WRK-${currentUid.slice(-4).toUpperCase()}`,
+          workerIdCode: account?.userIdCode,
           workerCoords: userPos,
         });
         onJobsChanged(updated);

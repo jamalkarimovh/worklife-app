@@ -69,20 +69,9 @@ export function EmployerMapView({
   onRateWorker,
   renderMapCanvas,
 }: EmployerMapViewProps) {
-  const activeCount = employerMyJobs.filter(
-    (j) => j.status === 'open' || j.status === 'assigned'
-  ).length;
-
   return (
     <div className="space-y-3 pb-4">
-      <div className="mx-3 p-2.5 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs">
-        <span className="font-bold text-indigo-800 dark:text-indigo-200">
-          Mənim aktiv elanlarım: {activeCount}
-        </span>
-        <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
-          Yalnız İşçilər görür
-        </span>
-      </div>
+      <div data-testid="employer-map-top-slot" className="mx-3 min-h-2" />
 
       {pickingBoltLocation && pendingDraft && (
         <div className="mx-3 p-3 rounded-2xl bg-indigo-600 text-white shadow-md space-y-2">

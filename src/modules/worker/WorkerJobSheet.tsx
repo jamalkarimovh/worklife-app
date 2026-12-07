@@ -22,7 +22,6 @@ import { JobPrimaryActionBar } from './components/JobPrimaryActionBar.tsx';
 import { JobSummaryHeader } from './components/JobSummaryHeader.tsx';
 import { WorkerCargoModal } from './components/WorkerCargoModal.tsx';
 import { WorkerHandoverPinForm } from './components/WorkerHandoverPinForm.tsx';
-import { WorkerMaterialOrderPicker } from './components/WorkerMaterialOrderPicker.tsx';
 import { WorkerMaterialOrdersList } from './components/WorkerMaterialOrdersList.tsx';
 import { ShareReceiptButton } from '../../shared/components/ShareReceiptButton.tsx';
 
@@ -60,15 +59,17 @@ export function WorkerJobSheet({
   currentWorkerUid,
   isEmployerView,
   onReserve,
-  onSendMaterialOrder,
+  onSendMaterialOrder: _onSendMaterialOrder,
   onCompleteWithPin,
   onVerifyPin,
   onMarkArrived,
-  onOpenMaterialOrderInMenu,
+  onOpenMaterialOrderInMenu: _onOpenMaterialOrderInMenu,
   onNavigateToAddress,
   onWithdrawJob,
   onClose,
 }: WorkerJobSheetProps) {
+  void _onSendMaterialOrder;
+  void _onOpenMaterialOrderInMenu;
   const { t } = useI18n();
   const [showCargoModal, setShowCargoModal] = useState(false);
   const [showJobChatModal, setShowJobChatModal] = useState(false);
@@ -220,17 +221,11 @@ export function WorkerJobSheet({
           <button
             type="button"
             onClick={() => setShowJobChatModal(true)}
-            className="w-full min-h-9 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full min-h-9 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-none cursor-pointer"
           >
             <MessageSquare className="w-3.5 h-3.5" />
             <span>{t('chat.openBtn')}</span>
           </button>
-
-          <WorkerMaterialOrderPicker
-            job={job}
-            onRequestOpenInMenu={onOpenMaterialOrderInMenu}
-            onSendMaterialOrder={onSendMaterialOrder}
-          />
 
           <WorkerMaterialOrdersList
             jobOrders={jobOrders}

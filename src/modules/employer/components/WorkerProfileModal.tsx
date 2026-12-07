@@ -11,6 +11,24 @@ interface WorkerProfileModalProps {
   onClose: () => void;
 }
 
+function deriveNumericWorkerId(worker: WorkerReservation): string {
+  const fromCode = (worker.workerIdCode ?? '').replace(/\D/g, '');
+  if (fromCode.length >= 6) {
+    return fromCode.slice(0, 8);
+  }
+  const fromMasked = worker.maskedProxy.replace(/\D/g, '');
+  if (fromMasked.length >= 6) {
+    return fromMasked.slice(0, 8);
+  }
+  let hash = 2166136261;
+  for (let i = 0; i < worker.workerId.length; i += 1) {
+    hash ^= worker.workerId.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const num = 10000000 + ((hash >>> 0) % 90000000);
+  return String(num);
+}
+
 export function WorkerProfileModal({
   job,
   worker,
@@ -18,6 +36,7 @@ export function WorkerProfileModal({
   onClose,
 }: WorkerProfileModalProps) {
   const { t } = useI18n();
+  const numericWorkerId = deriveNumericWorkerId(worker);
 
   return (
     <ModalSheet
@@ -45,8 +64,11 @@ export function WorkerProfileModal({
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {t(`prof.${worker.professionId}`)} • {worker.experienceYears ?? 5} il təcrübə
             </p>
-            <p className="font-mono text-[10.5px] text-teal-600 dark:text-teal-400">
-              Qorunan ID: {worker.maskedProxy}
+            <p
+              data-testid="worker-profile-protected-id"
+              className="font-mono text-[10.5px] text-teal-600 dark:text-teal-400 font-bold"
+            >
+              Qorunan ID: {numericWorkerId}
             </p>
           </div>
         </div>
