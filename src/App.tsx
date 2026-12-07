@@ -72,6 +72,7 @@ function WorkLifeWorkspace({
     `${persistenceScope}:activeTab`,
     initialTab
   );
+  const [mountedTabs, setMountedTabs] = useState<MainTab[]>(() => [initialTab]);
   const [tabHistory, setTabHistory] = useState<MainTab[]>([]);
   const [menuSubView, setMenuSubView] = usePersistedState<MenuSubView>(
     `${persistenceScope}:menuSubView`,
@@ -133,6 +134,7 @@ function WorkLifeWorkspace({
 
   const navigateToTab = useCallback(
     (next: MainTab) => {
+      setMountedTabs((prev) => (prev.includes(next) ? prev : [...prev, next]));
       if (next === activeTab) {
         if (next === 'menu') setMenuSubView('hub');
         if (next === 'profile') setAccountSubView('hub');
@@ -140,6 +142,9 @@ function WorkLifeWorkspace({
       }
       setTabHistory((prev) => [...prev.slice(-12), activeTab]);
       setActiveTab(next);
+      if (next === 'map' && typeof window !== 'undefined') {
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      }
     },
     [activeTab, setAccountSubView, setActiveTab, setMenuSubView]
   );
@@ -297,97 +302,107 @@ function WorkLifeWorkspace({
         }
       >
         <ErrorBoundary>
-          {activeTab === 'home' && (
-            <HomeModule
-              activePortal={activePortal}
-              onSelectPortal={(portal) => {
-                const res = setActivePortal(portal);
-                if (!res.ok) {
-                  showToast(res.error || t('portal.activateHint'));
-                  return;
-                }
-                if (portal !== 'market') {
-                  navigateToTab('map');
-                }
-              }}
-              onOpenMarkets={() => {
-                setMenuSubView('markets');
-                navigateToTab('menu');
-              }}
-            />
-          )}
-
-          {activeTab === 'map' && (
-            <CustomWorkLifeMap
-              persistenceScope={persistenceScope}
-              activePortal={activePortal}
-              jobs={jobs}
-              selectedProfession={selectedProfession}
-              defaultPosition={defaultPosition}
-              peerPosition={peerPosition}
-              peerLabel={peerLabel}
-              focusedMarketOrderId={focusedMarketOrderId}
-              onClearFocusedMarketOrder={() => setFocusedMarketOrderId(null)}
-              onSelectProfession={setSelectedProfession}
-              onJobsChanged={setJobs}
-              onShowToast={showToast}
-            />
-          )}
-
-          {activeTab === 'notifications' && (
-            <NotificationsModule
-              jobs={jobs}
-              marketOrders={marketOrders}
-              callouts={callouts}
-              wallet={wallet}
-              onReadChanged={() => setReadVersion((v) => v + 1)}
-              onNavigateTarget={(target: NotificationTarget) => {
-                if (target.tab === 'map') {
-                  navigateToTab('map');
-                } else if (target.tab === 'menu') {
-                  setMenuSubView(target.subView);
+          {(activeTab === 'home' || mountedTabs.includes('home')) && (
+            <div className={activeTab === 'home' ? 'block h-full' : 'hidden'}>
+              <HomeModule
+                activePortal={activePortal}
+                onSelectPortal={(portal) => {
+                  const res = setActivePortal(portal);
+                  if (!res.ok) {
+                    showToast(res.error || t('portal.activateHint'));
+                    return;
+                  }
+                  if (portal !== 'market') {
+                    navigateToTab('map');
+                  }
+                }}
+                onOpenMarkets={() => {
+                  setMenuSubView('markets');
                   navigateToTab('menu');
-                } else if (target.tab === 'profile') {
-                  setAccountSubView(target.subView);
-                  navigateToTab('profile');
-                }
-              }}
-            />
+                }}
+              />
+            </div>
           )}
 
-          {activeTab === 'menu' && (
-            <MenuScreen
-              subView={menuSubView}
-              onChangeSubView={setMenuSubView}
-              activePortal={activePortal}
-              jobs={jobs}
-              orders={marketOrders}
-              userCoords={defaultPosition}
-              selectedProfession={selectedProfession}
-              openCountsByProfession={openCountsByProfession}
-              onSelectProfession={setSelectedProfession}
-              onOrdersChanged={setMarketOrders}
-              onProceedToMap={() => navigateToTab('map')}
-              onShowToast={showToast}
-            />
+          {(activeTab === 'map' || mountedTabs.includes('map')) && (
+            <div className={activeTab === 'map' ? 'block h-full' : 'hidden'}>
+              <CustomWorkLifeMap
+                persistenceScope={persistenceScope}
+                activePortal={activePortal}
+                jobs={jobs}
+                selectedProfession={selectedProfession}
+                defaultPosition={defaultPosition}
+                peerPosition={peerPosition}
+                peerLabel={peerLabel}
+                focusedMarketOrderId={focusedMarketOrderId}
+                onClearFocusedMarketOrder={() => setFocusedMarketOrderId(null)}
+                onSelectProfession={setSelectedProfession}
+                onJobsChanged={setJobs}
+                onShowToast={showToast}
+              />
+            </div>
           )}
 
-          {activeTab === 'profile' && (
-            <AccountScreen
-              subView={accountSubView}
-              onChangeSubView={setAccountSubView}
-              activePortal={activePortal}
-              wallet={wallet}
-              onChangePortal={(portal) => {
-                const res = setActivePortal(portal);
-                if (!res.ok) {
-                  showToast(res.error || t('portal.activateHint'));
-                  return;
+          {(activeTab === 'notifications' || mountedTabs.includes('notifications')) && (
+            <div className={activeTab === 'notifications' ? 'block h-full' : 'hidden'}>
+              <NotificationsModule
+                jobs={jobs}
+                marketOrders={marketOrders}
+                callouts={callouts}
+                wallet={wallet}
+                onReadChanged={() => setReadVersion((v) => v + 1)}
+                onNavigateTarget={(target: NotificationTarget) => {
+                  if (target.tab === 'map') {
+                    navigateToTab('map');
+                  } else if (target.tab === 'menu') {
+                    setMenuSubView(target.subView);
+                    navigateToTab('menu');
+                  } else if (target.tab === 'profile') {
+                    setAccountSubView(target.subView);
+                    navigateToTab('profile');
+                  }
+                }}
+              />
+            </div>
+          )}
+
+          {(activeTab === 'menu' || mountedTabs.includes('menu')) && (
+            <div className={activeTab === 'menu' ? 'block h-full' : 'hidden'}>
+              <MenuScreen
+                subView={menuSubView}
+                onChangeSubView={setMenuSubView}
+                activePortal={activePortal}
+                jobs={jobs}
+                orders={marketOrders}
+                userCoords={defaultPosition}
+                selectedProfession={selectedProfession}
+                openCountsByProfession={openCountsByProfession}
+                onSelectProfession={setSelectedProfession}
+                onOrdersChanged={setMarketOrders}
+                onProceedToMap={() => navigateToTab('map')}
+                onShowToast={showToast}
+              />
+            </div>
+          )}
+
+          {(activeTab === 'profile' || mountedTabs.includes('profile')) && (
+            <div className={activeTab === 'profile' ? 'block h-full' : 'hidden'}>
+              <AccountScreen
+                subView={accountSubView}
+                onChangeSubView={setAccountSubView}
+                activePortal={activePortal}
+                wallet={wallet}
+                onChangePortal={(portal) => {
+                  const res = setActivePortal(portal);
+                  if (!res.ok) {
+                    showToast(res.error || t('portal.activateHint'));
+                    return;
                 }
                 showToast(t('portal.switchedToast'));
               }}
               onShowToast={showToast}
             />
+            </div>
           )}
         </ErrorBoundary>
       </main>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, CheckCircle2, Star } from 'lucide-react';
+import { Award, CheckCircle2, Star, X } from 'lucide-react';
 import type { JobListing } from '../../../services/worklifeStore.ts';
 
 interface CompletedJobsRatingSectionProps {
@@ -14,17 +14,19 @@ export function CompletedJobsRatingSection({
   const [ratingDrafts, setRatingDrafts] = useState<
     Record<string, { stars: number; comment: string }>
   >({});
+  const [dismissedJobIds, setDismissedJobIds] = useState<string[]>([]);
 
-  if (completedJobs.length === 0) return null;
+  const visibleJobs = completedJobs.filter((j) => !dismissedJobIds.includes(j.id));
+  if (visibleJobs.length === 0) return null;
 
   return (
     <div className="space-y-2 pt-1">
       <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
         <Award className="w-3.5 h-3.5" />
-        <span>Tamamlanmış İşlər · Usta Dəyərləndirməsi ({completedJobs.length})</span>
+        <span>Tamamlanmış İşlər · Usta Dəyərləndirməsi ({visibleJobs.length})</span>
       </div>
 
-      {completedJobs.map((job) => {
+      {visibleJobs.map((job) => {
         const approvedWorkers = job.reservations.filter(
           (r) =>
             r.status === 'approved' ||
@@ -52,9 +54,24 @@ export function CompletedJobsRatingSection({
                     : primaryWorker?.workerName ?? 'Seçilmiş Usta'}
                 </p>
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
-                Tamamlandı
-              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                  Tamamlandı
+                </span>
+                <button
+                  type="button"
+                  data-testid={`dismiss-completed-job-${job.id}`}
+                  aria-label="Tamamlanmış işi bağla"
+                  onClick={() =>
+                    setDismissedJobIds((prev) =>
+                      prev.includes(job.id) ? prev : [...prev, job.id]
+                    )
+                  }
+                  className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {job.workerRatingGiven ? (

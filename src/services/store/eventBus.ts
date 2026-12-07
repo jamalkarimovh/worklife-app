@@ -12,6 +12,7 @@ export const COURIER_CALLOUTS_KEY = 'worklife_courier_callouts_v1';
 export const SUPPORT_CHAT_KEY = 'worklife_support_chat_v1';
 export const SUGGESTIONS_KEY = 'worklife_user_suggestions_v1';
 export const CHAT_THREADS_KEY = 'worklife_job_chat_threads_v3';
+export const PERSONAL_MESSAGES_KEY = 'worklife_personal_messages_v4';
 export const COMPANIES_KEY = 'worklife_companies_v3';
 export const VACANCIES_KEY = 'worklife_vacancies_v3';
 export const INVOICES_KEY = 'worklife_invoices_v3';

@@ -136,7 +136,7 @@ export function AuthScreen() {
             </button>
             {showLangMenu && (
               <div className="absolute right-0 mt-1 w-32 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg z-40 overflow-hidden">
-                {(['az', 'ru', 'en'] as LanguageCode[]).map((code) => (
+                {(['az', 'tr', 'ru', 'en'] as LanguageCode[]).map((code) => (
                   <button
                     key={code}
                     type="button"
@@ -150,7 +150,13 @@ export function AuthScreen() {
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
                     }`}
                   >
-                    {code === 'az' ? 'Azərbaycan' : code === 'ru' ? 'Русский' : 'English'}
+                    {code === 'az'
+                      ? 'Azərbaycan'
+                      : code === 'tr'
+                        ? 'Türkçe'
+                        : code === 'ru'
+                          ? 'Русский'
+                          : 'English'}
                   </button>
                 ))}
               </div>
@@ -252,18 +258,26 @@ export function AuthScreen() {
         </div>
       </div>
 
-      <div className="pt-3 flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <ShieldCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-          <span className="truncate">{t('auth.securityNote')}</span>
+      <div className="pt-3 space-y-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <ShieldCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <span className="truncate">{t('auth.securityNote')}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRulesModal(true)}
+            className="text-teal-600 dark:text-teal-400 font-bold hover:underline shrink-0 cursor-pointer"
+          >
+            {t('auth.viewRulesBtn')}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowRulesModal(true)}
-          className="text-teal-600 dark:text-teal-400 font-bold hover:underline shrink-0 cursor-pointer"
+        <p
+          data-testid="auth-rights-reserved"
+          className="text-center font-bold text-slate-500 dark:text-slate-400"
         >
-          {t('auth.viewRulesBtn')}
-        </button>
+          © 2026 WorkLife · {t('auth.rightsReserved')}
+        </p>
       </div>
 
       {pendingGmailStep && (

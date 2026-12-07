@@ -132,6 +132,7 @@ export interface MaterialOrder {
   courierRating?: number;
   courierCoords?: Coordinates;
   qrScannedAtIso?: string;
+  courierPickedUpAtIso?: string;
   courierDeliveredAtIso?: string;
   workerReceivedAtIso?: string;
   status:
@@ -247,6 +248,29 @@ export interface SupportChatMessage {
   from: 'user' | 'agent';
   text: string;
   time: string;
+  kind?: 'text' | 'image' | 'audio';
+  imageDataUrl?: string;
+  audioDataUrl?: string;
+  audioDurationSec?: number;
+}
+
+export interface PersonalDirectMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAtIso: string;
+  time?: string;
+}
+
+export interface PersonalDirectThread {
+  id: string;
+  peerId: string;
+  peerName: string;
+  peerRoleLabel?: string;
+  messages: PersonalDirectMessage[];
+  updatedAtIso: string;
+  lastTime?: string;
 }
 
 export interface UserSuggestion {

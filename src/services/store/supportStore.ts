@@ -19,19 +19,37 @@ export function loadSupportMessages(): SupportChatMessage[] {
     : DEFAULT_SUPPORT_MESSAGES;
 }
 
+export interface AppendSupportMediaOptions {
+  kind?: 'text' | 'image' | 'audio';
+  imageDataUrl?: string;
+  audioDataUrl?: string;
+  audioDurationSec?: number;
+}
+
 export function appendSupportMessage(
   from: 'user' | 'agent',
   text: string,
-  localeCode = 'az-AZ'
+  localeCode = 'az-AZ',
+  media?: AppendSupportMediaOptions
 ): SupportChatMessage[] {
   const clean = sanitizeText(text, 300);
-  if (!clean) return loadSupportMessages();
+  const hasImage = Boolean(media?.imageDataUrl && media.imageDataUrl.startsWith('data:image/'));
+  const hasAudio = Boolean(media?.audioDataUrl && media.audioDataUrl.startsWith('data:audio/'));
+  if (!clean && !hasImage && !hasAudio) return loadSupportMessages();
+
+  const resolvedKind = media?.kind ?? (hasImage ? 'image' : hasAudio ? 'audio' : 'text');
   const time = new Date().toLocaleTimeString(localeCode, { hour: '2-digit', minute: '2-digit' });
   const next: SupportChatMessage = {
     id: `sup-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     from,
-    text: clean,
+    text:
+      clean ||
+      (hasImage ? 'Şəkil əlavə edildi' : hasAudio ? 'Səsli mesaj göndərildi' : ''),
     time,
+    kind: resolvedKind,
+    imageDataUrl: hasImage ? media?.imageDataUrl : undefined,
+    audioDataUrl: hasAudio ? media?.audioDataUrl : undefined,
+    audioDurationSec: hasAudio ? Math.max(1, media?.audioDurationSec ?? 3) : undefined,
   };
   const updated = [...loadSupportMessages(), next].slice(-50);
   storageSet(SUPPORT_CHAT_KEY, updated);

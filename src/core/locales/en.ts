@@ -289,6 +289,12 @@ export const enTranslations: Record<TranslationKey, string> = {
   'company.tabVacancies': 'Vacancies',
   'company.tabDocs': 'Documents',
   'company.tabBigEye': 'BigEye / AI',
+  'auth.rightsReserved': 'All user rights reserved',
+  'settings.themeGalleryTitle': 'Color Theme & Design',
+  'acc.personalMessages': 'Personal messages',
+  'support.photoBtn': 'Photo',
+  'support.voiceBtn': 'Voice',
+  'support.voiceStopBtn': 'Stop',
   'privacy.playComplianceTitle': 'Google Play Data Safety & Legal Disclosures',
   'privacy.webDeletionLabel': 'Web Account Deletion URL (Play Console):',
 };

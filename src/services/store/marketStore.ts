@@ -360,6 +360,63 @@ export function sendMaterialOrderMessage(
   return orders;
 }
 
+export function courierConfirmPickupFromMarket(orderId: string): MaterialOrder[] {
+  const nowIso = new Date().toISOString();
+  const orders = loadMarketOrders().map((o) => {
+    if (o.id !== orderId || o.status === 'rejected' || o.status === 'delivered') return o;
+    const store = MARKET_STORES.find((s) => s.id === o.storeId) ?? MARKET_STORES[0];
+    const dest = o.jobCoords ?? store.coords;
+    const midCoords: Coordinates = {
+      lat: Number((store.coords.lat + (dest.lat - store.coords.lat) * 0.35).toFixed(5)),
+      lng: Number((store.coords.lng + (dest.lng - store.coords.lng) * 0.35).toFixed(5)),
+    };
+    return {
+      ...o,
+      courierPickedUpAtIso: nowIso,
+      courierCoords: midCoords,
+      messages: [
+        ...o.messages,
+        {
+          sender: 'delivery' as const,
+          text: 'Kuryer malı marketdən təhvil aldı və ünvana yola düşdü.',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    };
+  });
+  storageSet(MARKET_ORDERS_KEY, orders);
+  recordAuditEvent({
+    actorUid: 'delivery',
+    action: 'MATERIAL_COURIER_PICKED_UP',
+    targetId: orderId,
+    summary: `Courier picked up order ${orderId} from market`,
+  });
+  notifyStateChange();
+  return orders;
+}
+
+export function updateCourierLivePosition(
+  orderId: string,
+  progressRatio: number
+): MaterialOrder[] {
+  const clamped = Math.max(0, Math.min(1, progressRatio));
+  const orders = loadMarketOrders().map((o) => {
+    if (o.id !== orderId || o.status === 'rejected' || o.status === 'delivered') return o;
+    const store = MARKET_STORES.find((s) => s.id === o.storeId) ?? MARKET_STORES[0];
+    const dest = o.jobCoords ?? store.coords;
+    return {
+      ...o,
+      courierCoords: {
+        lat: Number((store.coords.lat + (dest.lat - store.coords.lat) * clamped).toFixed(5)),
+        lng: Number((store.coords.lng + (dest.lng - store.coords.lng) * clamped).toFixed(5)),
+      },
+    };
+  });
+  storageSet(MARKET_ORDERS_KEY, orders);
+  notifyStateChange();
+  return orders;
+}
+
 export function completeMaterialDelivery(orderId: string): MaterialOrder[] {
   const nowIso = new Date().toISOString();
   const orders = loadMarketOrders().map((o) => {
@@ -367,12 +424,14 @@ export function completeMaterialDelivery(orderId: string): MaterialOrder[] {
     return {
       ...o,
       status: 'courier_delivered' as const,
+      courierPickedUpAtIso: o.courierPickedUpAtIso ?? nowIso,
       courierDeliveredAtIso: nowIso,
+      courierCoords: o.jobCoords ?? o.courierCoords,
       messages: [
         ...o.messages,
         {
           sender: 'delivery' as const,
-          text: 'Kuryer malı ünvana təhvil verdi — ustanın "Təhvil aldım" təsdiqi gözlənilir.',
+          text: 'Kuryer təhvil aldığı malı ustaya təhvil verdi — ustanın təsdiqi gözlənilir.',
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ],
@@ -405,7 +464,7 @@ export function confirmMaterialReceivedByWorker(
         ...o.messages,
         {
           sender: 'worker' as const,
-          text: 'Usta materialı təhvil aldığını təsdiqlədi.',
+          text: 'Usta malı təhvil aldığını təsdiqlədi — Kuryer və Usta təsdiqi tamamlandı!',
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ],

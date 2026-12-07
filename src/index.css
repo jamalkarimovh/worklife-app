@@ -187,3 +187,26 @@
 .wl-map-dark .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(192deg) grayscale(55%) brightness(88%) contrast(95%);
 }
+
+/* Dynamic live user theme presets (Settings -> Tema) */
+:root[data-wl-theme]:not([data-wl-theme="teal"]) .bg-teal-600 {
+  background-color: var(--color-wl-brand) !important;
+}
+
+:root[data-wl-theme]:not([data-wl-theme="teal"]) .hover\:bg-teal-700:hover {
+  background-color: var(--color-wl-brand-strong) !important;
+}
+
+:root[data-wl-theme]:not([data-wl-theme="teal"]) .border-teal-600,
+:root[data-wl-theme]:not([data-wl-theme="teal"]) .border-teal-500 {
+  border-color: var(--color-wl-brand) !important;
+}
+
+:root[data-wl-theme]:not([data-wl-theme="teal"]) .text-teal-600,
+:root[data-wl-theme]:not([data-wl-theme="teal"]) .text-teal-700 {
+  color: var(--color-wl-brand) !important;
+}
+
+:root[data-wl-theme]:not([data-wl-theme="teal"]) .bg-teal-50 {
+  background-color: var(--wl-surface-tint) !important;
+}

@@ -1,4 +1,4 @@
-export type LanguageCode = 'az' | 'ru' | 'en';
+export type LanguageCode = 'az' | 'tr' | 'ru' | 'en';
 
 export type PortalId = 'employer' | 'worker' | 'market' | 'delivery' | 'company';
 
@@ -70,13 +70,14 @@ export const COUNTRIES: Record<string, CountryConfig> = {
     code: 'AZ',
     name: {
       az: 'Azərbaycan',
+      tr: 'Azerbaycan',
       ru: 'Азербайджан',
       en: 'Azerbaijan',
     },
     currency: 'AZN',
     currencySymbol: '₼',
     defaultLanguage: 'az',
-    supportedLanguages: ['az', 'ru', 'en'],
+    supportedLanguages: ['az', 'tr', 'ru', 'en'],
     phonePrefix: '+994',
     phonePlaceholder: '50 555 12 34',
     timezone: 'Asia/Baku',
@@ -103,6 +104,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'bus',
           corridor: {
             az: 'Elmlər Akademiyası → Nərimanov',
+            tr: 'Elmler Akademisi → Nerimanov',
             ru: 'Эльмляр Академиясы → Нариманов',
             en: 'Elmlar Academy → Narimanov',
           },
@@ -112,6 +114,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'bus',
           corridor: {
             az: '28 May m/st → Azadlıq pr.',
+            tr: '28 Mayıs Metro → Azadlık Cd.',
             ru: 'м/ст 28 Мая → пр. Азадлыг',
             en: '28 May Metro → Azadlig Ave',
           },
@@ -121,6 +124,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'metro',
           corridor: {
             az: 'Gənclik / N. Nərimanov m/st',
+            tr: 'Gençlik / N. Nerimanov Metro',
             ru: 'м/ст Гянджлик / Н. Нариманов',
             en: 'Ganjlik / N. Narimanov Metro',
           },
@@ -132,6 +136,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'bus',
           corridor: {
             az: '28 May m/st → Xətai / Ağ Şəhər',
+            tr: '28 Mayıs Metro → Hatai / Ak Şehir',
             ru: 'м/ст 28 Мая → Хатаи / Белый город',
             en: '28 May Metro → Khatai / White City',
           },
@@ -141,6 +146,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'bus',
           corridor: {
             az: 'Gənclik m/st → H. Əliyev pr.',
+            tr: 'Gençlik Metro → H. Aliyev Cd.',
             ru: 'м/ст Гянджлик → пр. Г. Алиева',
             en: 'Ganjlik Metro → H. Aliyev Ave',
           },
@@ -150,6 +156,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'metro',
           corridor: {
             az: 'Nizami / Elmlər Akademiyası m/st',
+            tr: 'Nizami / Elmler Akademisi Metro',
             ru: 'м/ст Низами / Эльмляр Академиясы',
             en: 'Nizami / Elmlar Academy Metro',
           },
@@ -161,6 +168,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'bus',
           corridor: {
             az: 'Nizami m/st → Yasamal / İnşaatçılar',
+            tr: 'Nizami Metro → Yasamal / İnşaatçılar',
             ru: 'м/ст Низами → Ясамал / Иншаатчылар',
             en: 'Nizami Metro → Yasamal / Inshaatchilar',
           },
@@ -170,6 +178,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'bus',
           corridor: {
             az: 'Koroğlu m/st → Babək pr.',
+            tr: 'Köroğlu Metro → Babek Cd.',
             ru: 'м/ст Короглу → пр. Бабека',
             en: 'Koroglu Metro → Babek Ave',
           },
@@ -179,6 +188,7 @@ export const COUNTRIES: Record<string, CountryConfig> = {
           type: 'metro',
           corridor: {
             az: '28 May / Xətai m/st',
+            tr: '28 Mayıs / Hatai Metro',
             ru: 'м/ст 28 Мая / Хатаи',
             en: '28 May / Khatai Metro',
           },
@@ -189,11 +199,11 @@ export const COUNTRIES: Record<string, CountryConfig> = {
   // Ready slot for future international expansion without touching UI/domain code
   TR: {
     code: 'TR',
-    name: { az: 'Türkiyə', ru: 'Турция', en: 'Turkey' },
+    name: { az: 'Türkiyə', tr: 'Türkiye', ru: 'Турция', en: 'Turkey' },
     currency: 'TRY',
     currencySymbol: '₺',
-    defaultLanguage: 'en',
-    supportedLanguages: ['az', 'ru', 'en'],
+    defaultLanguage: 'tr',
+    supportedLanguages: ['az', 'tr', 'ru', 'en'],
     phonePrefix: '+90',
     phonePlaceholder: '532 555 12 34',
     timezone: 'Europe/Istanbul',

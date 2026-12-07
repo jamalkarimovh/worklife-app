@@ -179,7 +179,7 @@ export function WorkerCargoModal({
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>{t('map.confirmMaterialReceived')}</span>
+                      <span>Malı təhvil aldım</span>
                     </button>
                   </div>
                 );

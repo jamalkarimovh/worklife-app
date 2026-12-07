@@ -289,6 +289,12 @@ export const ruTranslations: Record<TranslationKey, string> = {
   'company.tabVacancies': 'Вакансии',
   'company.tabDocs': 'Документы',
   'company.tabBigEye': 'BigEye / AI',
+  'auth.rightsReserved': 'Все права пользователей защищены',
+  'settings.themeGalleryTitle': 'Цветовая тема и дизайн',
+  'acc.personalMessages': 'Личные сообщения',
+  'support.photoBtn': 'Фото',
+  'support.voiceBtn': 'Голос',
+  'support.voiceStopBtn': 'Стоп',
   'privacy.playComplianceTitle': 'Безопасность данных Google Play и правовые документы',
   'privacy.webDeletionLabel': 'Веб-ссылка удаления аккаунта (Play Console):',
 };

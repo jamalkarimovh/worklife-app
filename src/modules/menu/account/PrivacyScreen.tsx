@@ -58,6 +58,11 @@ export function PrivacyScreen({ onBack, onShowToast }: PrivacyScreenProps) {
             <strong>Maliyyə və VÖEN:</strong> Escrow əməliyyatları və e-Qaimə / ƏMAS sənəd dövriyyəsi
             üçün şifrəli hash audit zənciri ilə saxlanılır.
           </li>
+          <li>
+            <strong>Azərbaycan Respublikasının Konstitusiyası və Hüquqi Qoruma:</strong> Bütün
+            istifadəçi hüquqları Azərbaycan Respublikasının Konstitusiyası və mövcud qanunvericiliyi
+            ilə qorunur; plagiat (plaqarizm), dələduzluq və saxta sifarişlər qəti qadağandır.
+          </li>
         </ul>
         <p className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1 pt-1">
           <FileText className="w-3.5 h-3.5 shrink-0" />

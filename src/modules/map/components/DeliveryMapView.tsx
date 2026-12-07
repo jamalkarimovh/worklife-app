@@ -20,15 +20,14 @@ import { usePersistedState } from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
 import {
-  buildWazeDeepLink,
-  buildWazeNativeUri,
-  calculateDistanceKm,
-  openExternalNavigationLink,
-  type RoadRouteResult,
-} from '../../../services/mobilityService.ts';
+  buildExternalAppLaunchPayload,
+  launchExternalTransportApp,
+} from '../../../services/externalAppLauncher.ts';
+import { calculateDistanceKm, type RoadRouteResult } from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
   completeMaterialDelivery,
+  courierConfirmPickupFromMarket,
   getFutureCargoCompanyFleetSkeleton,
   getOrCreateCourierQrSession,
   getTodayCourierAcceptedCount,
@@ -82,6 +81,10 @@ export function DeliveryMapView({
     'individual'
   );
   const [showEnlargedQr, setShowEnlargedQr] = useState(false);
+  const [dismissedOrderIds, setDismissedOrderIds] = usePersistedState<string[]>(
+    'delivery_dismissed_order_ids',
+    []
+  );
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const courierSession = getOrCreateCourierQrSession();
   const companyFleetSkeleton = getFutureCargoCompanyFleetSkeleton();
@@ -384,22 +387,32 @@ export function DeliveryMapView({
                       </button>
                     )}
 
-                    <a
-                      href={buildWazeDeepLink(call.storeCoords)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) =>
-                        openExternalNavigationLink(
-                          e,
-                          buildWazeNativeUri(call.storeCoords),
-                          buildWazeDeepLink(call.storeCoords)
-                        )
-                      }
-                      className="flex-1 min-h-10 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold flex items-center justify-center gap-1"
-                    >
-                      <Navigation className="w-3.5 h-3.5" />
-                      <span>Waze ilə get</span>
-                    </a>
+                    {(() => {
+                      const storeWazePayload = buildExternalAppLaunchPayload(
+                        'waze',
+                        userPos,
+                        call.storeCoords,
+                        call.storeName
+                      );
+                      return (
+                        <a
+                          href={storeWazePayload.webUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) =>
+                            launchExternalTransportApp(
+                              e,
+                              storeWazePayload,
+                              courierSession.courierName
+                            )
+                          }
+                          className="flex-1 min-h-10 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold flex items-center justify-center gap-1"
+                        >
+                          <Navigation className="w-3.5 h-3.5" />
+                          <span>Waze ilə get</span>
+                        </a>
+                      );
+                    })()}
                   </div>
                 </div>
               )}
@@ -459,7 +472,7 @@ export function DeliveryMapView({
         </div>
 
         {/* Active Dispatched Material Deliveries */}
-        {courierDispatchedOrders.length === 0 ? (
+        {courierDispatchedOrders.filter((o) => !dismissedOrderIds.includes(o.id)).length === 0 ? (
           <div className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center space-y-1">
             <Truck className="w-6 h-6 text-sky-500 mx-auto" />
             <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -471,11 +484,14 @@ export function DeliveryMapView({
             </p>
           </div>
         ) : (
-          courierDispatchedOrders.map((ord) => {
+          courierDispatchedOrders
+            .filter((o) => !dismissedOrderIds.includes(o.id))
+            .map((ord) => {
             const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? MARKET_STORES[0];
             const distKm = ord.jobCoords ? calculateDistanceKm(store.coords, ord.jobCoords) : 0;
-            const wazeUrl = ord.jobCoords ? buildWazeDeepLink(ord.jobCoords) : '#';
-            const wazeNative = ord.jobCoords ? buildWazeNativeUri(ord.jobCoords) : '#';
+            const wazePayload = ord.jobCoords
+              ? buildExternalAppLaunchPayload('waze', store.coords, ord.jobCoords, ord.jobAddress || ord.storeName)
+              : null;
 
             return (
               <div
@@ -512,6 +528,21 @@ export function DeliveryMapView({
                       }}
                       onSent={onShowToast}
                     />
+                    {ord.status !== 'dispatched' && (
+                      <button
+                        type="button"
+                        data-testid={`dismiss-courier-order-${ord.id}`}
+                        aria-label="Sifariş kartını bağla"
+                        onClick={() =>
+                          setDismissedOrderIds((prev) =>
+                            prev.includes(ord.id) ? prev : [...prev, ord.id]
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -583,12 +614,13 @@ export function DeliveryMapView({
                   </button>
                 </form>
 
-                {ord.jobCoords && (
+                {ord.jobCoords && wazePayload && (
                   <a
-                    href={wazeUrl}
+                    href={wazePayload.webUrl}
                     target="_blank"
                     rel="noreferrer"
-                    onClick={(e) => openExternalNavigationLink(e, wazeNative, wazeUrl)}
+                    data-testid={`courier-waze-${ord.id}`}
+                    onClick={(e) => launchExternalTransportApp(e, wazePayload, courierSession.courierName)}
                     className="w-full min-h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Navigation className="w-4 h-4" />
@@ -597,21 +629,46 @@ export function DeliveryMapView({
                 )}
 
                 {ord.status === 'dispatched' ? (
-                  <button
-                    type="button"
-                    data-testid="courier-handover-btn"
-                    onClick={() => {
-                      const next = completeMaterialDelivery(ord.id);
-                      onOrdersUpdated(next);
-                      onShowToast(
-                        `Sifariş #${ord.jobNumber} təhvil verildi! Ustanın təsdiqi gözlənilir.`
-                      );
-                    }}
-                    className="w-full min-h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Təhvil verdim</span>
-                  </button>
+                  <div className="space-y-1.5">
+                    {!ord.courierPickedUpAtIso ? (
+                      <button
+                        type="button"
+                        data-testid="courier-pickup-btn"
+                        onClick={() => {
+                          const next = courierConfirmPickupFromMarket(ord.id);
+                          onOrdersUpdated(next);
+                          onShowToast(`Sifariş #${ord.jobNumber}: Mal marketdən təhvil alındı!`);
+                        }}
+                        className="w-full min-h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Truck className="w-4 h-4" />
+                        <span>Malı təhvil aldım</span>
+                      </button>
+                    ) : (
+                      <div
+                        data-testid="courier-picked-up-badge"
+                        className="w-full min-h-8 px-2.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-300 text-[11px] font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
+                        <span>Marketdən təhvil alındı · Ustaya çatdırılır</span>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="courier-handover-btn"
+                      onClick={() => {
+                        const next = completeMaterialDelivery(ord.id);
+                        onOrdersUpdated(next);
+                        onShowToast(
+                          `Sifariş #${ord.jobNumber} ustaya təhvil verildi! Ustanın təsdiqi gözlənilir.`
+                        );
+                      }}
+                      className="w-full min-h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Təhvil aldığım malı ustaya təhvil verdim</span>
+                    </button>
+                  </div>
                 ) : (
                   <div
                     data-testid="courier-handed-over-badge"

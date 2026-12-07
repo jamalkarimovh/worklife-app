@@ -210,6 +210,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'construction_engineering',
     label: {
       az: 'Tikinti, Təmir və Mühəndislik',
+      tr: 'İnşaat, Tadilat ve Mühendislik',
       ru: 'Строительство, ремонт и инженерия',
       en: 'Construction & Engineering',
     },
@@ -219,6 +220,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'ict_software',
     label: {
       az: 'İT, Proqram Təminatı və Telekom',
+      tr: 'BT, Yazılım ve Telekom',
       ru: 'ИТ, ПО и телекоммуникации',
       en: 'ICT, Software & Telecom',
     },
@@ -228,6 +230,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'logistics_freight',
     label: {
       az: 'Logistika, Karqo və Orta Dəhliz Yükdaşıma',
+      tr: 'Lojistik, Kargo ve Nakliye',
       ru: 'Логистика, карго и грузоперевозки',
       en: 'Logistics & Freight Corridor',
     },
@@ -237,6 +240,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'retail_wholesale',
     label: {
       az: 'Pərakəndə və Topdansatış Ticarət',
+      tr: 'Perakende ve Toptan Ticaret',
       ru: 'Розничная и оптовая торговля',
       en: 'Retail & Wholesale Trade',
     },
@@ -246,6 +250,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'horeca_tourism',
     label: {
       az: 'İctimai İaşə (HoReCa) və Turizm',
+      tr: 'HoReCa ve Turizm',
       ru: 'Общепит (HoReCa) и туризм',
       en: 'HoReCa & Tourism',
     },
@@ -255,6 +260,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'manufacturing_industry',
     label: {
       az: 'Sənaye, İstehsalat və Emal',
+      tr: 'Sanayi ve Üretim',
       ru: 'Промышленность и производство',
       en: 'Industry & Manufacturing',
     },
@@ -264,6 +270,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'finance_consulting',
     label: {
       az: 'Maliyyə, Mühasibatlıq və Konsaltinq',
+      tr: 'Finans, Muhasebe ve Danışmanlık',
       ru: 'Финансы, бухгалтерия и консалтинг',
       en: 'Finance, Accounting & Consulting',
     },
@@ -273,6 +280,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'healthcare_clinic',
     label: {
       az: 'Səhiyyə, Klinika və Laboratoriya',
+      tr: 'Sağlık, Klinik ve Laboratuvar',
       ru: 'Здравоохранение и клиники',
       en: 'Healthcare & Clinics',
     },
@@ -282,6 +290,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'education_edtech',
     label: {
       az: 'Təhsil, Kurs və EdTech',
+      tr: 'Eğitim, Kurs ve EdTech',
       ru: 'Образование, курсы и EdTech',
       en: 'Education & EdTech',
     },
@@ -291,6 +300,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'agriculture_agro',
     label: {
       az: 'Aqrar, Yaşıl Enerji və Bağçılıq',
+      tr: 'Tarım, Yeşil Enerji ve Peyzaj',
       ru: 'Агро, зеленая энергия и садоводство',
       en: 'Agriculture & Green Energy',
     },
@@ -300,6 +310,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'media_events',
     label: {
       az: 'Media, Reklam və Tədbir Təşkilatı',
+      tr: 'Medya, Reklam ve Etkinlik',
       ru: 'Медиа, реклама и мероприятия',
       en: 'Media, Advertising & Events',
     },
@@ -309,6 +320,7 @@ export const AZ_COMPANY_CATEGORIES: AzCompanyCategory[] = [
     id: 'security_facility',
     label: {
       az: 'Mühafizə, Təhlükəsizlik və Facility',
+      tr: 'Güvenlik ve Tesis Yönetimi',
       ru: 'Охрана, безопасность и сервис зданий',
       en: 'Security & Facility Management',
     },
@@ -334,6 +346,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: 'Kapital Bank Open API, Bir Pay və Taksit/Escrow ödənişi',
+      tr: 'Kapital Bank Open API, Bir Pay ve Taksit/Escrow ödeme',
       ru: 'Kapital Bank Open API, Bir Pay и Escrow-оплата',
       en: 'Kapital Bank Open API, Bir Pay & Escrow checkout',
     },
@@ -346,6 +359,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: 'ABB Mobile & ABB Business API korporativ və fərdi köçürmə',
+      tr: 'ABB Mobile ve ABB Business API kurumsal ve bireysel transfer',
       ru: 'ABB Mobile и ABB Business API переводы',
       en: 'ABB Mobile & ABB Business API settlement',
     },
@@ -358,6 +372,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: 'PASHA Bank korporativ B2B qaimə və Escrow hesablaşması',
+      tr: 'PASHA Bank kurumsal B2B fatura ve Escrow ödemesi',
       ru: 'PASHA Bank корпоративные счета и Escrow-расчеты',
       en: 'PASHA Bank corporate B2B invoicing & Escrow',
     },
@@ -370,6 +385,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: 'PashaPay m10 cüzdan və dinamik QR ilə ani ödəniş',
+      tr: 'PashaPay m10 cüzdan ve dinamik QR ile anında ödeme',
       ru: 'Кошелек PashaPay m10 и мгновенная оплата по QR',
       en: 'PashaPay m10 wallet & dynamic QR instant pay',
     },
@@ -382,6 +398,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: '8 rəqəmli WorkLife ID ilə MilliÖN terminallarından balans artımı',
+      tr: '8 haneli WorkLife ID ile MilliÖN terminallerinden bakiye yükleme',
       ru: 'Пополнение баланса в терминалах MilliÖN по 8-значному ID',
       en: 'Balance top-up via MilliÖN kiosks with 8-digit WorkLife ID',
     },
@@ -394,6 +411,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: 'Mərkəzi Bank AniPay 24/7 bankdan-banka ani AZQR ödənişi',
+      tr: 'Merkez Bankası AniPay 7/24 bankadan bankaya anında AZQR ödemesi',
       ru: 'ЦБА AniPay 24/7 мгновенный перевод A2A и AZQR',
       en: 'Central Bank AniPay 24/7 instant A2A & AZQR rail',
     },
@@ -406,6 +424,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: '3D Secure bank kartı • Təhvil PIN təsdiqi ilə Escrow buraxılışı',
+      tr: '3D Secure banka kartı • Teslim PIN onayı ile Escrow çözümü',
       ru: '3D Secure банковская карта • Escrow с подтверждением PIN',
       en: '3D Secure card • PIN-gated Escrow release',
     },
@@ -418,6 +437,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: true,
     subtitle: {
       az: 'Android cihazlarda 1 toxunuşla təhlükəsiz ödəniş',
+      tr: 'Android cihazlarda tek dokunuşla güvenli ödeme',
       ru: 'Быстрая бесконтактная оплата на Android в 1 касание',
       en: 'One-tap Android digital checkout',
     },
@@ -430,6 +450,7 @@ export const AZ_PAYMENT_RAILS: AzPaymentRailMeta[] = [
     supportsEscrow: false,
     subtitle: {
       az: 'İcra sonrası nağd ödəniş • Platforma siyasət komissiyası',
+      tr: 'İş sonrası nakit ödeme • Platform politika komisyonu',
       ru: 'Наличными после работы • комиссия согласно политике',
       en: 'Cash on completion • dynamic policy commission',
     },
@@ -450,6 +471,7 @@ export const AZ_ESIGN_METHODS: Array<{
     provider: 'AzInTelecom',
     desc: {
       az: 'Bulud və biometrik (üz tanıma) gücləndirilmiş elektron imza',
+      tr: 'Bulut ve biyometrik (yüz tanıma) güçlendirilmiş e-imza',
       ru: 'Облачная биометрическая усиленная электронная подпись',
       en: 'Cloud & biometric reinforced digital signature',
     },
@@ -460,6 +482,7 @@ export const AZ_ESIGN_METHODS: Array<{
     provider: 'Mobil Operator SIM/eSIM',
     desc: {
       az: 'Azercell / Bakcell / Nar SIM əsaslı gücləndirilmiş mobil imza',
+      tr: 'Azercell / Bakcell / Nar SIM tabanlı güçlendirilmiş mobil imza',
       ru: 'Усиленная мобильная подпись на базе SIM/eSIM',
       en: 'Mobile SIM/eSIM reinforced qualified signature',
     },

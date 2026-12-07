@@ -288,6 +288,12 @@ export const azTranslations = {
   'company.tabVacancies': 'Vakansiya',
   'company.tabDocs': 'Sənədlər',
   'company.tabBigEye': 'BigEye / AI',
+  'auth.rightsReserved': 'Bütün istifadəçi hüquqları qorunur',
+  'settings.themeGalleryTitle': 'Rəng Teması və Dizayn',
+  'acc.personalMessages': 'Şəxsi mesajlar',
+  'support.photoBtn': 'Şəkil',
+  'support.voiceBtn': 'Səs',
+  'support.voiceStopBtn': 'Dayandır',
   'privacy.playComplianceTitle': 'Google Play Məlumat Təhlükəsizliyi və Hüquqi Sənədlər',
   'privacy.webDeletionLabel': 'Hesab Silmə Veb Linki (Play Console):',
 } as const;

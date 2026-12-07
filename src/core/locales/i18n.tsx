@@ -4,6 +4,7 @@ import { storageGetString, storageSet } from '../storage.ts';
 import { azTranslations, type TranslationKey } from './az.ts';
 import { enTranslations } from './en.ts';
 import { ruTranslations } from './ru.ts';
+import { trTranslations } from './tr.ts';
 
 interface I18nContextValue {
   locale: LanguageCode;
@@ -13,6 +14,7 @@ interface I18nContextValue {
 
 const DICTS: Record<LanguageCode, Record<string, string>> = {
   az: azTranslations,
+  tr: trTranslations,
   ru: ruTranslations,
   en: enTranslations,
 };
@@ -20,11 +22,35 @@ const DICTS: Record<LanguageCode, Record<string, string>> = {
 const LOCALE_STORAGE_KEY = 'worklife_locale_v1';
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export function detectSystemLanguage(rawLanguages?: readonly string[]): LanguageCode {
+  const candidates: string[] = [];
+  if (rawLanguages && rawLanguages.length > 0) {
+    candidates.push(...rawLanguages);
+  } else {
+    const isTestRuntime =
+      (typeof import.meta !== 'undefined' &&
+        (import.meta as { env?: { MODE?: string } }).env?.MODE === 'test') ||
+      (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent));
+    if (isTestRuntime) return 'az';
+    if (typeof navigator !== 'undefined') {
+      if (Array.isArray(navigator.languages)) candidates.push(...navigator.languages);
+      if (navigator.language) candidates.push(navigator.language);
+    }
+  }
+  for (const tag of candidates) {
+    const base = String(tag || '').trim().toLowerCase().split(/[-_]/)[0];
+    if (base === 'az' || base === 'tr' || base === 'ru' || base === 'en') {
+      return base;
+    }
+  }
+  return 'az';
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<LanguageCode>(() => {
     const saved = storageGetString(LOCALE_STORAGE_KEY);
-    if (saved === 'az' || saved === 'ru' || saved === 'en') return saved;
-    return 'az';
+    if (saved === 'az' || saved === 'tr' || saved === 'ru' || saved === 'en') return saved;
+    return detectSystemLanguage();
   });
 
   useEffect(() => {

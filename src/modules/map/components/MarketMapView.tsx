@@ -35,6 +35,7 @@ import {
 import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 import { buildSafeTelHref } from '../../../shared/utils/contactLinks.ts';
 import { MarketArchiveView } from '../../market/components/MarketArchiveView.tsx';
+import { CourierTrackingModal } from '../../market/components/CourierTrackingModal.tsx';
 import { MarketWorkerRequestsModal } from '../../market/components/MarketWorkerRequestsModal.tsx';
 
 interface MarketMapViewProps {
@@ -87,8 +88,17 @@ export function MarketMapView({
   const [workerChatDraft, setWorkerChatDraft] = useState('');
   const [showRequestsModal, setShowRequestsModal] = useState(false);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [showTrackingModal, setShowTrackingModal] = useState(false);
   const [dismissedNotifIds, setDismissedNotifIds] = usePersistedState<string[]>(
     'market_dismissed_notif_ids',
+    []
+  );
+  const [dismissedCalloutIds, setDismissedCalloutIds] = usePersistedState<string[]>(
+    'market_dismissed_callout_ids',
+    []
+  );
+  const [dismissedDemandJobIds, setDismissedDemandJobIds] = usePersistedState<string[]>(
+    'market_dismissed_demand_job_ids',
     []
   );
 
@@ -108,7 +118,20 @@ export function MarketMapView({
   const activeCallouts = courierCallouts.filter(
     (c) => c.storeId === selectedStore.id && c.status !== 'arrived'
   );
-  const allStoreCallouts = courierCallouts.filter((c) => c.storeId === selectedStore.id);
+  const allStoreCallouts = courierCallouts.filter(
+    (c) => c.storeId === selectedStore.id && !dismissedCalloutIds.includes(c.id)
+  );
+  const activeCourierTrackingOrders = marketOrders.filter(
+    (o) =>
+      o.deliveryMethod !== 'pickup' &&
+      (o.status === 'dispatched' || o.status === 'courier_delivered')
+  );
+  const deliveredWorkerConfirmedOrders = marketOrders.filter(
+    (o) =>
+      o.status === 'delivered' &&
+      Boolean(o.workerReceivedAtIso) &&
+      !dismissedNotifIds.includes(`delivered-banner-${o.id}`)
+  );
 
   const handlePublishQuickPromo = (e: FormEvent) => {
     e.preventDefault();
@@ -157,18 +180,67 @@ export function MarketMapView({
         </button>
       )}
 
+      {deliveredWorkerConfirmedOrders.slice(0, 2).map((ord) => (
+        <div
+          key={`deliv-banner-${ord.id}`}
+          data-testid="market-handover-completed-banner"
+          className="mx-3 p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 flex items-center justify-between gap-2"
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="truncate">
+                #{ord.jobNumber} · Kuryer təhvil verdi və Usta malı təhvil aldı!
+              </span>
+            </p>
+            <p className="text-[10.5px] text-emerald-700 dark:text-emerald-300 truncate">
+              {ord.courierName || 'Kuryer'} → {ord.workerName}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid={`dismiss-market-delivered-${ord.id}`}
+            aria-label="Bildirişi bağla"
+            onClick={() =>
+              setDismissedNotifIds((prev) =>
+                prev.includes(`delivered-banner-${ord.id}`)
+                  ? prev
+                  : [...prev, `delivered-banner-${ord.id}`]
+              )
+            }
+            className="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ))}
+
       <div className="mx-3 p-2.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 min-w-0">
             <Store className="w-4 h-4 text-amber-600 shrink-0" />
             <span className="truncate">Market</span>
           </span>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="market-live-tracking-btn"
+              onClick={() => setShowTrackingModal(true)}
+              className="min-h-8 px-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Truck className="w-3 h-3" />
+              <span>
+                Kuryer İzləmə
+                {activeCourierTrackingOrders.length > 0
+                  ? ` (${activeCourierTrackingOrders.length})`
+                  : ''}
+              </span>
+            </button>
             <button
               type="button"
               data-testid="market-archive-btn"
               onClick={() => setShowArchiveModal(true)}
-              className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
             >
               <Archive className="w-3 h-3" />
               <span>Tarixçə</span>
@@ -176,7 +248,7 @@ export function MarketMapView({
             <button
               type="button"
               onClick={() => setShowQuickMapPromoForm((v) => !v)}
-              className="min-h-8 px-2.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-8 px-2 rounded-lg bg-amber-500 text-slate-950 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
             >
               <Megaphone className="w-3 h-3" />
               <span>Reklam</span>
@@ -535,16 +607,31 @@ export function MarketMapView({
                                 : 'Kuryer gözlənilir...'}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onCalloutsUpdated(cancelCourierCallout(call.id));
-                          onShowToast('Çağırış dayandırıldı');
-                        }}
-                        className="min-h-7 px-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[10px] font-bold cursor-pointer"
-                      >
-                        Dayandır
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onCalloutsUpdated(cancelCourierCallout(call.id));
+                            onShowToast('Çağırış dayandırıldı');
+                          }}
+                          className="min-h-7 px-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[10px] font-bold cursor-pointer"
+                        >
+                          Dayandır
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`dismiss-market-callout-${call.id}`}
+                          aria-label="Kuryer kartını bağla"
+                          onClick={() =>
+                            setDismissedCalloutIds((prev) =>
+                              prev.includes(call.id) ? prev : [...prev, call.id]
+                            )
+                          }
+                          className="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     {(call.status === 'accepted_viewing' ||
                       call.status === 'en_route' ||
@@ -711,46 +798,64 @@ export function MarketMapView({
 
         {marketLayer === 'demand' && (
           <div className="space-y-2">
-            {openJobs.length === 0 ? (
+            {openJobs.filter((j) => !dismissedDemandJobIds.includes(j.id)).length === 0 ? (
               <div className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
                 Hazırda yaxınlıqda açıq iş elanı yoxdur.
               </div>
             ) : (
-              openJobs.slice(0, 6).map((job) => (
-                <div
-                  key={job.id}
-                  className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400">
-                      #{job.jobNumber} · {t(`prof.${job.professionId}`)}
-                    </p>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {job.title}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const relatedOrder = marketOrders.find((o) => o.jobId === job.id);
-                      if (relatedOrder) {
-                        onOrdersUpdated(
-                          sendMaterialOrderMessage(
-                            relatedOrder.id,
-                            'market',
-                            `${selectedStore.name} tərəfindən xüsusi material təklifi göndərildi.`
-                          )
-                        );
-                      }
-                      onShowToast(`${selectedStore.name} təklifi #${job.jobNumber} üzrə göndərildi!`);
-                    }}
-                    className="min-h-8 px-2.5 rounded-lg bg-amber-500 text-slate-950 text-[10.5px] font-extrabold shrink-0 cursor-pointer"
+              openJobs
+                .filter((j) => !dismissedDemandJobIds.includes(j.id))
+                .slice(0, 6)
+                .map((job) => (
+                  <div
+                    key={job.id}
+                    className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
                   >
-                    <Truck className="w-3 h-3 inline mr-1" />
-                    Təklif Göndər
-                  </button>
-                </div>
-              ))
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400">
+                        #{job.jobNumber} · {t(`prof.${job.professionId}`)}
+                      </p>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {job.title}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const relatedOrder = marketOrders.find((o) => o.jobId === job.id);
+                          if (relatedOrder) {
+                            onOrdersUpdated(
+                              sendMaterialOrderMessage(
+                                relatedOrder.id,
+                                'market',
+                                `${selectedStore.name} tərəfindən xüsusi material təklifi göndərildi.`
+                              )
+                            );
+                          }
+                          onShowToast(`${selectedStore.name} təklifi #${job.jobNumber} üzrə göndərildi!`);
+                        }}
+                        className="min-h-8 px-2.5 rounded-lg bg-amber-500 text-slate-950 text-[10.5px] font-extrabold shrink-0 cursor-pointer"
+                      >
+                        <Truck className="w-3 h-3 inline mr-1" />
+                        Təklif Göndər
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`dismiss-market-demand-${job.id}`}
+                        aria-label="Elan kartını bağla"
+                        onClick={() =>
+                          setDismissedDemandJobIds((prev) =>
+                            prev.includes(job.id) ? prev : [...prev, job.id]
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
             )}
           </div>
         )}
@@ -763,6 +868,14 @@ export function MarketMapView({
           onOrdersUpdated={onOrdersUpdated}
           onShowToast={onShowToast}
           onClose={() => setShowRequestsModal(false)}
+        />
+      )}
+
+      {showTrackingModal && (
+        <CourierTrackingModal
+          orders={activeCourierTrackingOrders}
+          onClose={() => setShowTrackingModal(false)}
+          onProceedToMap={() => onChangeMarketLayer('deliveries')}
         />
       )}
 

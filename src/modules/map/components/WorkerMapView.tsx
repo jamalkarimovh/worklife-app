@@ -122,6 +122,7 @@ export function WorkerMapView({
 }: WorkerMapViewProps) {
   const { t } = useI18n();
   const [workerMaterialListDraft, setWorkerMaterialListDraft] = useState('');
+  const [closedRouteKey, setClosedRouteKey] = useState<string | null>(null);
   const tierConfig = SUBSCRIPTION_TIERS[currentTier] ?? SUBSCRIPTION_TIERS.standart;
 
   const selectedMarket = selectedWorkerMarketId
@@ -392,7 +393,8 @@ export function WorkerMapView({
       {/* AZ Traffic Law Route Mode Bar (Avtomobil / Piyada) + Selected WorkerJobSheet */}
       {activeEntry && isOnline && (
         <div className="px-3 space-y-2.5">
-          {activeRoadRoute && (
+          {activeRoadRoute &&
+            closedRouteKey !== `${activeEntry.job.id}:${travelMode}` && (
             <div
               data-testid="worker-az-route-panel"
               className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-300 dark:border-teal-700 shadow-xs space-y-2"
@@ -426,6 +428,17 @@ export function WorkerMapView({
                     }`}
                   >
                     🚶 Piyada
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="close-route-panel-btn"
+                    aria-label="Marşrut panelini bağla"
+                    onClick={() =>
+                      setClosedRouteKey(`${activeEntry.job.id}:${travelMode}`)
+                    }
+                    className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

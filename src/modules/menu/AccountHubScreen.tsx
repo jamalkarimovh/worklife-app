@@ -4,6 +4,7 @@ import {
   Headphones,
   Lock,
   LogOut,
+  MessageSquare,
   Settings,
   ShieldCheck,
   UserRound,
@@ -14,6 +15,7 @@ import type { WalletState } from '../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../shared/components/AvatarBadge.tsx';
 import { useAuth } from '../auth/AuthModule.tsx';
 import { PaymentsWalletModule } from '../payments/PaymentsWalletModule.tsx';
+import { PersonalMessagesScreen } from './account/PersonalMessagesScreen.tsx';
 import { PrivacyScreen } from './account/PrivacyScreen.tsx';
 import { SettingsScreen } from './account/SettingsScreen.tsx';
 import { SupportScreen } from './account/SupportScreen.tsx';
@@ -22,6 +24,7 @@ import { ProfileScreen } from './profile/ProfileScreen.tsx';
 export type AccountSubView =
   | 'hub'
   | 'profile'
+  | 'personal_messages'
   | 'account_details'
   | 'support'
   | 'settings'
@@ -62,10 +65,15 @@ export function AccountScreen({
         <ProfileScreen
           activePortal={activePortal}
           onChangePortal={onChangePortal}
+          onOpenPersonalMessages={() => onChangeSubView('personal_messages')}
           onShowToast={onShowToast}
         />
       </div>
     );
+  }
+
+  if (subView === 'personal_messages') {
+    return <PersonalMessagesScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />;
   }
 
   if (subView === 'account_details') {
@@ -120,6 +128,12 @@ export function AccountScreen({
       tone: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300',
     },
     {
+      id: 'personal_messages',
+      label: t('acc.personalMessages'),
+      icon: MessageSquare,
+      tone: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
+    },
+    {
       id: 'support',
       label: t('acc.support'),
       icon: Headphones,
@@ -168,6 +182,7 @@ export function AccountScreen({
             <button
               key={item.id}
               type="button"
+              data-testid={`account-menu-${item.id}`}
               onClick={() => onChangeSubView(item.id)}
               className="w-full px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
             >

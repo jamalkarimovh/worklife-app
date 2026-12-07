@@ -127,16 +127,36 @@ export function buildWorkLifeNotifications(params: {
     const deliveryLabel = ord.deliveryMethod === 'pickup' ? 'Özüm götürəcəm' : 'Çatdırılma';
     const orderStatusLabel =
       ord.status === 'delivered'
-        ? 'Təhvil verildi (Usta təsdiqlədi)'
+        ? 'Kuryer malı təhvil verdi və Usta malı təhvil aldı!'
         : ord.status === 'courier_delivered'
-          ? 'Kuryer təhvil verdi — Ustanın təsdiqi gözlənilir'
-          : ord.status === 'dispatched'
-            ? 'Yoldadır / Göndərildi'
-            : ord.status === 'employer_approved'
-              ? 'Market təsdiqlədi (Hazırlanır)'
-              : ord.status === 'rejected'
-                ? 'İmtina edildi'
-                : 'Market təsdiqi gözlənilir';
+          ? 'Kuryer ustaya təhvil verdi — Ustanın təsdiqi gözlənilir'
+          : ord.status === 'dispatched' && ord.courierPickedUpAtIso
+            ? 'Kuryer marketdən malı götürdü — Canlı izləmə aktivdir'
+            : ord.status === 'dispatched'
+              ? 'Yoldadır / Göndərildi'
+              : ord.status === 'employer_approved'
+                ? 'Market təsdiqlədi (Hazırlanır)'
+                : ord.status === 'rejected'
+                  ? 'İmtina edildi'
+                  : 'Market təsdiqi gözlənilir';
+
+    if (ord.status === 'delivered') {
+      list.push({
+        id: `notif-mkt-delivered-${ord.id}`,
+        category: 'market',
+        title: `Təhvil-Təslim Tamamlandı · #${ord.jobNumber}`,
+        summary: `Kuryer (${ord.courierName || 'Kuryer'}) təhvil verdi və Usta (${ord.workerName}) malı təhvil aldı.`,
+        details: [
+          `Mağaza: ${ord.storeName}`,
+          `Usta: ${ord.workerName}`,
+          `Mallar: ${ord.itemsSummary} (${ord.totalAmount} ₼)`,
+          'Status: Hər iki tərəf təhvil-təslimi təsdiqlədi',
+        ],
+        timeIso: ord.workerReceivedAtIso || ord.createdAtIso,
+        target: { tab: 'map' },
+        ctaLabel: 'Marketdə Gör',
+      });
+    }
 
     list.push({
       id: `notif-ord-${ord.id}-${ord.status}`,

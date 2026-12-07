@@ -80,6 +80,36 @@ export function RulesTermsModal({
           </p>
         </div>
 
+        <div
+          data-testid="terms-ar-law-section"
+          className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-1"
+        >
+          <p className="font-extrabold text-teal-900 dark:text-teal-200">
+            5. Azərbaycan Respublikasının Konstitusiyası və Qanunvericiliyi
+          </p>
+          <p>
+            WorkLife platformasında bütün əmək, xidmət, vergi və kommersiya münasibətləri
+            Azərbaycan Respublikasının Konstitusiyası, Mülki Məcəlləsi, Əmək Məcəlləsi və Vergi
+            Məcəlləsi çərçivəsində tənzimlənir. Platforma daxilində yalnız qanuni və etik xidmətlər
+            icra edilə bilər.
+          </p>
+        </div>
+
+        <div
+          data-testid="terms-anti-fraud-section"
+          className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-1"
+        >
+          <p className="font-extrabold text-rose-900 dark:text-rose-200">
+            6. Plagiat (Plaqarizm), Dələduzluq və Saxta Sifarişlərə Qadağa
+          </p>
+          <p>
+            WorkLife markasının, dizaynının, kod bazasının və istifadəçi məzmununun plagiat
+            (plaqarizm) yolu ilə təkrarlanması, eləcə də saxta elan, saxta sifariş, dələduzluq,
+            kənar manipulyasiya və ödənişdən yayınma halları qəti qadağandır və qanunvericiliyə
+            uyğun olaraq hesabın dərhal bloklanması və hüquqi məsuliyyətlə nəticələnir.
+          </p>
+        </div>
+
         <div className="space-y-2 pt-1">
           <label className="flex items-start gap-2 cursor-pointer">
             <input

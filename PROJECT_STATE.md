@@ -66,3 +66,30 @@
 - **İşverən Yenilikləri:** Inline `"Elan yarat"` + `"Peşə seç"` (18 peşə), ilk 3 rezerv + 4-cü `+N rezerv` düyməsi xəritənin altında birbaşa görünür, 1–3 icra olunan iş tam izolyasiya edilib (`inprog-section-*`).
 - **Usta, Market & Kuryer:** `"Əlaqəyə gir"`, 1/10+ yanıb-sönən `MarketWorkerRequestsModal` (`Əlaqəni qəbul et`), `X` ilə bağlanan bildirişlər, tarix/saat/gün/ay/il filtrli yalnız Market `MarketArchiveView`, Kuryer `Fərdi olaraq` / `Şirkət olaraq` (`Gələcəkdə istifadəyə yararlı olacaq`), unikal sabit `WL-KRY-*` sistem QR kodu + ardıcıl 3-addımlı təhvil.
 - **Yoxlama Nəticələri:** `tsc --noEmit` (0), `eslint .` (0), `vitest run` (**22/22 test faylı, 67/67 test**), `vite build` (uğurlu), `WorkLife-v3-debug.apk` (`4,360,980` bayt, SHA-256 `413516EF7D89BD47BF63C8DD8919133D9A3B5C7CD083095F4E044077890BA15C`), `WorkLife-v3-release.aab` (`1,827,421` bayt, SHA-256 `E64F2073317CA743D65510740EB988582B33A55EC8DE681BEC3153AAA1D5B3F0`), canlı preview `final_step_66.png`.
+
+## Real Test Düzəlişləri və v5 Yenilikləri (2026-12-07)
+
+1. **Kuryer – Usta – Market Təhvil-Təslim və Canlı İzləmə:**
+   - `DeliveryMapView.tsx` + `marketStore.ts`: Kuryer `"Malı təhvil aldım"` (`courierConfirmPickupFromMarket`) və `"Təhvil aldığım malı ustaya təhvil verdim"` (`completeMaterialDelivery`).
+   - `ProfileScreen.tsx`: Usta profilində `worker-profile-courier-orders` bölməsində kuryer məlumatı üzərində `"Malı təhvil aldım"` (`confirmMaterialReceivedByWorker`) təsdiq düyməsi.
+   - `MarketMapView.tsx` & `CourierTrackingModal.tsx`: Marketdə `"Kuryer İzləmə"` canlı izləmə modalı (step irəliləməsi və koordinat) + Usta təsdiqindən sonra `"Kuryer təhvil verdi və Usta malı təhvil aldı!"` bildiriş banneri (`notificationBuilder.ts` + `market-handover-completed-banner`).
+2. **Sağ Üst `X` Düymələri & Alt Panel State Qorunması (IndexedStack Keep-Alive):**
+   - `App.tsx`: Alt panel (`BottomNav`) tabları unmount edilmir (`mountedTabs` + `hidden`/`block`), xəritəyə qayıdanda `resize` hadisəsi göndərilir.
+   - `MarketMapView.tsx`, `DeliveryMapView.tsx`, `ProfileScreen.tsx`, `WorkerMapView.tsx`, `CompletedJobsRatingSection.tsx`: kart və pəncərələrdə sağ üst `X` bağlama/təmizləmə düymələri.
+3. **Auth Hüquqları və AR Konstitusiyası / Plagiat-Dələduzluq Qadağası:**
+   - `AuthScreen.tsx` aşağısında `"© 2026 WorkLife · Bütün istifadəçi hüquqları qorunur"`.
+   - `RulesTermsModal.tsx` & `PrivacyScreen.tsx`: Azərbaycan Respublikasının Konstitusiyası və qanunvericiliyi çərçivəsi, plagiat (plaqarizm), dələduzluq, saxta elan və saxta sifarişlərə qadağa bəndləri.
+4. **Ayarlar → "Tema" Rəng Sistemi & Avtomatik Dil / Türk dili (`tr`):**
+   - `theme.tsx`, `index.css`, `SettingsScreen.tsx`: 6 canlı rəng teması (`Okean Firuzəyi`, `Kral Göyü`, `Zümrüd Yaşılı`, `Günəş Qızılı`, `Nar Çiçəyi`, `Qrafit Minimal`).
+   - `i18n.tsx`, `tr.ts`, `countryConfig.ts`, `azMarketCatalog.ts`, `quickTasks.ts`, `locales.test.ts`: telefonun dilini avtomatik oxuyan `detectSystemLanguage()` + tam 4-dilli (`az`, `tr`, `ru`, `en`) sinxron lüğətlər.
+5. **Dəstək Media Çatı, Profil → Şəxsi Mesajlar & Bolt/Uber/Waze Launcher:**
+   - `SupportScreen.tsx` & `supportStore.ts`: şəkil yükləmə və səs yazma/oxutma (`<img>`, `<audio controls>`).
+   - `PersonalMessagesScreen.tsx`, `AccountHubScreen.tsx`, `ProfileScreen.tsx`, `chatStore.ts`: `Profil → Mesajlar → Şəxsi mesajlar`.
+   - `externalAppLauncher.ts`, `JobMobilityTransitPanel.tsx`, `DeliveryMapView.tsx`: Bolt, Uber, Waze dərin keçidləri və gələcək partnyor adaptasiyası.
+6. **Yoxlama Nəticələri (v5):**
+   - `npm.cmd run typecheck` (`tsc --noEmit`): 0 xəta
+   - `npm.cmd run lint` (`eslint .`): 0 xəta
+   - `npm.cmd run test` (`vitest run`): **23/23 test faylı, 76/76 test** keçdi (`worklifeV5FeedbackSuite.test.tsx` daxil olmaqla)
+   - `npm.cmd run build` (`vite build`): uğurlu (`dist/`)
+   - `releases/WorkLife-v3-debug.apk`: `4,285,343` bayt · SHA-256 `8370489DF08BDFA04C9A29722E80F9DA835EC93A7F36A1F40F235D5D496594ED`
+   - `releases/WorkLife-v3-release.aab`: `1,841,317` bayt · SHA-256 `997818BDD91379301578BF2FA494FD032CC4BD89932F0091EAFBD1B717797E13`

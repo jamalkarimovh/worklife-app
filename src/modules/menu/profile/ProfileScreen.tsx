@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, LogOut, Star } from 'lucide-react';
+import { CheckCircle2, LogOut, MessageSquare, Star, Truck, X } from 'lucide-react';
 import type { PortalId } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
-import { loadJobs, subscribeWorkLifeState } from '../../../services/worklifeStore.ts';
+import {
+  confirmMaterialReceivedByWorker,
+  loadJobs,
+  loadMarketOrders,
+  subscribeWorkLifeState,
+} from '../../../services/worklifeStore.ts';
 import { copyTextToClipboard } from '../../../shared/utils/clipboard.ts';
 import { useAuth } from '../../auth/AuthModule.tsx';
 import { AvatarActionModal } from './AvatarActionModal.tsx';
@@ -19,12 +24,14 @@ import { SubscriptionPlansCard } from './SubscriptionPlansCard.tsx';
 interface ProfileScreenProps {
   activePortal: PortalId;
   onChangePortal: (portal: PortalId) => void;
+  onOpenPersonalMessages?: () => void;
   onShowToast?: (msg: string) => void;
 }
 
 export function ProfileScreen({
   activePortal,
   onChangePortal,
+  onOpenPersonalMessages,
   onShowToast,
 }: ProfileScreenProps) {
   const { t } = useI18n();
@@ -46,6 +53,7 @@ export function ProfileScreen({
   const [copiedId, setCopiedId] = useState(false);
   const [pendingSubTier, setPendingSubTier] = useState<PendingSubscriptionTarget | null>(null);
   const [jobsVersion, setJobsVersion] = useState(0);
+  const [dismissedOrderIds, setDismissedOrderIds] = useState<string[]>([]);
   const pickersRef = useRef<{ openGallery: () => void; openCamera: () => void } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -62,6 +70,16 @@ export function ProfileScreen({
         (j.selectedWorkerId === account.uid || j.approvedWorkerIds?.includes(account.uid))
     );
   }, [account, jobsVersion]);
+
+  const workerCourierOrders = useMemo(() => {
+    void jobsVersion;
+    return loadMarketOrders().filter(
+      (ord) =>
+        (ord.deliveryMethod !== 'pickup' || Boolean(ord.courierName)) &&
+        !dismissedOrderIds.includes(ord.id) &&
+        ord.status !== 'rejected'
+    );
+  }, [jobsVersion, dismissedOrderIds]);
 
   if (!account) return null;
 
@@ -161,6 +179,109 @@ export function ProfileScreen({
             </div>
           )}
         </div>
+      )}
+
+      {activePortal === 'worker' && workerCourierOrders.length > 0 && (
+        <div
+          data-testid="worker-profile-courier-orders"
+          className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-sky-200 dark:border-sky-800 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+              <Truck className="w-3.5 h-3.5" />
+              <span>Kuryer Təhvil-Təslimi</span>
+            </h3>
+            <span className="text-[11px] font-bold text-slate-400">
+              {workerCourierOrders.length}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {workerCourierOrders.slice(0, 5).map((ord) => {
+              const canConfirm =
+                ord.status === 'courier_delivered' || ord.deliveryMethod === 'pickup';
+              return (
+                <div
+                  key={ord.id}
+                  data-testid={`profile-courier-card-${ord.id}`}
+                  className="p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-xs space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-slate-900 dark:text-white truncate">
+                        Sifariş #{ord.jobNumber} · {ord.courierName || 'Kuryer təyin olunur'}
+                      </p>
+                      <p className="text-[10.5px] text-slate-600 dark:text-slate-300 truncate">
+                        {ord.storeName} · {ord.itemsSummary}
+                      </p>
+                      {(ord.courierVehicleBrand || ord.courierVehiclePlate) && (
+                        <p className="text-[10px] text-slate-500">
+                          {ord.courierVehicleBrand || 'Avtomobil'}{' '}
+                          {ord.courierVehiclePlate ? `(${ord.courierVehiclePlate})` : ''}
+                        </p>
+                      )}
+                    </div>
+                    {ord.status === 'delivered' && (
+                      <button
+                        type="button"
+                        data-testid={`dismiss-profile-order-${ord.id}`}
+                        aria-label="Kuryer kartını bağla"
+                        onClick={() =>
+                          setDismissedOrderIds((prev) =>
+                            prev.includes(ord.id) ? prev : [...prev, ord.id]
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {ord.status === 'delivered' ? (
+                    <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Mal təhvil alındı · Marketə bildiriş göndərildi</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`profile-confirm-received-${ord.id}`}
+                      disabled={!canConfirm}
+                      onClick={() => {
+                        if (!canConfirm) return;
+                        confirmMaterialReceivedByWorker(ord.id, account.uid);
+                        setJobsVersion((v) => v + 1);
+                        notify('Mal təhvil alındı! Marketə bildiriş göndərildi.');
+                      }}
+                      className={`w-full min-h-9 rounded-xl text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 ${
+                        canConfirm
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Malı təhvil aldım</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {onOpenPersonalMessages && (
+        <button
+          type="button"
+          data-testid="profile-personal-messages-btn"
+          onClick={onOpenPersonalMessages}
+          className="w-full p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 cursor-pointer"
+        >
+          <span className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+            <MessageSquare className="w-4 h-4 text-emerald-600" />
+            <span>Mesajlar · {t('acc.personalMessages')}</span>
+          </span>
+          <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">Aç →</span>
+        </button>
       )}
 
       <PersonalDetailsForm

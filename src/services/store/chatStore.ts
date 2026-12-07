@@ -1,9 +1,14 @@
 import type { PortalId } from '../../core/countryConfig.ts';
 import { recordAuditEvent, sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
-import { CHAT_THREADS_KEY, notifyStateChange } from './eventBus.ts';
+import { CHAT_THREADS_KEY, PERSONAL_MESSAGES_KEY, notifyStateChange } from './eventBus.ts';
 import { sendMaterialOrderMessage } from './marketStore.ts';
-import type { JobListing, MaterialOrder } from './types.ts';
+import type {
+  JobListing,
+  MaterialOrder,
+  PersonalDirectMessage,
+  PersonalDirectThread,
+} from './types.ts';
 
 export type ChatSenderRole = 'employer' | 'worker' | 'market' | 'delivery' | 'company';
 
@@ -233,4 +238,103 @@ export function sendUnifiedChatMessage(params: {
     text: params.text,
   });
   return res.ok;
+}
+
+const DEFAULT_PERSONAL_THREADS: PersonalDirectThread[] = [
+  {
+    id: 'dm_elvin_usta',
+    peerId: 'peer_elvin',
+    peerName: 'Elvin Qasımov (Elektrik Usta)',
+    peerRoleLabel: 'Usta · ID WL-20411',
+    updatedAtIso: '2026-12-07T10:15:00.000Z',
+    lastTime: '10:15',
+    messages: [
+      {
+        id: 'dm_init_1',
+        senderId: 'peer_elvin',
+        senderName: 'Elvin Qasımov',
+        text: 'Salam! Sifariş üzrə material siyahısını profil bölməsindən göndərmişəm.',
+        createdAtIso: '2026-12-07T10:15:00.000Z',
+        time: '10:15',
+      },
+    ],
+  },
+  {
+    id: 'dm_rashad_kuryer',
+    peerId: 'peer_rashad',
+    peerName: 'Rəşad Əliyev (Kuryer)',
+    peerRoleLabel: 'Kuryer · 99-WL-405',
+    updatedAtIso: '2026-12-07T11:02:00.000Z',
+    lastTime: '11:02',
+    messages: [
+      {
+        id: 'dm_init_2',
+        senderId: 'peer_rashad',
+        senderName: 'Rəşad Əliyev',
+        text: 'Marketdən bağlamanı təhvil aldım, 10 dəqiqəyə çatdırıram.',
+        createdAtIso: '2026-12-07T11:02:00.000Z',
+        time: '11:02',
+      },
+    ],
+  },
+];
+
+export function loadPersonalMessageThreads(): PersonalDirectThread[] {
+  const stored = storageGet<unknown>(PERSONAL_MESSAGES_KEY, null);
+  return Array.isArray(stored) && stored.length > 0
+    ? (stored as PersonalDirectThread[])
+    : DEFAULT_PERSONAL_THREADS;
+}
+
+export function sendPersonalDirectMessage(params: {
+  threadId: string;
+  senderUid: string;
+  senderName: string;
+  text: string;
+  peerNameIfNew?: string;
+  peerRoleIfNew?: string;
+}): PersonalDirectThread[] {
+  const clean = sanitizeText(params.text, 500);
+  if (!clean) return loadPersonalMessageThreads();
+
+  const current = loadPersonalMessageThreads();
+  const nowIso = new Date().toISOString();
+  const time = new Date().toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' });
+  const msg: PersonalDirectMessage = {
+    id: `dm_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    senderId: params.senderUid,
+    senderName: sanitizeText(params.senderName, 80),
+    text: clean,
+    createdAtIso: nowIso,
+    time,
+  };
+
+  const exists = current.some((th) => th.id === params.threadId);
+  const updated: PersonalDirectThread[] = exists
+    ? current.map((th) =>
+        th.id === params.threadId
+          ? {
+              ...th,
+              updatedAtIso: nowIso,
+              lastTime: time,
+              messages: [...th.messages, msg].slice(-60),
+            }
+          : th
+      )
+    : [
+        {
+          id: params.threadId,
+          peerId: `peer_${params.threadId}`,
+          peerName: sanitizeText(params.peerNameIfNew || 'Yeni İstifadəçi', 80),
+          peerRoleLabel: sanitizeText(params.peerRoleIfNew || 'WorkLife İstifadəçi', 60),
+          updatedAtIso: nowIso,
+          lastTime: time,
+          messages: [msg],
+        },
+        ...current,
+      ];
+
+  storageSet(PERSONAL_MESSAGES_KEY, updated);
+  notifyStateChange();
+  return updated;
 }

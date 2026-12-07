@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bus, Car, Check, Copy, TrainFront } from 'lucide-react';
+import { Bus, Car, Check, Copy, Navigation, TrainFront } from 'lucide-react';
 import type { Coordinates } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import {
-  buildBoltDeepLink,
-  buildBoltNativeIntentUri,
-  buildUberUniversalLink,
+  buildExternalAppLaunchPayload,
+  launchExternalTransportApp,
+} from '../../../services/externalAppLauncher.ts';
+import {
   estimateRideFare,
   getTransitRoutesForDestination,
-  openExternalNavigationLink,
 } from '../../../services/mobilityService.ts';
 import { copyTextToClipboard } from '../../../shared/utils/clipboard.ts';
 
@@ -37,9 +37,9 @@ export function JobMobilityTransitPanel({
     };
   }, []);
 
-  const boltUrl = buildBoltDeepLink(workerOrigin, jobCoords);
-  const boltIntentUri = buildBoltNativeIntentUri(workerOrigin, jobCoords);
-  const uberUrl = buildUberUniversalLink(workerOrigin, jobCoords, jobTitle);
+  const boltPayload = buildExternalAppLaunchPayload('bolt', workerOrigin, jobCoords, jobTitle);
+  const uberPayload = buildExternalAppLaunchPayload('uber', workerOrigin, jobCoords, jobTitle);
+  const wazePayload = buildExternalAppLaunchPayload('waze', workerOrigin, jobCoords, jobTitle);
   const transitRoutes = useMemo(
     () => getTransitRoutesForDestination(jobNumber, distanceKm, locale, 'AZ'),
     [distanceKm, jobNumber, locale]
@@ -53,16 +53,17 @@ export function JobMobilityTransitPanel({
       if (timerRef.current) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => setCopiedBolt(false), 3000);
     }
-    openExternalNavigationLink(e, boltIntentUri, boltUrl);
+    launchExternalTransportApp(e, boltPayload, 'worker');
   };
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-1.5">
         <a
-          href={boltUrl}
+          href={boltPayload.webUrl}
           target="_blank"
           rel="noreferrer"
+          data-testid="external-launch-bolt"
           onClick={(e) => void handleBoltClick(e)}
           className="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white space-y-0.5 transition-colors cursor-pointer block"
         >
@@ -71,7 +72,7 @@ export function JobMobilityTransitPanel({
               <Car className="w-3.5 h-3.5" />
               <span>{t('map.boltBtn')}</span>
             </span>
-            <span className="font-mono">~{estimateRideFare(distanceKm, 0.95)} ₼</span>
+            <span className="font-mono text-[11px]">~{estimateRideFare(distanceKm, 0.95)} ₼</span>
           </div>
           <p className="text-[10px] text-emerald-100 flex items-center gap-1 truncate">
             {copiedBolt ? <Check className="w-3 h-3 shrink-0" /> : <Copy className="w-3 h-3 shrink-0" />}
@@ -80,9 +81,11 @@ export function JobMobilityTransitPanel({
         </a>
 
         <a
-          href={uberUrl}
+          href={uberPayload.webUrl}
           target="_blank"
           rel="noreferrer"
+          data-testid="external-launch-uber"
+          onClick={(e) => launchExternalTransportApp(e, uberPayload, 'worker')}
           className="p-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white space-y-0.5 transition-colors cursor-pointer block"
         >
           <div className="flex items-center justify-between text-xs font-extrabold">
@@ -90,9 +93,27 @@ export function JobMobilityTransitPanel({
               <Car className="w-3.5 h-3.5" />
               <span>{t('map.uberBtn')}</span>
             </span>
-            <span className="font-mono">~{estimateRideFare(distanceKm, 1.05)} ₼</span>
+            <span className="font-mono text-[11px]">~{estimateRideFare(distanceKm, 1.05)} ₼</span>
           </div>
           <p className="text-[10px] text-slate-300 truncate">{t('map.uberSub')}</p>
+        </a>
+
+        <a
+          href={wazePayload.webUrl}
+          target="_blank"
+          rel="noreferrer"
+          data-testid="external-launch-waze"
+          onClick={(e) => launchExternalTransportApp(e, wazePayload, 'worker')}
+          className="p-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white space-y-0.5 transition-colors cursor-pointer block"
+        >
+          <div className="flex items-center justify-between text-xs font-extrabold">
+            <span className="inline-flex items-center gap-1">
+              <Navigation className="w-3.5 h-3.5" />
+              <span>{t('deliv.openWaze')}</span>
+            </span>
+            <span className="font-mono text-[10px]">{distanceKm} km</span>
+          </div>
+          <p className="text-[10px] text-sky-100 truncate">GPS marşrut</p>
         </a>
       </div>
 

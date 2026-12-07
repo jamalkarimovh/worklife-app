@@ -97,16 +97,18 @@ export function WorkerMaterialOrdersList({
                       ? 'Özüm götürəcəm'
                       : `Kuryer: ${ord.courierName || 'Gözlənilir'}`}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200">
                     {ord.status === 'delivered'
                       ? 'Təhvil alındı'
                       : ord.status === 'courier_delivered'
-                        ? 'Kuryer təhvil verdi'
-                        : ord.status === 'dispatched'
-                          ? 'Yoldadır'
-                          : ord.status === 'rejected'
-                            ? 'İmtina edildi'
-                            : 'Hazırlanır'}
+                        ? 'Kuryer ustaya təhvil verdi'
+                        : ord.status === 'dispatched' && ord.courierPickedUpAtIso
+                          ? 'Kuryer malı götürdü · Yolda'
+                          : ord.status === 'dispatched'
+                            ? 'Yoldadır'
+                            : ord.status === 'rejected'
+                              ? 'İmtina edildi'
+                              : 'Hazırlanır'}
                   </span>
                 </div>
 
@@ -114,7 +116,9 @@ export function WorkerMaterialOrdersList({
                   <div className="space-y-1">
                     {waitingCourierHandover && (
                       <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                        Kuryer “Təhvil verdim” təsdiqi verdikdən sonra aktivləşəcək
+                        {ord.courierPickedUpAtIso
+                          ? 'Kuryer malı marketdən götürdü · Çatdırıb “Təhvil verdim” basdıqdan sonra aktivləşəcək'
+                          : 'Kuryer malı təhvil verib təsdiqlədikdən sonra aktivləşəcək'}
                       </p>
                     )}
                     <button
@@ -129,7 +133,7 @@ export function WorkerMaterialOrdersList({
                       }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{t('map.confirmMaterialReceived')}</span>
+                      <span>Malı təhvil aldım</span>
                     </button>
                   </div>
                 )}

@@ -1,4 +1,4 @@
-import { MapPin, Navigation, PhoneCall, Truck } from 'lucide-react';
+import { CheckCircle2, MapPin, Navigation, PhoneCall, Truck } from 'lucide-react';
 import { QrCodeSvg } from '../../../components/ui/QrTools.tsx';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../../services/mobilityService.ts';
@@ -45,19 +45,61 @@ export function CourierTrackingModal({
             const distToJobKm = calculateDistanceKm(courierCoords, jobCoords);
             const workerTel = buildSafeTelHref(ord.workerPhone);
             const qrVal = ord.courierQrCode || 'WL-KURYER-2026';
+            const statusText =
+              ord.status === 'delivered'
+                ? 'Usta təhvil aldı'
+                : ord.status === 'courier_delivered'
+                  ? 'Kuryer ustaya təhvil verdi'
+                  : ord.courierPickedUpAtIso
+                    ? 'Kuryer malı götürdü · Yolda'
+                    : 'Marketdə təhvil gözləyir';
+            const progressPct =
+              ord.status === 'delivered'
+                ? 100
+                : ord.status === 'courier_delivered'
+                  ? 90
+                  : ord.courierPickedUpAtIso
+                    ? 60
+                    : 25;
 
             return (
               <div
                 key={ord.id}
+                data-testid={`tracking-order-card-${ord.id}`}
                 className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                     Sifariş #{ord.jobNumber} · {ord.totalAmount} ₼
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-bold">
-                    QR: {qrVal}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 text-[10px] font-extrabold">
+                      {statusText}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-bold">
+                      QR: {qrVal}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-500 via-sky-500 to-emerald-500 transition-all"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
+                    <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="w-3 h-3" /> Market
+                    </span>
+                    <span className={ord.courierPickedUpAtIso ? 'text-sky-700 dark:text-sky-300' : ''}>
+                      Kuryer götürdü
+                    </span>
+                    <span className={ord.status === 'delivered' ? 'text-emerald-700 dark:text-emerald-300' : ''}>
+                      Usta təsdiqi
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-3 p-2 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700">

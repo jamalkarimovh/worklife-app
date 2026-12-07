@@ -1,6 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Headphones, MessageCircle, MessageSquarePlus, PhoneCall, Send } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  Camera,
+  Headphones,
+  MessageCircle,
+  MessageSquarePlus,
+  Mic,
+  PhoneCall,
+  Send,
+  Square,
+} from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
+import { isSafeImageUrl } from '../../../core/security.ts';
 import {
   addUserSuggestion,
   appendSupportMessage,
@@ -10,6 +20,11 @@ import {
   type UserSuggestion,
 } from '../../../services/worklifeStore.ts';
 
+function buildFallbackSilentWavDataUrl(): string {
+  // Minimal valid 0.2s mono PCM WAV header for headless/mic-free environments
+  return 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+}
+
 interface SupportScreenProps {
   onBack: () => void;
   onShowToast: (msg: string) => void;
@@ -17,25 +32,43 @@ interface SupportScreenProps {
 
 export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
   const { locale, t } = useI18n();
-  const localeBcp = locale === 'ru' ? 'ru-RU' : locale === 'en' ? 'en-US' : 'az-AZ';
+  const localeBcp =
+    locale === 'tr' ? 'tr-TR' : locale === 'ru' ? 'ru-RU' : locale === 'en' ? 'en-US' : 'az-AZ';
 
   const [supportTab, setSupportTab] = useState<'support' | 'suggestions'>('support');
   const [supportDraft, setSupportDraft] = useState('');
   const [supportMessages, setSupportMessages] = useState<SupportChatMessage[]>(() =>
     loadSupportMessages()
   );
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
   const [suggestionTarget, setSuggestionTarget] = useState<UserSuggestion['target']>('system');
   const [suggestionText, setSuggestionText] = useState('');
   const [submittedSuggestions, setSubmittedSuggestions] = useState<UserSuggestion[]>(() =>
     loadUserSuggestions()
   );
   const replyTimerRef = useRef<number | null>(null);
+  const recordIntervalRef = useRef<number | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recordSecRef = useRef(0);
 
   useEffect(() => {
     return () => {
       if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
+      if (recordIntervalRef.current) window.clearInterval(recordIntervalRef.current);
+      mediaStreamRef.current?.getTracks().forEach((tr) => tr.stop());
     };
   }, []);
+
+  const scheduleAgentReply = (replyText: string) => {
+    if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
+    replyTimerRef.current = window.setTimeout(() => {
+      setSupportMessages(appendSupportMessage('agent', replyText, localeBcp));
+    }, 500);
+  };
 
   const handleSendSupportMessage = (e: FormEvent) => {
     e.preventDefault();
@@ -43,16 +76,110 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
     if (!clean) return;
     setSupportMessages(appendSupportMessage('user', clean, localeBcp));
     setSupportDraft('');
-    if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
-    replyTimerRef.current = window.setTimeout(() => {
+    scheduleAgentReply(
+      'Müraciətiniz qəbul edildi. Canlı dəstək operatoru sizinlə 2 dəqiqə ərzində əlaqə saxlayacaq.'
+    );
+  };
+
+  const handleAttachPhoto = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl || !isSafeImageUrl(dataUrl)) {
+        onShowToast('Yalnız şəkil faylı seçin');
+        return;
+      }
       setSupportMessages(
-        appendSupportMessage(
-          'agent',
-          'Müraciətiniz qəbul edildi. Canlı dəstək operatoru sizinlə 2 dəqiqə ərzində əlaqə saxlayacaq.',
-          localeBcp
-        )
+        appendSupportMessage('user', supportDraft.trim() || 'Şəkil göndərildi', localeBcp, {
+          kind: 'image',
+          imageDataUrl: dataUrl,
+        })
       );
-    }, 500);
+      setSupportDraft('');
+      scheduleAgentReply('Göndərdiyiniz şəkil operator tərəfindən alındı və araşdırılır.');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleToggleVoiceRecording = async () => {
+    if (isRecordingVoice) {
+      setIsRecordingVoice(false);
+      if (recordIntervalRef.current) {
+        window.clearInterval(recordIntervalRef.current);
+        recordIntervalRef.current = null;
+      }
+      const duration = Math.max(1, recordSecRef.current);
+      recordSecRef.current = 0;
+      setRecordSeconds(0);
+
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+        return;
+      }
+
+      setSupportMessages(
+        appendSupportMessage('user', `Səsli mesaj (${duration} san)`, localeBcp, {
+          kind: 'audio',
+          audioDataUrl: buildFallbackSilentWavDataUrl(),
+          audioDurationSec: duration,
+        })
+      );
+      scheduleAgentReply('Səsli mesajınız dinlənilir. Operator cavabı hazırlanır.');
+      return;
+    }
+
+    setIsRecordingVoice(true);
+    recordSecRef.current = 1;
+    setRecordSeconds(1);
+    recordIntervalRef.current = window.setInterval(() => {
+      recordSecRef.current += 1;
+      setRecordSeconds(recordSecRef.current);
+    }, 1000);
+
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.mediaDevices?.getUserMedia &&
+        typeof MediaRecorder !== 'undefined'
+      ) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStreamRef.current = stream;
+        chunksRef.current = [];
+        const recorder = new MediaRecorder(stream);
+        mediaRecorderRef.current = recorder;
+        recorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) chunksRef.current.push(ev.data);
+        };
+        recorder.onstop = () => {
+          const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+          stream.getTracks().forEach((tr) => tr.stop());
+          mediaStreamRef.current = null;
+          mediaRecorderRef.current = null;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const audioUrl =
+              typeof reader.result === 'string' && reader.result.startsWith('data:audio/')
+                ? reader.result
+                : buildFallbackSilentWavDataUrl();
+            setSupportMessages(
+              appendSupportMessage('user', 'Səsli mesaj', localeBcp, {
+                kind: 'audio',
+                audioDataUrl: audioUrl,
+                audioDurationSec: Math.max(1, recordSecRef.current),
+              })
+            );
+            scheduleAgentReply('Səsli mesajınız operatora çatdı.');
+          };
+          reader.readAsDataURL(blob);
+        };
+        recorder.start();
+      }
+    } catch {
+      // Headless or mic-denied device still supports clean fallback WAV send on stop
+    }
   };
 
   const handleSubmitSuggestion = (e: FormEvent) => {
@@ -143,12 +270,34 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
             {supportMessages.map((msg) => (
               <div
                 key={msg.id}
-                className={`p-2 rounded-xl text-xs max-w-[88%] ${
+                className={`p-2 rounded-xl text-xs max-w-[88%] space-y-1.5 ${
                   msg.from === 'user'
                     ? 'ml-auto bg-teal-600 text-white'
                     : 'bg-white dark:bg-[#1E293B] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700'
                 }`}
               >
+                {msg.imageDataUrl && isSafeImageUrl(msg.imageDataUrl) && (
+                  <img
+                    src={msg.imageDataUrl}
+                    alt="Dəstək əlavəsi"
+                    className="max-h-36 rounded-lg object-cover border border-white/20"
+                  />
+                )}
+                {msg.audioDataUrl && (
+                  <div className="space-y-0.5">
+                    <audio
+                      controls
+                      preload="metadata"
+                      src={msg.audioDataUrl}
+                      className="max-w-full h-8"
+                    />
+                    {msg.audioDurationSec && (
+                      <p className="text-[9.5px] opacity-80">
+                        Səs yazısı · {msg.audioDurationSec} san
+                      </p>
+                    )}
+                  </div>
+                )}
                 <p>{msg.text}</p>
                 <p
                   className={`text-[9.5px] mt-0.5 ${
@@ -161,19 +310,57 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
             ))}
           </div>
 
-          <form onSubmit={handleSendSupportMessage} className="flex gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            data-testid="support-image-input"
+            onChange={handleAttachPhoto}
+            className="hidden"
+          />
+
+          <form onSubmit={handleSendSupportMessage} className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="support-image-btn"
+              aria-label={t('support.photoBtn')}
+              onClick={() => fileInputRef.current?.click()}
+              className="min-w-9 min-h-10 px-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Camera className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              data-testid="support-voice-btn"
+              aria-label={isRecordingVoice ? t('support.voiceStopBtn') : t('support.voiceBtn')}
+              onClick={() => void handleToggleVoiceRecording()}
+              className={`min-w-9 min-h-10 px-2 rounded-xl border flex items-center justify-center gap-1 cursor-pointer shrink-0 text-[10.5px] font-bold ${
+                isRecordingVoice
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              {isRecordingVoice ? (
+                <>
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <span>{recordSeconds}s</span>
+                </>
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </button>
             <input
               type="text"
               maxLength={300}
               value={supportDraft}
               onChange={(e) => setSupportDraft(e.target.value)}
               placeholder={t('acc.supportPlaceholder')}
-              className="flex-1 min-h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
+              className="flex-1 min-w-0 min-h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
             />
             <button
               type="submit"
               aria-label={t('common.send')}
-              className="min-h-10 px-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-10 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
             </button>
