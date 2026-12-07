@@ -401,6 +401,7 @@ export function WorkerMapView({
       {activeEntry && isOnline && (
         <div className="px-3 space-y-2.5">
           {activeRoadRoute &&
+            !activeEntry.job.workerArrivedAtIso &&
             closedRouteKey !== `${activeEntry.job.id}:${travelMode}` && (
             <div
               data-testid="worker-az-route-panel"

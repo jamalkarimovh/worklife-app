@@ -495,6 +495,10 @@ export const azTranslations = {
   'courier.menuNotifsTitle': 'Şəxsi Kuryer Bildirişlərim',
   'courier.menuNoActive': 'Hazırda aktiv çağırış və ya çatdırılma yoxdur',
   'courier.menuNoHistory': 'Hələ tamamlanmış çatdırılma yoxdur',
+  'mkt.rejectContactBtn': 'Əlaqədən imtina et',
+  'mkt.contactRejectedToast': 'Əlaqədən imtina edildi və bildiriş silindi',
+  'mkt.acceptedContactsTitle': 'Qəbul Edilmiş Usta Əlaqələri',
+  'mkt.acceptedContactsDesc': 'Əlaqəsi qəbul edilmiş ustanın məlumatları və iş ünvanı',
 } as const;
 
 export type TranslationKey = keyof typeof azTranslations;

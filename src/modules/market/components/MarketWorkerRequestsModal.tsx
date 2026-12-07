@@ -1,9 +1,10 @@
-import { CheckCircle2, MapPin, PhoneCall, Star, Store, Wrench } from 'lucide-react';
+import { CheckCircle2, MapPin, PhoneCall, Star, Store, Wrench, XCircle } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
   advanceMaterialOrderStatus,
+  rejectMaterialOrder,
   type MaterialOrder,
 } from '../../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../../shared/components/AvatarBadge.tsx';
@@ -119,8 +120,25 @@ export function MarketWorkerRequestsModal({
                   {ord.itemsSummary}
                 </p>
 
-                {/* Bottom-right Accept Contact action */}
-                <div className="flex items-center justify-end pt-0.5">
+                {/* Bottom-right Reject / Accept Contact actions */}
+                <div className="flex items-center justify-end gap-2 pt-0.5 flex-wrap">
+                  <button
+                    type="button"
+                    data-testid={`market-reject-contact-btn-${ord.id}`}
+                    onClick={() => {
+                      const next = rejectMaterialOrder(
+                        ord.id,
+                        'market',
+                        'Market əlaqədən imtina etdi.'
+                      );
+                      onOrdersUpdated(next);
+                      onShowToast(t('mkt.contactRejectedToast'));
+                    }}
+                    className="min-h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 hover:bg-rose-100 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>{t('mkt.rejectContactBtn')}</span>
+                  </button>
                   <button
                     type="button"
                     data-testid={`market-accept-contact-btn-${ord.id}`}

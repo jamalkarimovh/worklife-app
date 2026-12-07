@@ -30,6 +30,22 @@ export function createEmployerJobPinIcon(
   });
 }
 
+export function createApprovedWorkerPinIcon(
+  workerName: string,
+  jobNumber: number,
+  arrived: boolean
+): L.DivIcon {
+  const shortName = escapeHtml((workerName || 'Usta').split(' ')[0]);
+  const bg = arrived ? '#059669' : '#0D9488';
+  const badge = arrived ? 'Çatdı' : `#${jobNumber}`;
+  return L.divIcon({
+    className: 'wl-approved-worker-pin',
+    html: `<div style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:9999px;background:${bg};color:#fff;font-weight:800;font-size:11px;border:2px solid #FEF08A;box-shadow:0 4px 12px rgba(13,148,136,0.45);white-space:nowrap;">🔧 ${shortName} · ${badge}</div>`,
+    iconSize: [130, 28],
+    iconAnchor: [65, 14],
+  });
+}
+
 export function createWorkerJobPinIcon(params: {
   isCancelled: boolean;
   isSelected: boolean;

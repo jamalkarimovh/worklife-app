@@ -145,73 +145,77 @@ export function WorkerJobSheet({
 
       {isApprovedForMe && !isEmployerView && (
         <div className="space-y-3 pt-1">
-          <button
-            type="button"
-            data-testid={`worker-go-to-address-btn-${job.id}`}
-            onClick={() => {
-              setShowNavOptions((v) => !v);
-              onNavigateToAddress?.(job);
-            }}
-            className="w-full min-h-10 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-          >
-            <Navigation className="w-4 h-4 shrink-0" />
-            <span>{t('worker.goToAddressBtn')}</span>
-          </button>
-
-          {showNavOptions && (() => {
-            const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${workerOrigin.lat.toFixed(5)},${workerOrigin.lng.toFixed(5)}&destination=${job.exactCoords.lat.toFixed(5)},${job.exactCoords.lng.toFixed(5)}&travelmode=driving`;
-            const wazeNav = buildExternalAppLaunchPayload('waze', workerOrigin, job.exactCoords, job.exactAddressNote);
-            const boltNav = buildExternalAppLaunchPayload('bolt', workerOrigin, job.exactCoords, job.exactAddressNote);
-            return (
-              <div
-                data-testid={`worker-navigation-options-${job.id}`}
-                className="p-2.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-2"
+          {!job.workerArrivedAtIso && (
+            <>
+              <button
+                type="button"
+                data-testid={`worker-go-to-address-btn-${job.id}`}
+                onClick={() => {
+                  setShowNavOptions((v) => !v);
+                  onNavigateToAddress?.(job);
+                }}
+                className="w-full min-h-10 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
               >
-                <p className="text-[11px] font-bold text-teal-900 dark:text-teal-200">
-                  {job.exactAddressNote} ({job.exactCoords.lat.toFixed(4)}, {job.exactCoords.lng.toFixed(4)})
-                </p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <a
-                    href={gmapsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="min-h-8 px-2 rounded-lg bg-teal-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>{t('worker.openGoogleMaps')}</span>
-                  </a>
-                  <a
-                    href={wazeNav.webUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => launchExternalTransportApp(e, wazeNav, currentWorkerUid)}
-                    className="min-h-8 px-2 rounded-lg bg-sky-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
-                  >
-                    <Navigation className="w-3 h-3" />
-                    <span>{t('deliv.openWaze')}</span>
-                  </a>
-                  <a
-                    href={boltNav.webUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => launchExternalTransportApp(e, boltNav, currentWorkerUid)}
-                    className="min-h-8 px-2 rounded-lg bg-emerald-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
-                  >
-                    <Navigation className="w-3 h-3" />
-                    <span>{t('map.boltBtn')}</span>
-                  </a>
-                </div>
-              </div>
-            );
-          })()}
+                <Navigation className="w-4 h-4 shrink-0" />
+                <span>{t('worker.goToAddressBtn')}</span>
+              </button>
 
-          <JobMobilityTransitPanel
-            workerOrigin={workerOrigin}
-            jobCoords={job.exactCoords}
-            jobNumber={job.jobNumber}
-            jobTitle={job.title}
-            distanceKm={distanceKm}
-          />
+              {showNavOptions && (() => {
+                const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${workerOrigin.lat.toFixed(5)},${workerOrigin.lng.toFixed(5)}&destination=${job.exactCoords.lat.toFixed(5)},${job.exactCoords.lng.toFixed(5)}&travelmode=driving`;
+                const wazeNav = buildExternalAppLaunchPayload('waze', workerOrigin, job.exactCoords, job.exactAddressNote);
+                const boltNav = buildExternalAppLaunchPayload('bolt', workerOrigin, job.exactCoords, job.exactAddressNote);
+                return (
+                  <div
+                    data-testid={`worker-navigation-options-${job.id}`}
+                    className="p-2.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 space-y-2"
+                  >
+                    <p className="text-[11px] font-bold text-teal-900 dark:text-teal-200">
+                      {job.exactAddressNote} ({job.exactCoords.lat.toFixed(4)}, {job.exactCoords.lng.toFixed(4)})
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <a
+                        href={gmapsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="min-h-8 px-2 rounded-lg bg-teal-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>{t('worker.openGoogleMaps')}</span>
+                      </a>
+                      <a
+                        href={wazeNav.webUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => launchExternalTransportApp(e, wazeNav, currentWorkerUid)}
+                        className="min-h-8 px-2 rounded-lg bg-sky-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
+                      >
+                        <Navigation className="w-3 h-3" />
+                        <span>{t('deliv.openWaze')}</span>
+                      </a>
+                      <a
+                        href={boltNav.webUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => launchExternalTransportApp(e, boltNav, currentWorkerUid)}
+                        className="min-h-8 px-2 rounded-lg bg-emerald-600 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1"
+                      >
+                        <Navigation className="w-3 h-3" />
+                        <span>{t('map.boltBtn')}</span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <JobMobilityTransitPanel
+                workerOrigin={workerOrigin}
+                jobCoords={job.exactCoords}
+                jobNumber={job.jobNumber}
+                jobTitle={job.title}
+                distanceKm={distanceKm}
+              />
+            </>
+          )}
 
           <button
             type="button"

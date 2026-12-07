@@ -19,6 +19,7 @@ export interface WorkerReservation {
   bio?: string;
   portfolioTitles?: string[];
   maskedProxy: string;
+  workerCoords?: Coordinates;
   status: 'pending' | 'approved' | 'rejected';
   reservedAtIso: string;
 }

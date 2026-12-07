@@ -54,6 +54,7 @@ import { useLeafletMap } from './hooks/useLeafletMap.ts';
 import { useLiveGeolocation } from './hooks/useLiveGeolocation.ts';
 import { useRoadRoutes } from './hooks/useRoadRoutes.ts';
 import {
+  createApprovedWorkerPinIcon,
   createCalloutStorePinIcon,
   createCourierLivePinIcon,
   createDeliveryEndpointPinIcon,
@@ -85,12 +86,53 @@ interface CustomWorkLifeMapProps {
   onShowToast: (msg: string) => void;
 }
 
+export interface EmployerApprovedWorkerMarker {
+  jobId: string;
+  jobNumber: number;
+  workerId: string;
+  workerName: string;
+  coords: Coordinates;
+  arrived: boolean;
+}
+
+export function getEmployerApprovedWorkerMarkers(
+  employerJobs: JobListing[],
+  fallbackPeerPosition?: Coordinates
+): EmployerApprovedWorkerMarker[] {
+  const markers: EmployerApprovedWorkerMarker[] = [];
+  for (const job of employerJobs) {
+    if (job.status !== 'assigned') continue;
+    const approvedIds = new Set<string>([
+      ...(job.selectedWorkerId ? [job.selectedWorkerId] : []),
+      ...(job.approvedWorkerIds ?? []),
+    ]);
+    const approvedReservations = job.reservations.filter(
+      (r) => r.status === 'approved' || approvedIds.has(r.workerId)
+    );
+    const arrived = Boolean(job.workerArrivedAtIso);
+    for (const res of approvedReservations) {
+      markers.push({
+        jobId: job.id,
+        jobNumber: job.jobNumber,
+        workerId: res.workerId,
+        workerName: res.workerName,
+        coords: arrived
+          ? job.exactCoords
+          : (res.workerCoords ?? fallbackPeerPosition ?? job.approxCoords),
+        arrived,
+      });
+    }
+  }
+  return markers;
+}
+
 export function CustomWorkLifeMap({
   persistenceScope = 'main',
   activePortal,
   jobs,
   selectedProfession,
   defaultPosition,
+  peerPosition,
   focusedMarketOrderId,
   externalPendingDraft,
   externalPickingBoltLocation,
@@ -314,6 +356,18 @@ export function CustomWorkLifeMap({
     layers.couriersLayer.clearLayers();
 
     if (isEmployer) {
+      const approvedMarkers = getEmployerApprovedWorkerMarkers(employerMyJobs, peerPosition);
+      if (approvedMarkers.length > 0) {
+        // After Employer approves a worker, show ONLY approved worker location(s) on Employer's map
+        for (const wm of approvedMarkers) {
+          L.marker([wm.coords.lat, wm.coords.lng], {
+            icon: createApprovedWorkerPinIcon(wm.workerName, wm.jobNumber, wm.arrived),
+            zIndexOffset: 650,
+          }).addTo(layers.jobsLayer);
+        }
+        return;
+      }
+
       for (const job of employerMyJobs) {
         if (job.status !== 'open' || job.removedFromPublicMap) continue;
         L.marker([job.exactCoords.lat, job.exactCoords.lng], {
@@ -534,6 +588,7 @@ export function CustomWorkLifeMap({
     marketOrders,
     marketPromos,
     onShowToast,
+    peerPosition,
     selectedJobId,
     selectedMarketWorkerOrderId,
     selectedStoreId,
@@ -928,6 +983,7 @@ export function CustomWorkLifeMap({
           email,
           bio: `${t(`prof.${job.professionId}`)} sahəsi üzrə peşəkar xidmət.`,
           maskedProxy: `WL-WRK-${currentUid.slice(-4).toUpperCase()}`,
+          workerCoords: userPos,
         });
         onJobsChanged(updated);
         onShowToast(t('map.reservedWaiting'));

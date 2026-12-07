@@ -495,4 +495,8 @@ export const enTranslations: Record<TranslationKey, string> = {
   'courier.menuNotifsTitle': 'My Personal Courier Notifications',
   'courier.menuNoActive': 'No active callouts or deliveries right now',
   'courier.menuNoHistory': 'No completed deliveries yet',
+  'mkt.rejectContactBtn': 'Decline contact',
+  'mkt.contactRejectedToast': 'Contact declined and notification removed',
+  'mkt.acceptedContactsTitle': 'Accepted Specialist Contacts',
+  'mkt.acceptedContactsDesc': 'Specialist details and job address preserved in Market Menu',
 };

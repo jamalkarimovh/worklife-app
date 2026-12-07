@@ -28,6 +28,7 @@ import {
   dispatchMaterialOrderToCourier,
   getTodayMarketAcceptedCount,
   loadPersonalCouriers,
+  rejectMaterialOrder,
   sendMaterialOrderMessage,
   toggleMarketPromotion,
   type CourierCallout,
@@ -579,7 +580,29 @@ export function MarketMapView({
             </form>
 
             {selectedWorkerOrder.status === 'requested' && (
-              <div className="flex justify-end">
+              <div className="flex items-center justify-end gap-2 flex-wrap">
+                <button
+                  type="button"
+                  data-testid="market-reject-worker-order-btn"
+                  onClick={() => {
+                    const rejectedId = selectedWorkerOrder.id;
+                    const updated = rejectMaterialOrder(
+                      rejectedId,
+                      'market',
+                      'Market əlaqədən imtina etdi.'
+                    );
+                    setDismissedNotifIds((prev) =>
+                      prev.includes(rejectedId) ? prev : [...prev, rejectedId]
+                    );
+                    onOrdersUpdated(updated);
+                    onCloseSelectedWorkerOrder();
+                    onShowToast(t('mkt.contactRejectedToast'));
+                  }}
+                  className="min-h-10 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 hover:bg-rose-100 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <XCircle className="w-4 h-4" />
+                  <span>{t('mkt.rejectContactBtn')}</span>
+                </button>
                 <button
                   type="button"
                   data-testid="market-approve-worker-order-btn"

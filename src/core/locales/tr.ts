@@ -496,4 +496,8 @@ export const trTranslations: Record<TranslationKey, string> = {
   'courier.menuNotifsTitle': 'Kişisel Kurye Bildirimlerim',
   'courier.menuNoActive': 'Şu anda aktif çağrı veya teslimat yok',
   'courier.menuNoHistory': 'Henüz tamamlanan teslimat yok',
+  'mkt.rejectContactBtn': 'İletişimi reddet',
+  'mkt.contactRejectedToast': 'İletişim reddedildi ve bildirim silindi',
+  'mkt.acceptedContactsTitle': 'Kabul Edilen Usta İletişimleri',
+  'mkt.acceptedContactsDesc': 'İletişimi kabul edilen ustanın bilgileri ve iş adresi',
 };

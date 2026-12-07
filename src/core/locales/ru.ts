@@ -495,4 +495,8 @@ export const ruTranslations: Record<TranslationKey, string> = {
   'courier.menuNotifsTitle': 'Мои уведомления курьера',
   'courier.menuNoActive': 'Сейчас нет активных вызовов или доставок',
   'courier.menuNoHistory': 'Завершённых доставок пока нет',
+  'mkt.rejectContactBtn': 'Отказаться от связи',
+  'mkt.contactRejectedToast': 'Запрос отклонён и уведомление удалено',
+  'mkt.acceptedContactsTitle': 'Принятые контакты мастеров',
+  'mkt.acceptedContactsDesc': 'Данные и рабочий адрес мастера после подтверждения связи',
 };

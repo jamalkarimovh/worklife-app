@@ -21,9 +21,11 @@ import {
   UserPlus,
   Users,
   Wrench,
+  X,
 } from 'lucide-react';
 import { QrScannerModal } from '../../components/ui/QrTools.tsx';
 import { getActiveCountry, type Coordinates, type PortalId } from '../../core/countryConfig.ts';
+import { usePersistedState } from '../../core/draftPersistence.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../services/mobilityService.ts';
 import {
@@ -149,6 +151,13 @@ export function MenuScreen({
   );
   const [qrScannerCallout, setQrScannerCallout] = useState<CourierCallout | null>(null);
   const [storeVersion, setStoreVersion] = useState(0);
+  const [dismissedAcceptedOrderIds, setDismissedAcceptedOrderIds] = usePersistedState<string[]>(
+    'market_menu_dismissed_accepted_order_ids',
+    []
+  );
+  const [dismissedMenuArrivedCalloutIds, setDismissedMenuArrivedCalloutIds] = usePersistedState<
+    string[]
+  >('market_menu_dismissed_arrived_callout_ids', []);
 
   useEffect(() => {
     return subscribeWorkLifeState(() => {
@@ -873,7 +882,18 @@ export function MenuScreen({
 
   const marketArrivedCallouts =
     activePortal === 'market'
-      ? effectiveCallouts.filter((c) => c.status === 'arrived')
+      ? effectiveCallouts.filter(
+          (c) => c.status === 'arrived' && !dismissedMenuArrivedCalloutIds.includes(c.id)
+        )
+      : [];
+  const marketAcceptedContacts =
+    activePortal === 'market'
+      ? orders.filter(
+          (o) =>
+            o.status !== 'requested' &&
+            o.status !== 'rejected' &&
+            !dismissedAcceptedOrderIds.includes(o.id)
+        )
       : [];
   const marketInFlightCallouts =
     activePortal === 'market'
@@ -1062,6 +1082,74 @@ export function MenuScreen({
           </>
         )}
 
+        {activePortal === 'market' && marketAcceptedContacts.length > 0 && (
+          <div
+            data-testid="market-menu-accepted-contacts"
+            className="p-3.5 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/30 border-2 border-emerald-300 dark:border-emerald-700 space-y-2.5"
+          >
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-xs font-extrabold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5">
+                  <Wrench className="w-4 h-4 text-emerald-600" />
+                  <span>{t('mkt.acceptedContactsTitle')}</span>
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
+                  {marketAcceptedContacts.length}
+                </span>
+              </div>
+              <p className="text-[10.5px] text-slate-600 dark:text-slate-300">
+                {t('mkt.acceptedContactsDesc')}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              {marketAcceptedContacts.map((ord) => (
+                <div
+                  key={`accepted-contact-${ord.id}`}
+                  data-testid={`market-menu-accepted-contact-${ord.id}`}
+                  className="p-3 rounded-xl bg-white dark:bg-[#1E293B] border border-emerald-200 dark:border-emerald-800 space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                        {ord.workerName} · #{ord.jobNumber}
+                      </p>
+                      {ord.workerPhone && (
+                        <p className="text-[10.5px] text-slate-600 dark:text-slate-300 flex items-center gap-1 mt-0.5">
+                          <PhoneCall className="w-3 h-3 text-teal-600 shrink-0" />
+                          <span>{ord.workerPhone}</span>
+                        </p>
+                      )}
+                      {ord.jobAddress && (
+                        <p className="text-[10.5px] text-slate-700 dark:text-slate-200 flex items-center gap-1 mt-0.5">
+                          <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                          <span>{ord.jobAddress}</span>
+                        </p>
+                      )}
+                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        {ord.itemsSummary}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid={`dismiss-market-menu-contact-${ord.id}`}
+                      aria-label={t('common.close')}
+                      onClick={() =>
+                        setDismissedAcceptedOrderIds((prev) =>
+                          prev.includes(ord.id) ? prev : [...prev, ord.id]
+                        )
+                      }
+                      className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {activePortal === 'market' && marketArrivedCallouts.length > 0 && (
           <div
             data-testid="market-menu-arrived-couriers"
@@ -1119,34 +1207,49 @@ export function MenuScreen({
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        data-testid={`menu-add-personal-courier-${call.id}`}
-                        disabled={isSaved}
-                        onClick={() =>
-                          handleSavePersonalCourier({
-                            courierName: call.courierName,
-                            courierPhone: call.courierPhone,
-                            courierPlate: call.courierPlate,
-                            courierVehicleBrand: call.courierVehicleBrand,
-                            courierAvatarUrl: call.courierAvatarUrl,
-                            courierRating: call.courierRating,
-                            courierQrCode: call.courierQrCode,
-                          })
-                        }
-                        className={`min-h-7 px-2 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1 shrink-0 border ${
-                          isSaved
-                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 text-emerald-700 dark:text-emerald-300 cursor-default'
-                            : 'bg-sky-50 dark:bg-sky-950/50 border-sky-300 text-sky-800 dark:text-sky-200 hover:bg-sky-100 cursor-pointer'
-                        }`}
-                      >
-                        <UserPlus className="w-3 h-3" />
-                        <span>
-                          {isSaved
-                            ? t('mkt.personalCourierAddedBadge')
-                            : t('mkt.addPersonalCourierBtn')}
-                        </span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          data-testid={`menu-add-personal-courier-${call.id}`}
+                          disabled={isSaved}
+                          onClick={() =>
+                            handleSavePersonalCourier({
+                              courierName: call.courierName,
+                              courierPhone: call.courierPhone,
+                              courierPlate: call.courierPlate,
+                              courierVehicleBrand: call.courierVehicleBrand,
+                              courierAvatarUrl: call.courierAvatarUrl,
+                              courierRating: call.courierRating,
+                              courierQrCode: call.courierQrCode,
+                            })
+                          }
+                          className={`min-h-7 px-2 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1 shrink-0 border ${
+                            isSaved
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 text-emerald-700 dark:text-emerald-300 cursor-default'
+                              : 'bg-sky-50 dark:bg-sky-950/50 border-sky-300 text-sky-800 dark:text-sky-200 hover:bg-sky-100 cursor-pointer'
+                          }`}
+                        >
+                          <UserPlus className="w-3 h-3" />
+                          <span>
+                            {isSaved
+                              ? t('mkt.personalCourierAddedBadge')
+                              : t('mkt.addPersonalCourierBtn')}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`dismiss-market-menu-arrived-${call.id}`}
+                          aria-label={t('common.close')}
+                          onClick={() =>
+                            setDismissedMenuArrivedCalloutIds((prev) =>
+                              prev.includes(call.id) ? prev : [...prev, call.id]
+                            )
+                          }
+                          className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
 
                     {stage === 'none' && (
