@@ -34,7 +34,7 @@ export function useLiveGeolocation(
       setUserPos(next);
       if (allowInitialCenter && !hasCenteredOnLiveGpsRef.current) {
         hasCenteredOnLiveGpsRef.current = true;
-        onRecenterFlyTo?.(next, 14);
+        onRecenterFlyTo?.(next, 15);
       }
     },
     [onRecenterFlyTo]
@@ -86,7 +86,7 @@ export function useLiveGeolocation(
 
   const handleRecenter = useCallback(() => {
     if (liveGpsPosRef.current) {
-      onRecenterFlyTo?.(liveGpsPosRef.current, 14);
+      onRecenterFlyTo?.(liveGpsPosRef.current, 15);
       return;
     }
 
@@ -100,7 +100,7 @@ export function useLiveGeolocation(
           liveGpsPosRef.current = next;
           lastCommittedPosRef.current = next;
           setUserPos(next);
-          onRecenterFlyTo?.(next, 14);
+          onRecenterFlyTo?.(next, 15);
         },
         () => {
           onGpsError?.();

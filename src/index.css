@@ -185,6 +185,14 @@
   filter: none;
 }
 
+.wl-map-obsidian .wl-real-tile-layer {
+  filter: invert(100%) hue-rotate(180deg) brightness(96%) contrast(95%) saturate(65%);
+}
+
+.wl-map-daylight .wl-real-tile-layer {
+  filter: contrast(1.03) saturate(1.05);
+}
+
 /* Dynamic live user theme presets (Settings -> Tema) */
 :root[data-wl-theme]:not([data-wl-theme="teal"]) .bg-teal-600 {
   background-color: var(--color-wl-brand) !important;

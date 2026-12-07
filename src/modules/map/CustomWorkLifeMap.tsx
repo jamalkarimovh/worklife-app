@@ -132,6 +132,10 @@ export function CustomWorkLifeMap({
     `${persistenceScope}:marketLayer`,
     'promos'
   );
+  const [mapStyle, setMapStyle] = usePersistedState<'obsidian' | 'daylight'>(
+    `${persistenceScope}:mapStyle`,
+    'obsidian'
+  );
   const [selectedStoreId, setSelectedStoreId] = useState<string>(MARKET_STORES[0].id);
   const [selectedMarketWorkerOrderId, setSelectedMarketWorkerOrderId] = useState<string | null>(
     null
@@ -165,12 +169,13 @@ export function CustomWorkLifeMap({
     });
   }, []);
 
-  const { mapElRef, mapRef, layersRef, flyTo, zoomIn, zoomOut } = useLeafletMap({
+  const { mapElRef, mapRef, layersRef, mapReadyVersion, flyTo, zoomIn, zoomOut } = useLeafletMap({
     initialCenter: defaultPosition ?? country.defaultCenter,
     pickingBoltLocation,
     onPickedCenterChange: setPickedCenter,
     theme,
     persistenceKey: `${persistenceScope}_${activePortal}`,
+    mountKey: activePortal,
   });
 
   const handleGpsError = useCallback(() => {
@@ -283,7 +288,7 @@ export function CustomWorkLifeMap({
       interactive: false,
       zIndexOffset: 500,
     }).addTo(layers.userLayer);
-  }, [isOnline, isWorker, layersRef, mapRef, radiusKm, userPos]);
+  }, [isOnline, isWorker, layersRef, mapReadyVersion, mapRef, radiusKm, userPos]);
 
   // Render portal-specific markers (jobs, markets, couriers)
   useEffect(() => {
@@ -498,6 +503,7 @@ export function CustomWorkLifeMap({
     isWorker,
     jobs,
     layersRef,
+    mapReadyVersion,
     marketLayer,
     marketOrders,
     marketPromos,
@@ -631,6 +637,7 @@ export function CustomWorkLifeMap({
     isOnline,
     isWorker,
     layersRef,
+    mapReadyVersion,
     selectedCourierCalloutStoreId,
     t,
     userPos,
@@ -666,7 +673,9 @@ export function CustomWorkLifeMap({
     <MapCanvas
       mapElRef={mapElRef}
       theme={theme}
+      mapStyle={mapStyle}
       pickingBoltLocation={pickingBoltLocation}
+      onToggleMapStyle={() => setMapStyle((s) => (s === 'obsidian' ? 'daylight' : 'obsidian'))}
       onZoomIn={zoomIn}
       onZoomOut={zoomOut}
       onRecenter={handleRecenter}

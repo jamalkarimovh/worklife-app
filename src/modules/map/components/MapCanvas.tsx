@@ -1,12 +1,14 @@
 import type { RefObject } from 'react';
-import { Crosshair, MapPin, Minus, Plus } from 'lucide-react';
+import { Crosshair, MapPin, Minus, Moon, Plus, Sun } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import type { ThemeMode } from '../../../core/theme.tsx';
 
 interface MapCanvasProps {
   mapElRef: RefObject<HTMLDivElement | null>;
   theme: ThemeMode;
+  mapStyle?: 'obsidian' | 'daylight';
   pickingBoltLocation: boolean;
+  onToggleMapStyle?: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onRecenter: () => void;
@@ -15,7 +17,9 @@ interface MapCanvasProps {
 export function MapCanvas({
   mapElRef,
   theme,
+  mapStyle = 'obsidian',
   pickingBoltLocation,
+  onToggleMapStyle,
   onZoomIn,
   onZoomOut,
   onRecenter,
@@ -23,17 +27,18 @@ export function MapCanvas({
   const { t } = useI18n();
 
   return (
-    <div className="relative isolate z-0 mx-3 rounded-2xl overflow-hidden border border-[#27272A] bg-[#111113] shadow-sm">
-      <div
-        ref={mapElRef}
-        data-map-palette="obsidian-gold-pro"
-        className={`h-[clamp(240px,36dvh,360px)] w-full ${
-          theme === 'dark' ? 'wl-map-dark' : 'wl-map-light'
-        }`}
-      />
+    <div
+      data-map-palette="obsidian-gold-pro"
+      data-map-style={mapStyle}
+      className={`relative isolate z-0 mx-3 rounded-2xl overflow-hidden border border-[#27272A] bg-[#111113] shadow-sm ${
+        theme === 'dark' ? 'wl-map-dark' : 'wl-map-light'
+      } ${mapStyle === 'daylight' ? 'wl-map-daylight' : 'wl-map-obsidian'}`}
+    >
+      {/* Keep ref element's className static so React re-renders never strip Leaflet's .leaflet-container classes */}
+      <div ref={mapElRef} className="relative z-0 h-[clamp(240px,36dvh,360px)] w-full" />
 
       {pickingBoltLocation && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-20">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-[800]">
           <div className="px-2 py-0.5 rounded-full bg-[#18181B] border border-[#27272A] text-[#F59E0B] text-[10px] font-bold mb-1 shadow-md">
             {t('map.selectedLocation')}
           </div>
@@ -42,7 +47,19 @@ export function MapCanvas({
         </div>
       )}
 
-      <div className="absolute right-2.5 bottom-2.5 z-20 flex flex-col gap-1.5">
+      <div className="absolute right-2.5 bottom-2.5 z-[800] flex flex-col gap-1.5">
+        {onToggleMapStyle && (
+          <button
+            type="button"
+            data-testid="map-style-toggle"
+            onClick={onToggleMapStyle}
+            aria-label={mapStyle === 'daylight' ? 'Obsidian Pro Xəritə' : 'Gündüz Xəritə'}
+            title={mapStyle === 'daylight' ? 'Obsidian Gold Pro' : 'Gündüz küçə xəritəsi'}
+            className="w-9 h-9 rounded-xl bg-[#18181B]/95 border border-[#27272A] text-[#F59E0B] hover:border-[#F59E0B] flex items-center justify-center shadow-sm cursor-pointer"
+          >
+            {mapStyle === 'daylight' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+          </button>
+        )}
         <button
           type="button"
           onClick={onZoomIn}

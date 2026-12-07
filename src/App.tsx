@@ -328,6 +328,7 @@ function WorkLifeWorkspace({
           {(activeTab === 'map' || mountedTabs.includes('map')) && (
             <div className={activeTab === 'map' ? 'block h-full' : 'hidden'}>
               <CustomWorkLifeMap
+                key={`${persistenceScope}:${activePortal}`}
                 persistenceScope={persistenceScope}
                 activePortal={activePortal}
                 jobs={jobs}
