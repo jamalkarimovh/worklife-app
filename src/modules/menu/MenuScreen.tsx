@@ -1,4 +1,4 @@
-import { ArrowRight, Building2, MapPin, MessageCircle, Store, Wrench } from 'lucide-react';
+import { Archive, ArrowRight, Building2, Lock, MapPin, MessageCircle, Store, Wrench } from 'lucide-react';
 import { getActiveCountry, type Coordinates, type PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../services/mobilityService.ts';
@@ -10,11 +10,11 @@ import {
   type ProfessionId,
 } from '../../services/worklifeStore.ts';
 import { useAuth } from '../auth/AuthModule.tsx';
-import { CompanyB2BModule } from '../company/CompanyB2BModule.tsx';
+import { MarketArchiveView } from '../market/components/MarketArchiveView.tsx';
 import { MarketModule } from '../market/MarketModule.tsx';
 import { ProfessionsModule } from '../professions/ProfessionsModule.tsx';
 
-export type MenuSubView = 'hub' | 'markets' | 'professions' | 'company';
+export type MenuSubView = 'hub' | 'markets' | 'professions' | 'company' | 'market_archive';
 
 interface MenuScreenProps {
   subView: MenuSubView;
@@ -94,19 +94,49 @@ export function MenuScreen({
     );
   }
 
+  if (subView === 'market_archive') {
+    return (
+      <div className="p-4 space-y-3">
+        <button
+          type="button"
+          onClick={() => onChangeSubView('hub')}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white">
+          Market Tarixçə / Arxiv
+        </h1>
+        <MarketArchiveView inline orders={orders} onShowToast={onShowToast} />
+      </div>
+    );
+  }
+
   if (subView === 'company') {
     return (
-      <div className="space-y-1">
-        <div className="px-4 pt-3">
-          <button
-            type="button"
-            onClick={() => onChangeSubView('hub')}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
+      <div className="space-y-3 p-4">
+        <button
+          type="button"
+          onClick={() => onChangeSubView('hub')}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <div
+          data-testid="company-coming-soon-notice"
+          className="p-5 rounded-2xl bg-slate-50 dark:bg-[#1E293B] border-2 border-dashed border-amber-300 dark:border-amber-700 text-center space-y-2"
+        >
+          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10.5px] font-extrabold">
+            <Lock className="w-3 h-3" />
+            <span>Gələcəkdə mümkün olacaq</span>
+          </div>
+          <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+            Şirkətlər Bölməsi Deaktivdir
+          </h2>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            Şirkətlər (B2B) və BigEye sistemi növbəti mərhələdə aktivləşdiriləcək.
+          </p>
         </div>
-        <CompanyB2BModule onShowToast={onShowToast} />
       </div>
     );
   }
@@ -251,7 +281,7 @@ export function MenuScreen({
                       className="min-h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
-                      <span>Əlaqə</span>
+                      <span>Əlaqəyə gir</span>
                     </button>
                   )}
                 </div>
@@ -262,36 +292,87 @@ export function MenuScreen({
       )}
 
       <div className="space-y-2.5">
+        {activePortal === 'market' && (
+          <button
+            type="button"
+            data-testid="menu-market-archive-card"
+            onClick={() => onChangeSubView('market_archive')}
+            className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+                <Archive className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                  Tarixçə / Arxiv (Yalnız Market)
+                </h2>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Sifarişlər, göndərilən mallar, kuryerlər, ustalar və tarix/saat filtri.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+          </button>
+        )}
         {cards.map((c) => {
           const Icon = c.icon;
+          const isCompanyDeactivated = c.id === 'company';
           return (
             <button
               key={c.id}
               type="button"
-              onClick={() => onChangeSubView(c.id)}
-              className="w-full text-left p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 hover:border-teal-400 transition-all flex items-center justify-between gap-3 cursor-pointer"
+              data-testid={`menu-card-${c.id}`}
+              onClick={() => {
+                if (isCompanyDeactivated) {
+                  onShowToast('Şirkətlər bölməsi gələcəkdə mümkün olacaq');
+                  onChangeSubView(c.id);
+                  return;
+                }
+                onChangeSubView(c.id);
+              }}
+              className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                isCompanyDeactivated
+                  ? 'bg-slate-100/80 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 opacity-80'
+                  : 'bg-white dark:bg-[#1E293B] border-slate-200/90 dark:border-slate-800 hover:border-teal-400'
+              }`}
             >
               <div className="flex items-start gap-3 min-w-0">
                 <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${c.tone}`}>
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                       {c.title}
                     </h2>
-                    {c.badge !== undefined && c.badge > 0 && (
+                    {isCompanyDeactivated && (
+                      <span
+                        data-testid="menu-company-coming-soon-badge"
+                        className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1"
+                      >
+                        <Lock className="w-2.5 h-2.5" />
+                        <span>Gələcəkdə mümkün olacaq</span>
+                      </span>
+                    )}
+                    {!isCompanyDeactivated && c.badge !== undefined && c.badge > 0 && (
                       <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold">
                         {c.badge}
                       </span>
                     )}
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {c.desc}
+                    {isCompanyDeactivated
+                      ? 'Gələcəkdə mümkün olacaq — hazırda əsas fokus İşverən, Usta, Market və Kuryerdir.'
+                      : c.desc}
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              {isCompanyDeactivated ? (
+                <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+              ) : (
+                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              )}
             </button>
           );
         })}

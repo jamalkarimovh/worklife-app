@@ -56,3 +56,13 @@
 2. Real xəritə tile provayderi açarı və istehsal backend / Firebase / PostgreSQL konfiqurasiyasını qoşmaq.
 3. Google Play Console release imzalama açarı (keystore) və marketə yükləmə mərhələsini tamamlamaq (`PLAY_STORE_CHECKLIST.md`).
 4. Növbəti mərhələdə **BigEye** şirkət idarəetmə tətbiqini WorkLife-ın `/api/v1/bigeye/*` və `/api/v1/ai/*` interfeyslərinə qoşmaq.
+
+## Tam Yenidənqurma Vəziyyəti (2026-12-07 — v4 Buraxılışı)
+
+- **Şirkətlər Deaktivasiyası:** `HomeModule`, `MenuScreen`, `OwnedPortalsCard`, `CompanyMapView` daxilində `"Gələcəkdə mümkün olacaq"` kilidli bildirişlə deaktiv edilib (`BigEye/AI` gələcək modulu qorunub).
+- **Səhifələr Arası Yaddaş (`draftPersistence.ts`):** Tab/subview, xəritə kamerası, iş yaratma formu, iş/market/kuryer seçimləri avtomatik saxlanılır.
+- **4-Rəngli Bolt/Uber Xəritə & AZ YHQ Marşrut:** `bakuFallbackTileLayer.ts` (`light`/`dark`), `mobilityService.ts` + `useRoadRoutes.ts` (`driving` vs `walking` AZ YHQ manevrləri, avtomatik marşrut).
+- **Qəbz / Çek Göndərişi:** `ShareReceiptButton` / `ShareReceiptModal` / `receiptFormat.ts` → `[QƏBZ]` kartı kimi çatda göndərilir.
+- **İşverən Yenilikləri:** Inline `"Elan yarat"` + `"Peşə seç"` (18 peşə), ilk 3 rezerv + 4-cü `+N rezerv` düyməsi xəritənin altında birbaşa görünür, 1–3 icra olunan iş tam izolyasiya edilib (`inprog-section-*`).
+- **Usta, Market & Kuryer:** `"Əlaqəyə gir"`, 1/10+ yanıb-sönən `MarketWorkerRequestsModal` (`Əlaqəni qəbul et`), `X` ilə bağlanan bildirişlər, tarix/saat/gün/ay/il filtrli yalnız Market `MarketArchiveView`, Kuryer `Fərdi olaraq` / `Şirkət olaraq` (`Gələcəkdə istifadəyə yararlı olacaq`), unikal sabit `WL-KRY-*` sistem QR kodu + ardıcıl 3-addımlı təhvil.
+- **Yoxlama Nəticələri:** `tsc --noEmit` (0), `eslint .` (0), `vitest run` (**22/22 test faylı, 67/67 test**), `vite build` (uğurlu), `WorkLife-v3-debug.apk` (`4,360,980` bayt, SHA-256 `413516EF7D89BD47BF63C8DD8919133D9A3B5C7CD083095F4E044077890BA15C`), `WorkLife-v3-release.aab` (`1,827,421` bayt, SHA-256 `E64F2073317CA743D65510740EB988582B33A55EC8DE681BEC3153AAA1D5B3F0`), canlı preview `final_step_66.png`.

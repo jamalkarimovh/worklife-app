@@ -1,6 +1,11 @@
-import { useRef, useState, type ChangeEvent } from 'react';
-import { Banknote, Camera, CreditCard, ImagePlus, LocateFixed, MapPin, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Banknote, Camera, CreditCard, ImagePlus, LocateFixed, MapPin, Trash2, X } from 'lucide-react';
 import { getActiveCountry, type Coordinates, type PaymentMethodId } from '../../../core/countryConfig.ts';
+import {
+  clearPersistedDraft,
+  loadPersistedDraft,
+  savePersistedDraft,
+} from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import type { ProfessionId } from '../../../services/worklifeStore.ts';
 import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
@@ -20,9 +25,21 @@ export interface DraftJobPayload {
   photoDataUrl?: string;
 }
 
+interface PersistedWizardDraft {
+  professionId?: ProfessionId;
+  title?: string;
+  addressNote?: string;
+  price?: string;
+  paymentMethods?: PaymentMethodId[];
+  urgent?: boolean;
+  photoDataUrl?: string;
+}
+
 interface CreateJobWizardProps {
   currentCoords: Coordinates;
   defaultProfession: ProfessionId;
+  inline?: boolean;
+  draftKey?: string;
   onClose: () => void;
   onConfirmAndPublish: (draft: DraftJobPayload, coords: Coordinates) => void;
   onStartBoltMapPick: (draft: DraftJobPayload) => void;
@@ -31,23 +48,44 @@ interface CreateJobWizardProps {
 export function CreateJobWizard({
   currentCoords,
   defaultProfession,
+  inline = false,
+  draftKey = 'create_job_wizard_default',
   onClose,
   onConfirmAndPublish,
   onStartBoltMapPick,
 }: CreateJobWizardProps) {
   const { locale, t } = useI18n();
   const country = getActiveCountry('AZ');
+  const savedDraft = loadPersistedDraft<PersistedWizardDraft>(draftKey, {});
 
-  const [professionId, setProfessionId] = useState<ProfessionId>(defaultProfession);
-  const [title, setTitle] = useState('');
-  const [addressNote, setAddressNote] = useState('');
+  const [professionId, setProfessionId] = useState<ProfessionId>(
+    savedDraft.professionId ?? defaultProfession
+  );
+  const [title, setTitle] = useState(savedDraft.title ?? '');
+  const [addressNote, setAddressNote] = useState(savedDraft.addressNote ?? '');
   const [resolvedCoords, setResolvedCoords] = useState<Coordinates>(currentCoords);
   const [sharedCurrentLocation, setSharedCurrentLocation] = useState(false);
-  const [price, setPrice] = useState('50');
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodId[]>(['card', 'cash']);
-  const [urgent, setUrgent] = useState(false);
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
+  const [price, setPrice] = useState(savedDraft.price ?? '50');
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodId[]>(
+    savedDraft.paymentMethods && savedDraft.paymentMethods.length > 0
+      ? savedDraft.paymentMethods
+      : ['card', 'cash']
+  );
+  const [urgent, setUrgent] = useState(savedDraft.urgent ?? false);
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(savedDraft.photoDataUrl);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    savePersistedDraft<PersistedWizardDraft>(draftKey, {
+      professionId,
+      title,
+      addressNote,
+      price,
+      paymentMethods,
+      urgent,
+      photoDataUrl,
+    });
+  }, [draftKey, professionId, title, addressNote, price, paymentMethods, urgent, photoDataUrl]);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -108,33 +146,23 @@ export function CreateJobWizard({
     };
   };
 
-  return (
-    <ModalSheet
-      title={t('emp.createTitle')}
-      closeLabel={t('common.close')}
-      onClose={onClose}
-      footer={
-        <button
-          type="button"
-          onClick={() => {
-            const draft = buildDraft();
-            if (draft) onConfirmAndPublish(draft, resolvedCoords);
-          }}
-          className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold cursor-pointer"
+  const handlePublishConfirm = () => {
+    const draft = buildDraft();
+    if (!draft) return;
+    clearPersistedDraft(draftKey);
+    onConfirmAndPublish(draft, resolvedCoords);
+  };
+
+  const formContent = (
+    <div className="space-y-3.5">
+      {formError && (
+        <div
+          role="alert"
+          className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
         >
-          {t('common.confirm')} · {t('emp.publishBtn')}
-        </button>
-      }
-    >
-      <div className="space-y-3.5">
-        {formError && (
-          <div
-            role="alert"
-            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
-          >
-            {formError}
-          </div>
-        )}
+          {formError}
+        </div>
+      )}
 
         {/* 1. Profession Selection */}
         <div className="space-y-1.5">
@@ -451,6 +479,59 @@ export function CreateJobWizard({
           </label>
         </div>
       </div>
+  );
+
+  if (inline) {
+    return (
+      <div
+        data-testid="inline-create-job-wizard"
+        className="mx-3 p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-indigo-400 dark:border-indigo-700 shadow-md space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+          <h3 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+            {t('emp.createTitle')}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.close')}
+            className="min-w-8 min-h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {formContent}
+
+        <button
+          type="button"
+          data-testid="publish-job-confirm-btn"
+          onClick={handlePublishConfirm}
+          className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+        >
+          {t('common.confirm')} · {t('emp.publishBtn')}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <ModalSheet
+      title={t('emp.createTitle')}
+      closeLabel={t('common.close')}
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          data-testid="publish-job-confirm-btn"
+          onClick={handlePublishConfirm}
+          className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold cursor-pointer"
+        >
+          {t('common.confirm')} · {t('emp.publishBtn')}
+        </button>
+      }
+    >
+      {formContent}
     </ModalSheet>
   );
 }

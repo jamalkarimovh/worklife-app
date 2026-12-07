@@ -20,7 +20,7 @@ export function MapCanvas({
   onRecenter,
 }: MapCanvasProps) {
   return (
-    <div className="relative mx-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+    <div className="relative isolate z-0 mx-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
       <div
         ref={mapElRef}
         className={`h-[clamp(240px,36dvh,360px)] w-full ${

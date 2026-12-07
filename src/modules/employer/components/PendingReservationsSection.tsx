@@ -13,6 +13,7 @@ import {
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import type { JobListing, WorkerReservation } from '../../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../../shared/components/AvatarBadge.tsx';
+import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 
 interface PendingReservationsSectionProps {
   jobsWithPendingReservations: JobListing[];
@@ -28,11 +29,19 @@ export function PendingReservationsSection({
   onRejectWorker,
 }: PendingReservationsSectionProps) {
   const { t } = useI18n();
-  const [expandedOverflowByJobId, setExpandedOverflowByJobId] = useState<Record<string, boolean>>(
-    {}
-  );
+  const [overflowExpanded, setOverflowExpanded] = useState(false);
 
-  if (jobsWithPendingReservations.length === 0) return null;
+  const allEntries: Array<{ job: JobListing; res: WorkerReservation }> = [];
+  for (const job of jobsWithPendingReservations) {
+    for (const res of job.reservations) {
+      allEntries.push({ job, res });
+    }
+  }
+
+  if (allEntries.length === 0) return null;
+
+  const directEntries = allEntries.slice(0, 3);
+  const overflowEntries = allEntries.slice(3);
 
   const renderReservationRow = (job: JobListing, res: WorkerReservation) => {
     const isApproved = res.status === 'approved';
@@ -40,17 +49,17 @@ export function PendingReservationsSection({
 
     return (
       <div
-        key={res.workerId}
+        key={`${job.id}:${res.workerId}`}
         data-testid={`reservation-row-${res.workerId}`}
         className={`p-2.5 rounded-xl border flex flex-col gap-2 ${
           isApproved
             ? 'bg-teal-50/70 dark:bg-teal-950/30 border-teal-400'
             : isRejected
               ? 'bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-55'
-              : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800'
+              : 'bg-white dark:bg-[#1E293B] border-slate-200 dark:border-slate-800 shadow-2xs'
         }`}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <AvatarBadge
               name={res.workerName}
@@ -65,6 +74,9 @@ export function PendingReservationsSection({
                 </span>
                 {res.verified && <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
               </div>
+              <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 truncate">
+                #{job.jobNumber} · {job.title}
+              </p>
               <div className="flex items-center gap-2 text-[10.5px] text-slate-500 dark:text-slate-400 flex-wrap">
                 <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold">
                   <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
@@ -78,15 +90,32 @@ export function PendingReservationsSection({
             </div>
           </div>
 
-          {isApproved ? (
-            <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold shrink-0">
-              Seçildi
-            </span>
-          ) : isRejected ? (
-            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 text-[10px] font-bold shrink-0">
-              İmtina
-            </span>
-          ) : null}
+          <div className="flex items-center gap-1 shrink-0">
+            <ShareReceiptButton
+              receipt={{
+                id: `res_${job.id}_${res.workerId}`,
+                kind: 'worker',
+                title: `Usta Rezervi #${job.jobNumber}`,
+                subtitle: job.title,
+                lines: [
+                  { label: 'Usta', value: res.workerName },
+                  { label: 'Reytinq', value: `${res.rating.toFixed(1)} ⭐ (${res.completedJobs} iş)` },
+                  { label: 'ETA', value: `~${res.etaMinutes} dəq` },
+                  { label: 'Təklif', value: `${job.price} ${job.currencySymbol}` },
+                ],
+                timestampIso: res.reservedAtIso,
+              }}
+            />
+            {isApproved ? (
+              <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
+                Seçildi
+              </span>
+            ) : isRejected ? (
+              <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 text-[10px] font-bold">
+                İmtina
+              </span>
+            ) : null}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -94,7 +123,7 @@ export function PendingReservationsSection({
             type="button"
             onClick={() => onInspectWorker(job.id, res.workerId)}
             aria-label="İşçinin profilinə bax"
-            className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+            className="min-h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
           >
             <UserRound className="w-3 h-3 text-indigo-500" />
             <span>Profil</span>
@@ -128,76 +157,51 @@ export function PendingReservationsSection({
   };
 
   return (
-    <div className="space-y-2.5 pt-1">
-      <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-        {t('emp.reservingWorkersTitle')}
-      </h2>
+    <div className="space-y-2 pt-0.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          {t('emp.reservingWorkersTitle')}
+        </h2>
+        <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">
+          {allEntries.length}
+        </span>
+      </div>
 
-      {jobsWithPendingReservations.map((job) => {
-        const directReservations = job.reservations.slice(0, 3);
-        const overflowReservations = job.reservations.slice(3);
-        const overflowOpen = Boolean(expandedOverflowByJobId[job.id]);
+      {/* Directly visible maximum 3 worker reservations under map */}
+      <div className="space-y-2" data-testid="direct-reservations-top3">
+        {directEntries.map(({ job, res }) => renderReservationRow(job, res))}
+      </div>
 
-        return (
-          <div
-            key={job.id}
-            className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2.5 shadow-2xs"
+      {/* 4th button collecting all excess (>3) reservations */}
+      {overflowEntries.length > 0 && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            data-testid="overflow-reservations-card"
+            onClick={() => setOverflowExpanded((prev) => !prev)}
+            className="w-full min-h-10 px-3 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 border border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 text-xs font-extrabold flex items-center justify-between gap-2 cursor-pointer"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                #{job.jobNumber} · {job.title}
-              </span>
-              <span className="font-mono text-xs font-bold text-teal-600 dark:text-teal-400 shrink-0">
-                {job.price} {job.currencySymbol}
-              </span>
+            <span className="flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>+{overflowEntries.length} rezerv · Qalan ustalar</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px]">
+              <span>{overflowExpanded ? 'Gizlət' : 'Aç'}</span>
+              {overflowExpanded ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </span>
+          </button>
+
+          {overflowExpanded && (
+            <div data-testid="overflow-reservations-list" className="space-y-2 pt-0.5">
+              {overflowEntries.map(({ job, res }) => renderReservationRow(job, res))}
             </div>
-
-            <div className="space-y-2" data-testid={`direct-reservations-${job.id}`}>
-              {directReservations.map((res) => renderReservationRow(job, res))}
-            </div>
-
-            {overflowReservations.length > 0 && (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  data-testid="overflow-reservations-card"
-                  onClick={() =>
-                    setExpandedOverflowByJobId((prev) => ({
-                      ...prev,
-                      [job.id]: !prev[job.id],
-                    }))
-                  }
-                  className="w-full min-h-10 px-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 hover:bg-indigo-100/80 dark:hover:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-xs font-extrabold flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    <span>Digər rezervlər</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white font-mono text-[10.5px]">
-                      +{overflowReservations.length} rezerv
-                    </span>
-                    {overflowOpen ? (
-                      <ChevronUp className="w-4 h-4" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" />
-                    )}
-                  </span>
-                </button>
-
-                {overflowOpen && (
-                  <div
-                    data-testid="overflow-reservations-list"
-                    className="space-y-2 pl-2 border-l-2 border-indigo-300 dark:border-indigo-700"
-                  >
-                    {overflowReservations.map((res) => renderReservationRow(job, res))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
+          )}
+        </div>
+      )}
     </div>
   );
 }

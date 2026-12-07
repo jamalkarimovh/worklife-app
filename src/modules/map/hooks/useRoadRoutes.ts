@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Coordinates } from '../../../core/countryConfig.ts';
-import { fetchRoadRoute, type RoadRouteResult } from '../../../services/mobilityService.ts';
+import { fetchRoadRoute, type RoadRouteResult, type TravelMode } from '../../../services/mobilityService.ts';
 import { MARKET_STORES, type CourierCallout, type MaterialOrder } from '../../../services/worklifeStore.ts';
 
 export function useRoadRoutes(params: {
@@ -9,6 +9,7 @@ export function useRoadRoutes(params: {
   isOnline: boolean;
   userPos: Coordinates;
   activeWorkerTargetCoords?: Coordinates;
+  travelMode?: TravelMode;
   courierCallouts: CourierCallout[];
   selectedCourierCalloutStoreId: string | null;
   courierDispatchedOrders: MaterialOrder[];
@@ -19,6 +20,7 @@ export function useRoadRoutes(params: {
     isOnline,
     userPos,
     activeWorkerTargetCoords,
+    travelMode = 'driving',
     courierCallouts,
     selectedCourierCalloutStoreId,
     courierDispatchedOrders,
@@ -26,7 +28,7 @@ export function useRoadRoutes(params: {
 
   const workerRouteKey =
     isWorker && isOnline && activeWorkerTargetCoords
-      ? `${userPos.lat.toFixed(4)},${userPos.lng.toFixed(4)}->${activeWorkerTargetCoords.lat.toFixed(4)},${activeWorkerTargetCoords.lng.toFixed(4)}`
+      ? `${travelMode}:${userPos.lat.toFixed(4)},${userPos.lng.toFixed(4)}->${activeWorkerTargetCoords.lat.toFixed(4)},${activeWorkerTargetCoords.lng.toFixed(4)}`
       : null;
 
   const [workerRouteEntry, setWorkerRouteEntry] = useState<{
@@ -43,13 +45,15 @@ export function useRoadRoutes(params: {
     if (!workerRouteKey || !activeWorkerTargetCoords) return;
 
     const controller = new AbortController();
-    void fetchRoadRoute(userPos, activeWorkerTargetCoords, controller.signal).then((route) => {
-      if (!controller.signal.aborted) {
-        setWorkerRouteEntry({ key: workerRouteKey, route });
+    void fetchRoadRoute(userPos, activeWorkerTargetCoords, controller.signal, travelMode).then(
+      (route) => {
+        if (!controller.signal.aborted) {
+          setWorkerRouteEntry({ key: workerRouteKey, route });
+        }
       }
-    });
+    );
     return () => controller.abort();
-  }, [workerRouteKey, userPos, activeWorkerTargetCoords]);
+  }, [workerRouteKey, userPos, activeWorkerTargetCoords, travelMode]);
 
   // Courier callout routes
   useEffect(() => {

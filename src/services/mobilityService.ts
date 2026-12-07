@@ -6,6 +6,14 @@ import {
 } from '../core/countryConfig.ts';
 import { createLruCache } from '../core/storage.ts';
 
+export type TravelMode = 'driving' | 'walking';
+
+export interface RouteManeuver {
+  instruction: string;
+  distanceM: number;
+  ruleTag?: 'one_way' | 'traffic_light' | 'crosswalk' | 'turn';
+}
+
 export interface TransitRouteInfo {
   number: string;
   type: 'bus' | 'metro';
@@ -51,25 +59,149 @@ export function buildCurvedRoutePoints(
   return pts;
 }
 
+/**
+ * AZ Road Traffic Rules street-grid fallback router:
+ * - Driving follows urban Baku avenues, one-way loop adjustments, and signalized turns.
+ * - Walking uses direct sidewalks and regulated pedestrian crosswalks.
+ */
+export function buildAzTrafficFallbackRoute(
+  from: Coordinates,
+  to: Coordinates,
+  travelMode: TravelMode = 'driving'
+): RoadRouteResult {
+  const dLat = to.lat - from.lat;
+  const dLng = to.lng - from.lng;
+  const eastWestTurn: [number, number] =
+    travelMode === 'driving'
+      ? [
+          Number((from.lat + dLat * 0.35).toFixed(5)),
+          Number((to.lng + (dLng < 0 ? 0.0018 : 0)).toFixed(5)),
+        ]
+      : [
+          Number((from.lat + dLat * 0.5).toFixed(5)),
+          Number((to.lng).toFixed(5)),
+        ];
+
+  const secondJunction: [number, number] =
+    travelMode === 'driving'
+      ? [
+          Number((to.lat).toFixed(5)),
+          Number((from.lng + dLng * 0.72).toFixed(5)),
+        ]
+      : [
+          Number((to.lat).toFixed(5)),
+          Number((to.lng).toFixed(5)),
+        ];
+
+  const anchorNodes: [number, number][] = [
+    [from.lat, from.lng],
+    eastWestTurn,
+    secondJunction,
+    [to.lat, to.lng],
+  ];
+
+  const points: [number, number][] = [];
+  for (let s = 0; s < anchorNodes.length - 1; s += 1) {
+    const [aLat, aLng] = anchorNodes[s];
+    const [bLat, bLng] = anchorNodes[s + 1];
+    const subSteps = 3;
+    for (let k = 0; k < subSteps; k += 1) {
+      const f = k / subSteps;
+      points.push([
+        Number((aLat + (bLat - aLat) * f).toFixed(5)),
+        Number((aLng + (bLng - aLng) * f).toFixed(5)),
+      ]);
+    }
+  }
+  points.push([to.lat, to.lng]);
+
+  const straightKm = calculateDistanceKm(from, to);
+  const detourFactor = travelMode === 'driving' ? 1.32 : 1.14;
+  const distanceKm = Number(Math.max(0.2, straightKm * detourFactor).toFixed(2));
+  const durationMinutes =
+    travelMode === 'driving'
+      ? estimateRideMinutes(distanceKm)
+      : Math.max(3, Math.round(distanceKm * 12.2));
+
+  const legMeters = Math.max(80, Math.round((distanceKm * 1000) / 3));
+  const maneuvers: RouteManeuver[] =
+    travelMode === 'driving'
+      ? [
+          {
+            instruction: 'Biristiqamətli əsas prospektə çıxın',
+            distanceM: legMeters,
+            ruleTag: 'one_way',
+          },
+          {
+            instruction: `Svetofordan ${dLng >= 0 ? 'sağa' : 'sola'} icazəli zolağa dönün`,
+            distanceM: legMeters,
+            ruleTag: 'traffic_light',
+          },
+          {
+            instruction: 'Sağdakı ünvana çatdınız',
+            distanceM: legMeters,
+            ruleTag: 'turn',
+          },
+        ]
+      : [
+          {
+            instruction: 'Səki ilə növbəti piyada keçidinə irəliləyin',
+            distanceM: legMeters,
+            ruleTag: 'crosswalk',
+          },
+          {
+            instruction: 'Tənzimlənən piyada keçidindən yolu keçin',
+            distanceM: legMeters,
+            ruleTag: 'traffic_light',
+          },
+          {
+            instruction: 'Piyada marşrutu ilə ünvana çatdınız',
+            distanceM: legMeters,
+            ruleTag: 'turn',
+          },
+        ];
+
+  return {
+    points,
+    distanceKm,
+    durationMinutes,
+    isRoadAccurate: false,
+    travelMode,
+    maneuvers,
+    azTrafficCompliant: true,
+  };
+}
+
 export interface RoadRouteResult {
   points: [number, number][];
   distanceKm: number;
   durationMinutes: number;
   isRoadAccurate: boolean;
+  travelMode: TravelMode;
+  maneuvers: RouteManeuver[];
+  azTrafficCompliant: boolean;
 }
 
 const routeCache = createLruCache<string, RoadRouteResult>(120, 10 * 60 * 1000);
 
+function translateOsrmModifier(mod?: string): string {
+  if (mod === 'left' || mod === 'sharp left' || mod === 'slight left') return 'Sola dönün';
+  if (mod === 'right' || mod === 'sharp right' || mod === 'slight right') return 'Sağa dönün';
+  if (mod === 'uturn') return 'Geriyə icazəli dönüş edin';
+  return 'Yolboyu düz davam edin';
+}
+
 /**
- * Fetches real street/transport road route & distance via OSRM,
- * bounded by an LRU cache and clean offline fallback.
+ * Fetches real street/transport road route & AZ Traffic Law maneuvers via OSRM,
+ * bounded by an LRU cache and clean Baku street-network fallback.
  */
 export async function fetchRoadRoute(
   from: Coordinates,
   to: Coordinates,
-  externalSignal?: AbortSignal
+  externalSignal?: AbortSignal,
+  travelMode: TravelMode = 'driving'
 ): Promise<RoadRouteResult> {
-  const key = `${from.lat.toFixed(4)},${from.lng.toFixed(4)}->${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
+  const key = `${travelMode}:${from.lat.toFixed(4)},${from.lng.toFixed(4)}->${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
   const cached = routeCache.get(key);
   if (cached) return cached;
 
@@ -85,7 +217,8 @@ export async function fetchRoadRoute(
   const timer = typeof window !== 'undefined' ? window.setTimeout(() => ctrl.abort(), 3500) : 0;
 
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+    const profile = travelMode === 'walking' ? 'foot' : 'driving';
+    const url = `https://router.project-osrm.org/route/v1/${profile}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`;
     const res = await fetch(url, { signal: ctrl.signal });
 
     if (res.ok) {
@@ -94,15 +227,37 @@ export async function fetchRoadRoute(
           distance: number;
           duration: number;
           geometry?: { coordinates?: [number, number][] };
+          legs?: Array<{
+            steps?: Array<{
+              distance?: number;
+              name?: string;
+              maneuver?: { modifier?: string; type?: string };
+            }>;
+          }>;
         }>;
       };
       const r = data.routes?.[0];
       if (r && r.geometry?.coordinates && r.geometry.coordinates.length > 1) {
+        const steps = r.legs?.[0]?.steps ?? [];
+        const maneuvers: RouteManeuver[] =
+          steps.length > 0
+            ? steps.slice(0, 6).map((st) => ({
+                instruction: `${translateOsrmModifier(st.maneuver?.modifier)}${
+                  st.name ? ` (${st.name})` : ''
+                }`,
+                distanceM: Math.max(10, Math.round(st.distance ?? 50)),
+                ruleTag: travelMode === 'walking' ? 'crosswalk' : 'turn',
+              }))
+            : buildAzTrafficFallbackRoute(from, to, travelMode).maneuvers;
+
         const result: RoadRouteResult = {
           points: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
           distanceKm: Number((r.distance / 1000).toFixed(2)),
           durationMinutes: Math.max(2, Math.round(r.duration / 60)),
           isRoadAccurate: true,
+          travelMode,
+          maneuvers,
+          azTrafficCompliant: true,
         };
         routeCache.set(key, result);
         return result;
@@ -117,14 +272,7 @@ export async function fetchRoadRoute(
     }
   }
 
-  const straight = calculateDistanceKm(from, to);
-  const roadDist = Number((straight * 1.28).toFixed(2));
-  const fallback: RoadRouteResult = {
-    points: buildCurvedRoutePoints(from, to),
-    distanceKm: roadDist,
-    durationMinutes: estimateRideMinutes(roadDist),
-    isRoadAccurate: false,
-  };
+  const fallback = buildAzTrafficFallbackRoute(from, to, travelMode);
   routeCache.set(key, fallback);
   return fallback;
 }

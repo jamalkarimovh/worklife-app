@@ -19,6 +19,7 @@ import { WorkerCargoModal } from './components/WorkerCargoModal.tsx';
 import { WorkerHandoverPinForm } from './components/WorkerHandoverPinForm.tsx';
 import { WorkerMaterialOrderPicker } from './components/WorkerMaterialOrderPicker.tsx';
 import { WorkerMaterialOrdersList } from './components/WorkerMaterialOrdersList.tsx';
+import { ShareReceiptButton } from '../../shared/components/ShareReceiptButton.tsx';
 
 interface WorkerJobSheetProps {
   job: JobListing;
@@ -104,12 +105,30 @@ export function WorkerJobSheet({
         />
       )}
 
-      <JobSummaryHeader
-        job={job}
-        distanceKm={distanceKm}
-        etaMinutes={etaMinutes}
-        canSeeExactAddress={isApprovedForMe || isEmployerView}
-      />
+      <div className="flex items-start gap-2">
+        <div className="flex-1 min-w-0">
+          <JobSummaryHeader
+            job={job}
+            distanceKm={distanceKm}
+            etaMinutes={etaMinutes}
+            canSeeExactAddress={isApprovedForMe || isEmployerView}
+          />
+        </div>
+        <ShareReceiptButton
+          receipt={{
+            id: `wrk_job_${job.id}`,
+            kind: 'job',
+            title: `Sifariş #${job.jobNumber}`,
+            subtitle: job.title,
+            lines: [
+              { label: 'Məbləğ', value: `${job.price} ${job.currencySymbol}` },
+              { label: 'Ünvan', value: isApprovedForMe || isEmployerView ? job.exactAddressNote : 'Gizli' },
+              { label: 'Məsafə', value: `${distanceKm} km (~${etaMinutes} dəq)` },
+            ],
+            timestampIso: job.createdAtIso,
+          }}
+        />
+      </div>
 
       {isApprovedForMe && !isEmployerView && (
         <div className="space-y-3 pt-1">

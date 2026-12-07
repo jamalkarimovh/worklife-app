@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
+  Archive,
   BellRing,
   CheckCircle2,
   MapPin,
@@ -13,6 +14,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { usePersistedState } from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { calculateDistanceKm } from '../../../services/mobilityService.ts';
 import {
@@ -30,7 +32,10 @@ import {
   type MarketPromotion,
   type MaterialOrder,
 } from '../../../services/worklifeStore.ts';
+import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 import { buildSafeTelHref } from '../../../shared/utils/contactLinks.ts';
+import { MarketArchiveView } from '../../market/components/MarketArchiveView.tsx';
+import { MarketWorkerRequestsModal } from '../../market/components/MarketWorkerRequestsModal.tsx';
 
 interface MarketMapViewProps {
   accountMarketName?: string;
@@ -80,6 +85,12 @@ export function MarketMapView({
   const [quickPromoTitle, setQuickPromoTitle] = useState('');
   const [quickPromoBadge, setQuickPromoBadge] = useState('-15% Endirim');
   const [workerChatDraft, setWorkerChatDraft] = useState('');
+  const [showRequestsModal, setShowRequestsModal] = useState(false);
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [dismissedNotifIds, setDismissedNotifIds] = usePersistedState<string[]>(
+    'market_dismissed_notif_ids',
+    []
+  );
 
   const selectedStore =
     MARKET_STORES.find((s) => s.id === selectedStoreId) ?? MARKET_STORES[0];
@@ -126,35 +137,51 @@ export function MarketMapView({
         <button
           type="button"
           data-testid="market-map-flashing-alert"
-          onClick={() => onSelectWorkerOrder?.(requestedOrders[0].id)}
+          onClick={() => {
+            setShowRequestsModal(true);
+            onSelectWorkerOrder?.(requestedOrders[0].id);
+          }}
           className="mx-3 w-[calc(100%-1.5rem)] p-2.5 rounded-2xl bg-rose-600 text-white shadow-md flex items-center justify-between gap-2 wl-alert-blink cursor-pointer"
         >
           <span className="flex items-center gap-2 min-w-0 text-xs font-extrabold">
             <BellRing className="w-4 h-4 shrink-0" />
             <span className="truncate">
-              Yeni əlaqə sorğusu: {requestedOrders[0].workerName} (#{requestedOrders[0].jobNumber})
+              {requestedOrders.length > 1
+                ? `${requestedOrders.length} ustanın əlaqə sorğusu gözləyir!`
+                : `Yeni əlaqə sorğusu: ${requestedOrders[0].workerName} (#${requestedOrders[0].jobNumber})`}
             </span>
           </span>
           <span className="px-2 py-0.5 rounded-lg bg-white/20 text-[10.5px] font-bold shrink-0">
-            Aç ({requestedOrders.length})
+            Bax ({requestedOrders.length})
           </span>
         </button>
       )}
 
       <div className="mx-3 p-2.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-            <Store className="w-4 h-4 text-amber-600" />
-            <span>Market Xəritəsi</span>
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 min-w-0">
+            <Store className="w-4 h-4 text-amber-600 shrink-0" />
+            <span className="truncate">Market</span>
           </span>
-          <button
-            type="button"
-            onClick={() => setShowQuickMapPromoForm((v) => !v)}
-            className="min-h-8 px-2.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Megaphone className="w-3 h-3" />
-            <span>Reklam Yarat</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="market-archive-btn"
+              onClick={() => setShowArchiveModal(true)}
+              className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Archive className="w-3 h-3" />
+              <span>Tarixçə</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowQuickMapPromoForm((v) => !v)}
+              className="min-h-8 px-2.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Megaphone className="w-3 h-3" />
+              <span>Reklam</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-1">
@@ -267,14 +294,31 @@ export function MarketMapView({
                   {selectedWorkerOrder.itemsSummary}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onCloseSelectedWorkerOrder}
-                aria-label={t('common.close')}
-                className="min-w-8 min-h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <ShareReceiptButton
+                  receipt={{
+                    id: `mkt_sel_${selectedWorkerOrder.id}`,
+                    kind: 'worker',
+                    title: `Market Məlumatı #${selectedWorkerOrder.jobNumber}`,
+                    subtitle: selectedWorkerOrder.storeName,
+                    lines: [
+                      { label: 'Usta', value: selectedWorkerOrder.workerName },
+                      { label: 'Telefon', value: selectedWorkerOrder.workerPhone || '-' },
+                      { label: 'Mallar', value: selectedWorkerOrder.itemsSummary },
+                    ],
+                    timestampIso: selectedWorkerOrder.createdAtIso,
+                  }}
+                  onSent={onShowToast}
+                />
+                <button
+                  type="button"
+                  onClick={onCloseSelectedWorkerOrder}
+                  aria-label={t('common.close')}
+                  className="min-w-8 min-h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {selectedWorkerOrder.messages.length > 0 && (
@@ -320,26 +364,28 @@ export function MarketMapView({
             </form>
 
             {selectedWorkerOrder.status === 'requested' && (
-              <button
-                type="button"
-                data-testid="market-approve-worker-order-btn"
-                onClick={() => {
-                  const updated = advanceMaterialOrderStatus(
-                    selectedWorkerOrder.id,
-                    'employer_approved',
-                    'market',
-                    'Market sifarişi təsdiqlədi! Lazım olan malları yazın.'
-                  );
-                  onOrdersUpdated(updated);
-                  onShowToast(
-                    `${selectedWorkerOrder.workerName} ustasının sifarişi təsdiqləndi!`
-                  );
-                }}
-                className="w-full min-h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Sifarişi Təsdiq Et</span>
-              </button>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-testid="market-approve-worker-order-btn"
+                  onClick={() => {
+                    const updated = advanceMaterialOrderStatus(
+                      selectedWorkerOrder.id,
+                      'employer_approved',
+                      'market',
+                      'Market əlaqəni qəbul etdi! Lazım olan malları yazın.'
+                    );
+                    onOrdersUpdated(updated);
+                    onShowToast(
+                      `${selectedWorkerOrder.workerName} ustasının əlaqəsi qəbul edildi!`
+                    );
+                  }}
+                  className="min-h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Əlaqəni qəbul et</span>
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -528,90 +574,137 @@ export function MarketMapView({
               })}
             </div>
 
-            {marketOrders.length === 0 ? (
+            {marketOrders.filter((ord) => !dismissedNotifIds.includes(ord.id)).length === 0 ? (
               <div className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
                 Aktiv material çatdırılması yoxdur.
               </div>
             ) : (
-              marketOrders.map((ord) => (
-                <div
-                  key={ord.id}
-                  className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                      #{ord.jobNumber} · {ord.workerName}
-                    </span>
-                    {ord.status === 'requested' || ord.status === 'employer_approved' ? (
-                      ord.deliveryMethod === 'pickup' ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (marketLimitReached) {
-                              onShowToast('Günlük market sifariş limitinə çatdınız.');
-                              return;
-                            }
-                            const next = advanceMaterialOrderStatus(
-                              ord.id,
-                              'dispatched',
-                              'market',
-                              'Material hazırdır. Usta özü götürəcək.'
-                            );
-                            onOrdersUpdated(next);
-                            onShowToast('Ustaya bildiriş göndərildi');
-                          }}
-                          className={`min-h-8 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 cursor-pointer ${
-                            marketLimitReached ? 'bg-slate-400' : 'bg-teal-600'
-                          }`}
-                        >
-                          Ustaya Göndər
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (marketLimitReached) {
-                              onShowToast('Günlük market sifariş limitinə çatdınız.');
-                              return;
-                            }
-                            const courierChoice =
-                              allStoreCallouts[0]?.courierName || 'Rəşad Kuryer';
-                            const res = dispatchMaterialOrderToCourier(ord.id, courierChoice);
-                            if (res.ok) {
-                              onOrdersUpdated(res.orders);
-                              onShowToast('Mal kuryerə təhvil verildi!');
-                            } else {
-                              onShowToast(res.error || 'Xəta baş verdi');
-                            }
-                          }}
-                          className={`min-h-8 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 cursor-pointer ${
-                            marketLimitReached ? 'bg-slate-400' : 'bg-sky-600'
-                          }`}
-                        >
-                          Kuryerə Təhvil Ver
-                        </button>
-                      )
-                    ) : (
-                      <span className="text-[11px] font-bold text-teal-600 shrink-0">
-                        {ord.status === 'delivered'
-                          ? 'Çatdırıldı'
-                          : ord.status === 'courier_delivered'
-                            ? 'Kuryer təhvil verdi'
-                            : 'Yoldadır'}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                    {ord.itemsSummary}
-                  </p>
-                  {ord.jobAddress && (
-                    <p className="text-[10.5px] text-slate-500 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
-                      <span>{ord.jobAddress}</span>
-                    </p>
-                  )}
-                </div>
-              ))
+              marketOrders
+                .filter((ord) => !dismissedNotifIds.includes(ord.id))
+                .map((ord) => {
+                  const isFinishedNotif =
+                    ord.status === 'delivered' ||
+                    ord.status === 'courier_delivered' ||
+                    ord.status === 'rejected';
+                  return (
+                    <div
+                      key={ord.id}
+                      data-testid={`market-order-notif-card-${ord.id}`}
+                      className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                          #{ord.jobNumber} · {ord.workerName}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <ShareReceiptButton
+                            receipt={{
+                              id: `mkt_ord_${ord.id}`,
+                              kind: 'order',
+                              title: `Market Qəbzi #${ord.jobNumber}`,
+                              subtitle: ord.storeName,
+                              lines: [
+                                { label: 'Usta', value: ord.workerName },
+                                { label: 'Mallar', value: ord.itemsSummary },
+                                { label: 'Məbləğ', value: `${ord.totalAmount} ₼` },
+                                { label: 'Status', value: ord.status },
+                              ],
+                              timestampIso: ord.createdAtIso,
+                            }}
+                            onSent={onShowToast}
+                          />
+                          {isFinishedNotif && (
+                            <button
+                              type="button"
+                              data-testid={`dismiss-market-notif-${ord.id}`}
+                              aria-label="Bildirişi bağla"
+                              onClick={() =>
+                                setDismissedNotifIds((prev) =>
+                                  prev.includes(ord.id) ? prev : [...prev, ord.id]
+                                )
+                              }
+                              className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        {ord.status === 'requested' || ord.status === 'employer_approved' ? (
+                          ord.deliveryMethod === 'pickup' ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (marketLimitReached) {
+                                  onShowToast('Günlük market sifariş limitinə çatdınız.');
+                                  return;
+                                }
+                                const next = advanceMaterialOrderStatus(
+                                  ord.id,
+                                  'dispatched',
+                                  'market',
+                                  'Material hazırdır. Usta özü götürəcək.'
+                                );
+                                onOrdersUpdated(next);
+                                onShowToast('Ustaya bildiriş göndərildi');
+                              }}
+                              className={`min-h-8 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 cursor-pointer ${
+                                marketLimitReached ? 'bg-slate-400' : 'bg-teal-600'
+                              }`}
+                            >
+                              Ustaya Göndər
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (marketLimitReached) {
+                                  onShowToast('Günlük market sifariş limitinə çatdınız.');
+                                  return;
+                                }
+                                const courierChoice =
+                                  allStoreCallouts[0]?.courierName || 'Rəşad Kuryer';
+                                const res = dispatchMaterialOrderToCourier(ord.id, courierChoice);
+                                if (res.ok) {
+                                  onOrdersUpdated(res.orders);
+                                  onShowToast('Mal kuryerə təhvil verildi!');
+                                } else {
+                                  onShowToast(res.error || 'Xəta baş verdi');
+                                }
+                              }}
+                              className={`min-h-8 px-2.5 rounded-lg text-white text-[10.5px] font-bold shrink-0 cursor-pointer ${
+                                marketLimitReached ? 'bg-slate-400' : 'bg-sky-600'
+                              }`}
+                            >
+                              Kuryerə Ver
+                            </button>
+                          )
+                        ) : (
+                          <span className="text-[11px] font-bold text-teal-600 shrink-0">
+                            {ord.status === 'delivered'
+                              ? 'Çatdırıldı'
+                              : ord.status === 'courier_delivered'
+                                ? 'Kuryer təhvil verdi'
+                                : ord.status === 'rejected'
+                                  ? 'Ləğv edildi'
+                                  : 'Yoldadır'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        {ord.itemsSummary}
+                      </p>
+                      {ord.jobAddress && (
+                        <p className="text-[10.5px] text-slate-500 flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                          <span>{ord.jobAddress}</span>
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
             )}
           </div>
         )}
@@ -662,6 +755,24 @@ export function MarketMapView({
           </div>
         )}
       </div>
+
+      {showRequestsModal && (
+        <MarketWorkerRequestsModal
+          requestedOrders={requestedOrders}
+          selectedStoreId={selectedStoreId}
+          onOrdersUpdated={onOrdersUpdated}
+          onShowToast={onShowToast}
+          onClose={() => setShowRequestsModal(false)}
+        />
+      )}
+
+      {showArchiveModal && (
+        <MarketArchiveView
+          orders={marketOrders}
+          onShowToast={onShowToast}
+          onClose={() => setShowArchiveModal(false)}
+        />
+      )}
     </div>
   );
 }

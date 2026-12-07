@@ -7,9 +7,10 @@ import {
   type Coordinates,
   type PortalId,
 } from '../../core/countryConfig.ts';
+import { usePersistedState } from '../../core/draftPersistence.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { useTheme } from '../../core/theme.tsx';
-import { calculateDistanceKm } from '../../services/mobilityService.ts';
+import { calculateDistanceKm, type TravelMode } from '../../services/mobilityService.ts';
 import {
   MARKET_STORES,
   approveWorkerForJob,
@@ -62,6 +63,7 @@ import {
 } from './mapIcons.ts';
 
 interface CustomWorkLifeMapProps {
+  persistenceScope?: string;
   activePortal: PortalId;
   jobs: JobListing[];
   selectedProfession: ProfessionId | 'all';
@@ -76,6 +78,7 @@ interface CustomWorkLifeMapProps {
 }
 
 export function CustomWorkLifeMap({
+  persistenceScope = 'main',
   activePortal,
   jobs,
   selectedProfession,
@@ -106,15 +109,28 @@ export function CustomWorkLifeMap({
   const [customRadiusKm, setCustomRadiusKm] = useState<number | null>(null);
   const radiusKm =
     customRadiusKm !== null ? Math.min(customRadiusKm, tierConfig.radiusKm) : tierConfig.radiusKm;
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
-  const [showCreateWizard, setShowCreateWizard] = useState(false);
+  const [selectedJobId, setSelectedJobId] = usePersistedState<string | null>(
+    `${persistenceScope}:selectedJobId`,
+    null
+  );
+  const [travelMode, setTravelMode] = usePersistedState<TravelMode>(
+    `${persistenceScope}:travelMode`,
+    'driving'
+  );
+  const [showCreateWizard, setShowCreateWizard] = usePersistedState<boolean>(
+    `${persistenceScope}:showCreateWizard`,
+    false
+  );
   const [pickingBoltLocation, setPickingBoltLocation] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<DraftJobPayload | null>(null);
   const [pickedCenter, setPickedCenter] = useState<Coordinates>(
     defaultPosition ?? country.defaultCenter
   );
 
-  const [marketLayer, setMarketLayer] = useState<'promos' | 'deliveries' | 'demand'>('promos');
+  const [marketLayer, setMarketLayer] = usePersistedState<'promos' | 'deliveries' | 'demand'>(
+    `${persistenceScope}:marketLayer`,
+    'promos'
+  );
   const [selectedStoreId, setSelectedStoreId] = useState<string>(MARKET_STORES[0].id);
   const [selectedMarketWorkerOrderId, setSelectedMarketWorkerOrderId] = useState<string | null>(
     null
@@ -152,6 +168,8 @@ export function CustomWorkLifeMap({
     initialCenter: defaultPosition ?? country.defaultCenter,
     pickingBoltLocation,
     onPickedCenterChange: setPickedCenter,
+    theme,
+    persistenceKey: `${persistenceScope}_${activePortal}`,
   });
 
   const handleGpsError = useCallback(() => {
@@ -193,6 +211,13 @@ export function CustomWorkLifeMap({
     [workerVisibleEntries, selectedJobId]
   );
 
+  const assignedWorkerEntry = useMemo(
+    () => (isWorker ? workerVisibleEntries.find((e) => e.isAssignedToMe) ?? null : null),
+    [isWorker, workerVisibleEntries]
+  );
+
+  const routeTargetEntry = activeEntry ?? assignedWorkerEntry;
+
   const workerApprovedMarketJobs = useMemo(
     () =>
       jobs.filter(
@@ -221,7 +246,8 @@ export function CustomWorkLifeMap({
     isDelivery,
     isOnline,
     userPos,
-    activeWorkerTargetCoords: activeEntry?.displayCoords,
+    activeWorkerTargetCoords: routeTargetEntry?.displayCoords,
+    travelMode,
     courierCallouts,
     selectedCourierCalloutStoreId,
     courierDispatchedOrders,
@@ -479,6 +505,7 @@ export function CustomWorkLifeMap({
     selectedMarketWorkerOrderId,
     selectedStoreId,
     selectedWorkerMarketId,
+    setSelectedJobId,
     workerApprovedMarketJobs,
     workerVisibleEntries,
   ]);
@@ -539,27 +566,29 @@ export function CustomWorkLifeMap({
       return;
     }
 
-    if (isWorker && isOnline && activeEntry && activeRoadRoute) {
+    if (isWorker && isOnline && routeTargetEntry && activeRoadRoute) {
       L.polyline(activeRoadRoute.points, {
-        color: '#0D9488',
+        color: travelMode === 'walking' ? '#4F46E5' : '#0D9488',
         weight: 4,
         opacity: 0.9,
+        dashArray: travelMode === 'walking' ? '6, 6' : undefined,
       }).addTo(layers.routeLayer);
 
       const mid = activeRoadRoute.points[Math.floor(activeRoadRoute.points.length / 2)];
       if (mid) {
         L.marker(mid, {
           icon: createEtaChipIcon(
-            `${activeRoadRoute.distanceKm} km · ${activeRoadRoute.durationMinutes} ${t('map.etaMin')}`,
-            'teal'
+            `${travelMode === 'walking' ? '🚶' : '🚗'} ${activeRoadRoute.distanceKm} km · ${activeRoadRoute.durationMinutes} ${t('map.etaMin')}`,
+            travelMode === 'walking' ? 'indigo' : 'teal'
           ),
           interactive: false,
         }).addTo(layers.routeLayer);
       }
     }
   }, [
-    activeEntry,
+    routeTargetEntry,
     activeRoadRoute,
+    travelMode,
     courierCallouts,
     courierDispatchedOrders,
     courierRoadRoutes,
@@ -619,6 +648,8 @@ export function CustomWorkLifeMap({
       <EmployerMapView
         employerMyJobs={employerMyJobs}
         selectedProfession={selectedProfession}
+        onSelectProfession={onSelectProfession}
+        draftPersistenceKey={`${persistenceScope}:create_job_draft`}
         userPos={userPos}
         pickingBoltLocation={pickingBoltLocation}
         pickedCenter={pickedCenter}
@@ -779,6 +810,8 @@ export function CustomWorkLifeMap({
       workerVisibleEntries={workerVisibleEntries}
       activeEntry={activeEntry}
       activeRoadRoute={activeRoadRoute}
+      travelMode={travelMode}
+      onChangeTravelMode={setTravelMode}
       onSelectJobId={setSelectedJobId}
       workerApprovedMarketJobs={workerApprovedMarketJobs}
       selectedWorkerMarketId={selectedWorkerMarketId}

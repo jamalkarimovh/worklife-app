@@ -3,7 +3,12 @@ import { sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import { buildLocalAvatarSvgDataUri, buildLocalVehicleSvgDataUri } from '../../shared/utils/avatarFallback.ts';
 import { COURIER_CALLOUTS_KEY, COURIER_QR_KEY, notifyStateChange } from './eventBus.ts';
-import type { CourierCallout, CourierQrSession, MaterialOrder } from './types.ts';
+import type {
+  CargoCompanyFleetConfig,
+  CourierCallout,
+  CourierQrSession,
+  MaterialOrder,
+} from './types.ts';
 
 export const EXTRA_COURIER_POOL = [
   {
@@ -38,12 +43,66 @@ export const EXTRA_COURIER_POOL = [
   },
 ] as const;
 
+const COURIER_QR_REGISTRY_KEY = 'worklife_courier_qr_registry_v4';
+const COURIER_FLEET_FUTURE_KEY = 'worklife_cargo_fleet_config_v4';
+
+function deterministicCourierQrHex(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).toUpperCase().padStart(8, '0');
+}
+
+/**
+ * Assigns an immutable, system-registered unique QR code per courier UID.
+ * Once issued, it cannot be forged or overwritten by the user.
+ */
+export function getCourierQrCodeForUid(courierUid = 'courier_primary'): string {
+  const cleanUid = sanitizeText(courierUid, 80) || 'courier_primary';
+  const registry = storageGet<Record<string, string>>(COURIER_QR_REGISTRY_KEY, {});
+  if (registry[cleanUid]) {
+    return registry[cleanUid];
+  }
+  const existingCodes = new Set(Object.values(registry));
+  let attempt = 0;
+  let candidate = `WL-KRY-${deterministicCourierQrHex(`${cleanUid}:worklife_qr_v4`)}`;
+  while (existingCodes.has(candidate) && attempt < 20) {
+    attempt += 1;
+    candidate = `WL-KRY-${deterministicCourierQrHex(`${cleanUid}:salt_${attempt}`)}`;
+  }
+  storageSet(COURIER_QR_REGISTRY_KEY, {
+    ...registry,
+    [cleanUid]: candidate,
+  });
+  return candidate;
+}
+
+export function getFutureCargoCompanyFleetSkeleton(companyId = 'fleet_pending'): CargoCompanyFleetConfig {
+  const all = storageGet<Record<string, CargoCompanyFleetConfig>>(COURIER_FLEET_FUTURE_KEY, {});
+  return (
+    all[companyId] ?? {
+      companyId,
+      companyName: 'Şirkət Karqo Şəbəkəsi',
+      expandedRadiusKm: 45,
+      fleetCourierIds: [],
+      dispatchPolicy: 'nearest_first',
+      enabled: false,
+    }
+  );
+}
+
 function buildDefaultCourierQrSession(
   courierName = 'Rəşad Kuryer',
-  courierCoords: Coordinates = { lat: 40.3794, lng: 49.8481 }
+  courierCoords: Coordinates = { lat: 40.3794, lng: 49.8481 },
+  courierUid = 'courier_primary'
 ): CourierQrSession {
+  const immutableCode = getCourierQrCodeForUid(courierUid);
   return {
-    qrCode: 'WL-KURYER-2026',
+    qrCode: immutableCode,
+    immutableQrRegistryId: courierUid,
+    courierAccountMode: 'individual',
     courierName,
     courierAvatarUrl: buildLocalAvatarSvgDataUri(courierName),
     courierPhone: '+994 50 777 45 12',
@@ -59,18 +118,21 @@ function buildDefaultCourierQrSession(
 }
 
 /**
- * Pure read of the active courier QR session (never mutates storage during render).
+ * Pure read of the active courier QR session with immutable system QR registry.
  */
 export function getOrCreateCourierQrSession(
   courierName = 'Rəşad Kuryer',
-  courierCoords: Coordinates = { lat: 40.3794, lng: 49.8481 }
+  courierCoords: Coordinates = { lat: 40.3794, lng: 49.8481 },
+  courierUid = 'courier_primary'
 ): CourierQrSession {
-  const defaultSession = buildDefaultCourierQrSession(courierName, courierCoords);
+  const defaultSession = buildDefaultCourierQrSession(courierName, courierCoords, courierUid);
   const parsed = storageGet<Partial<CourierQrSession> | null>(COURIER_QR_KEY, null);
-  if (parsed?.qrCode) {
+  if (parsed?.qrCode && (!courierUid || parsed.immutableQrRegistryId === courierUid)) {
     return {
       ...defaultSession,
       ...parsed,
+      qrCode: defaultSession.qrCode,
+      immutableQrRegistryId: defaultSession.immutableQrRegistryId,
     };
   }
   return defaultSession;
@@ -112,11 +174,11 @@ export function updateCourierProfileSession(params: {
   return session;
 }
 
-export function registerCourierQrSession(qrCode: string, courierName: string): CourierQrSession {
+export function registerCourierQrSession(_qrCode: string, courierName: string): CourierQrSession {
   const prev = getOrCreateCourierQrSession(courierName);
+  // Immutable QR: system QR code cannot be changed by user input after issuance
   const session: CourierQrSession = {
     ...prev,
-    qrCode: sanitizeText(qrCode, 40) || prev.qrCode,
     courierName: sanitizeText(courierName, 60) || prev.courierName,
     updatedAtIso: new Date().toISOString(),
   };

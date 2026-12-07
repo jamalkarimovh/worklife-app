@@ -1,32 +1,37 @@
-import { useState } from 'react';
-import { Building2, Map as MapIcon } from 'lucide-react';
-import { useI18n } from '../../../core/locales/i18n.tsx';
-import { CompanyB2BModule } from '../../company/CompanyB2BModule.tsx';
+import { Building2, Lock } from 'lucide-react';
 
 export function CompanyMapView({
   renderMapCanvas,
-  onShowToast = () => {},
+  onShowToast,
 }: {
-  renderMapCanvas: () => React.ReactNode;
+  renderMapCanvas?: () => React.ReactNode;
   onShowToast?: (msg: string) => void;
 }) {
-  const { t } = useI18n();
-  const [showMap, setShowMap] = useState(false);
+  void renderMapCanvas;
+  void onShowToast;
 
   return (
-    <div className="space-y-3 pb-4">
-      <div className="mx-3 mt-2 flex justify-end">
-        <button
-          type="button"
-          onClick={() => setShowMap((v) => !v)}
-          className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-[11px] font-extrabold text-teal-700 dark:text-teal-300 inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          {showMap ? <Building2 className="w-3.5 h-3.5" /> : <MapIcon className="w-3.5 h-3.5" />}
-          <span>{showMap ? t('portal.company.title') : t('nav.map')}</span>
-        </button>
+    <div className="p-4">
+      <div
+        data-testid="company-coming-soon-notice"
+        className="p-5 rounded-2xl bg-slate-50 dark:bg-[#1E293B] border-2 border-dashed border-amber-300 dark:border-amber-700 text-center space-y-2.5"
+      >
+        <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 flex items-center justify-center mx-auto">
+          <Building2 className="w-6 h-6" />
+        </div>
+        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10.5px] font-extrabold">
+          <Lock className="w-3 h-3" />
+          <span>Gələcəkdə mümkün olacaq</span>
+        </div>
+        <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+          Şirkətlər (B2B) Bölməsi Hazırlıq Mərhələsindədir
+        </h2>
+        <p className="text-[11.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
+          Bu bölmə gələcək BigEye idarə heyəti və Süni İntellekt nəzarəti ilə birlikdə
+          aktivləşdiriləcək. Hazırda İşverən, İşçi (Usta), Marketlər və Kuryer bölmələri tam
+          gücü ilə aktivdir.
+        </p>
       </div>
-
-      {showMap ? renderMapCanvas() : <CompanyB2BModule onShowToast={onShowToast} />}
     </div>
   );
 }

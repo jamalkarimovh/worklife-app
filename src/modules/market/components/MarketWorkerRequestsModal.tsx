@@ -1,0 +1,156 @@
+import { CheckCircle2, MapPin, PhoneCall, Star, Store, Wrench } from 'lucide-react';
+import { useI18n } from '../../../core/locales/i18n.tsx';
+import { calculateDistanceKm } from '../../../services/mobilityService.ts';
+import {
+  MARKET_STORES,
+  advanceMaterialOrderStatus,
+  type MaterialOrder,
+} from '../../../services/worklifeStore.ts';
+import { AvatarBadge } from '../../../shared/components/AvatarBadge.tsx';
+import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
+import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
+
+interface MarketWorkerRequestsModalProps {
+  requestedOrders: MaterialOrder[];
+  selectedStoreId: string;
+  onOrdersUpdated: (next: MaterialOrder[]) => void;
+  onShowToast: (msg: string) => void;
+  onClose: () => void;
+}
+
+export function MarketWorkerRequestsModal({
+  requestedOrders,
+  selectedStoreId,
+  onOrdersUpdated,
+  onShowToast,
+  onClose,
+}: MarketWorkerRequestsModalProps) {
+  const { t } = useI18n();
+  const activeStore =
+    MARKET_STORES.find((s) => s.id === selectedStoreId) ?? MARKET_STORES[0];
+
+  return (
+    <ModalSheet
+      title={`Usta Əlaqə Sorğuları (${requestedOrders.length})`}
+      icon={<Store className="w-4 h-4 text-rose-600" />}
+      headerClassName="bg-rose-50/80 dark:bg-rose-950/40"
+      panelClassName="border-rose-300 dark:border-rose-700"
+      closeLabel={t('common.close')}
+      onClose={onClose}
+    >
+      <div data-testid="market-worker-requests-modal" className="space-y-2.5 max-h-[65dvh] overflow-y-auto pr-0.5">
+        {requestedOrders.length === 0 ? (
+          <p className="text-xs text-slate-500 text-center py-6">
+            Hazırda yeni usta müraciəti yoxdur.
+          </p>
+        ) : (
+          requestedOrders.map((ord) => {
+            const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? activeStore;
+            const distKm = ord.jobCoords ? calculateDistanceKm(store.coords, ord.jobCoords) : null;
+
+            return (
+              <div
+                key={ord.id}
+                data-testid={`market-request-card-${ord.id}`}
+                className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2 relative"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AvatarBadge
+                      name={ord.workerName}
+                      avatarUrl={ord.workerAvatarUrl}
+                      verified
+                      sizeClassName="w-9 h-9 rounded-full"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                        {ord.workerName} · #{ord.jobNumber}
+                      </p>
+                      <div className="flex items-center gap-2 text-[10.5px] text-slate-500 dark:text-slate-400 flex-wrap">
+                        {ord.workerProfession && (
+                          <span className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400 font-bold">
+                            <Wrench className="w-3 h-3" />
+                            {t(`prof.${ord.workerProfession}`)}
+                          </span>
+                        )}
+                        {ord.workerRating && (
+                          <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                            {ord.workerRating.toFixed(1)}
+                          </span>
+                        )}
+                        {distKm !== null && (
+                          <span className="font-mono font-bold text-teal-600">
+                            {distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Top-right Send Receipt button */}
+                  <ShareReceiptButton
+                    receipt={{
+                      id: `req_${ord.id}`,
+                      kind: 'worker',
+                      title: `Usta Müraciəti #${ord.jobNumber}`,
+                      subtitle: ord.storeName,
+                      lines: [
+                        { label: 'Usta', value: ord.workerName },
+                        { label: 'Telefon', value: ord.workerPhone || '-' },
+                        { label: 'Ünvan', value: ord.jobAddress || '-' },
+                        { label: 'Tələb', value: ord.itemsSummary },
+                      ],
+                      timestampIso: ord.createdAtIso,
+                    }}
+                    onSent={onShowToast}
+                  />
+                </div>
+
+                {ord.jobAddress && (
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                    <span>{ord.jobAddress}</span>
+                  </p>
+                )}
+
+                {ord.workerPhone && (
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <PhoneCall className="w-3 h-3 text-teal-600 shrink-0" />
+                    <span>{ord.workerPhone}</span>
+                  </p>
+                )}
+
+                <p className="text-[11px] text-slate-700 dark:text-slate-200 bg-white dark:bg-[#1E293B] p-2 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                  {ord.itemsSummary}
+                </p>
+
+                {/* Bottom-right Accept Contact action */}
+                <div className="flex items-center justify-end pt-0.5">
+                  <button
+                    type="button"
+                    data-testid={`market-accept-contact-btn-${ord.id}`}
+                    onClick={() => {
+                      const next = advanceMaterialOrderStatus(
+                        ord.id,
+                        'employer_approved',
+                        'market',
+                        'Market əlaqəni qəbul etdi! Lazım olan malları yazın.'
+                      );
+                      onOrdersUpdated(next);
+                      onShowToast(`${ord.workerName} ilə əlaqə qəbul edildi!`);
+                    }}
+                    className="min-h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Əlaqəni qəbul et</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </ModalSheet>
+  );
+}

@@ -10,6 +10,8 @@ import {
 interface EmployerMapViewProps {
   employerMyJobs: JobListing[];
   selectedProfession: ProfessionId | 'all';
+  onSelectProfession?: (p: ProfessionId | 'all') => void;
+  draftPersistenceKey?: string;
   userPos: Coordinates;
   pickingBoltLocation: boolean;
   pickedCenter: Coordinates;
@@ -40,6 +42,8 @@ interface EmployerMapViewProps {
 export function EmployerMapView({
   employerMyJobs,
   selectedProfession,
+  onSelectProfession,
+  draftPersistenceKey,
   userPos,
   pickingBoltLocation,
   pickedCenter,
@@ -106,10 +110,25 @@ export function EmployerMapView({
 
       {renderMapCanvas()}
 
+      {/* Inline CreateJobWizard placed right below map so all fields & buttons remain visible */}
+      {showCreateWizard && (
+        <CreateJobWizard
+          inline
+          draftKey={draftPersistenceKey ?? 'employer_create_wizard'}
+          currentCoords={userPos}
+          defaultProfession={selectedProfession === 'all' ? 'electrician' : selectedProfession}
+          onClose={onCloseCreateWizard}
+          onStartBoltMapPick={onStartBoltMapPick}
+          onConfirmAndPublish={onConfirmAndPublish}
+        />
+      )}
+
       <div className="px-3">
         <EmployerControlSection
           myJobs={employerMyJobs}
           currentCoords={userPos}
+          selectedProfession={selectedProfession}
+          onSelectProfession={onSelectProfession}
           onCreateNewClick={onOpenCreateWizard}
           onCancelJob={onCancelJob}
           onApproveWorker={onApproveWorker}
@@ -120,16 +139,6 @@ export function EmployerMapView({
           onCreateCrewJob={onCreateCrewJob}
         />
       </div>
-
-      {showCreateWizard && (
-        <CreateJobWizard
-          currentCoords={userPos}
-          defaultProfession={selectedProfession === 'all' ? 'electrician' : selectedProfession}
-          onClose={onCloseCreateWizard}
-          onStartBoltMapPick={onStartBoltMapPick}
-          onConfirmAndPublish={onConfirmAndPublish}
-        />
-      )}
     </div>
   );
 }

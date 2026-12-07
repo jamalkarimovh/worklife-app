@@ -8,6 +8,7 @@ import {
   type ChatSenderRole,
   type JobChatMessage,
 } from '../../services/worklifeStore.ts';
+import { parseReceiptMessage } from '../utils/receiptFormat.ts';
 import { ModalSheet } from './ModalSheet.tsx';
 
 interface JobChatModalProps {
@@ -96,7 +97,30 @@ export function JobChatModal({
         ) : (
           messages.map((m) => {
             const mine = m.senderId === senderId;
-            return (
+            const parsedReceipt = parseReceiptMessage(m.text);
+            return parsedReceipt ? (
+              <div
+                key={m.id}
+                data-testid="chat-receipt-card"
+                className="p-2.5 rounded-xl bg-amber-50/90 dark:bg-slate-900 border-2 border-dashed border-amber-400 dark:border-amber-700 text-xs font-mono space-y-1 text-slate-900 dark:text-white"
+              >
+                <div className="flex items-center justify-between gap-2 text-[9.5px] text-amber-800 dark:text-amber-300 font-bold">
+                  <span>🧾 {parsedReceipt.title}</span>
+                  <span>{m.createdAtIso.slice(11, 16)}</span>
+                </div>
+                <p className="text-[10.5px] font-bold text-teal-700 dark:text-teal-300">
+                  {parsedReceipt.subtitle}
+                </p>
+                <div className="space-y-0.5 pt-0.5 border-t border-dashed border-amber-300 dark:border-slate-700">
+                  {parsedReceipt.entries.map((ent, idx) => (
+                    <div key={idx} className="flex justify-between gap-2 text-[10px]">
+                      <span className="text-slate-500">{ent.label}:</span>
+                      <span className="font-bold text-right">{ent.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
               <div
                 key={m.id}
                 className={`p-2.5 rounded-xl text-xs space-y-0.5 ${

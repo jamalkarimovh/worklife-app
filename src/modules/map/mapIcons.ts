@@ -184,8 +184,18 @@ export function createDeliveryEndpointPinIcon(text: string, variant: 'store' | '
   });
 }
 
-export function createEtaChipIcon(text: string, variant: 'teal' | 'amber' | 'sky'): L.DivIcon {
-  const bg = variant === 'amber' ? '#D97706' : variant === 'sky' ? '#0284C7' : '#0F172A';
+export function createEtaChipIcon(
+  text: string,
+  variant: 'teal' | 'amber' | 'sky' | 'indigo'
+): L.DivIcon {
+  const bg =
+    variant === 'amber'
+      ? '#D97706'
+      : variant === 'sky'
+        ? '#0284C7'
+        : variant === 'indigo'
+          ? '#4F46E5'
+          : '#0F172A';
   const fg = variant === 'teal' ? '#5EEAD4' : '#FFFFFF';
   const border = variant === 'teal' ? '#14B8A6' : '#FFFFFF';
   const safeText = escapeHtml(text);

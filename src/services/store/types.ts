@@ -146,8 +146,21 @@ export interface MaterialOrder {
   createdAtIso: string;
 }
 
+export type CourierAccountMode = 'individual' | 'company';
+
+export interface CargoCompanyFleetConfig {
+  companyId: string;
+  companyName: string;
+  expandedRadiusKm: number;
+  fleetCourierIds: string[];
+  dispatchPolicy: 'nearest_first' | 'company_priority';
+  enabled: boolean;
+}
+
 export interface CourierQrSession {
   qrCode: string;
+  immutableQrRegistryId?: string;
+  courierAccountMode?: CourierAccountMode;
   courierName: string;
   courierAvatarUrl: string;
   courierPhone: string;
@@ -159,6 +172,16 @@ export interface CourierQrSession {
   courierRating: number;
   courierCoords: Coordinates;
   updatedAtIso: string;
+}
+
+export interface ShareReceiptPayload {
+  id: string;
+  kind: 'job' | 'order' | 'worker' | 'courier' | 'archive';
+  title: string;
+  subtitle: string;
+  lines: Array<{ label: string; value: string }>;
+  timestampIso: string;
+  footerNote?: string;
 }
 
 export interface CourierCallout {

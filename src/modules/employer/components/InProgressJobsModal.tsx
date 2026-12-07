@@ -5,12 +5,14 @@ import {
   MapPin,
   MessageCircle,
   MessageSquare,
+  PackageCheck,
   PhoneCall,
   RotateCcw,
   ShieldCheck,
   Star,
   Store,
   Trash2,
+  Truck,
 } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import type { JobListing, MaterialOrder } from '../../../services/worklifeStore.ts';
@@ -19,9 +21,11 @@ import { ConfirmActionBox } from '../../../shared/components/ConfirmActionBox.ts
 import { EmptyState } from '../../../shared/components/EmptyState.tsx';
 import { JobChatModal } from '../../../shared/components/JobChatModal.tsx';
 import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
+import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 import { buildSafeTelHref, buildSafeWhatsAppHref } from '../../../shared/utils/contactLinks.ts';
 
 interface InProgressJobsModalProps {
+  selectedJobId?: string | null;
   inProgressJobs: JobListing[];
   ordersByJobId: Record<string, MaterialOrder[]>;
   onToggleShowMarkets: (jobId: string, show: boolean) => void;
@@ -31,6 +35,7 @@ interface InProgressJobsModalProps {
 }
 
 export function InProgressJobsModal({
+  selectedJobId,
   inProgressJobs,
   ordersByJobId,
   onToggleShowMarkets,
@@ -42,16 +47,25 @@ export function InProgressJobsModal({
   const [confirmCancelJobId, setConfirmCancelJobId] = useState<string | null>(null);
   const [activeChatJob, setActiveChatJob] = useState<JobListing | null>(null);
 
+  const visibleJobs = selectedJobId
+    ? inProgressJobs.filter((j) => j.id === selectedJobId)
+    : inProgressJobs;
+
+  const modalTitle =
+    visibleJobs.length === 1
+      ? `İş #${visibleJobs[0].jobNumber} · ${visibleJobs[0].title}`
+      : `${t('emp.inProgressJobs')} (${visibleJobs.length})`;
+
   return (
     <ModalSheet
-      title={`${t('emp.inProgressJobs')} (${inProgressJobs.length})`}
+      title={modalTitle}
       icon={<BriefcaseBusiness className="w-4 h-4 text-amber-600" />}
       headerClassName="bg-amber-50/70 dark:bg-amber-950/30"
       panelClassName="border-amber-300 dark:border-amber-700"
       closeLabel={t('common.close')}
       onClose={onClose}
     >
-      {inProgressJobs.length === 0 ? (
+      {visibleJobs.length === 0 ? (
         <EmptyState
           icon={<BriefcaseBusiness className="w-5 h-5" />}
           title="Hazırda icrada olan iş yoxdur"
@@ -59,7 +73,7 @@ export function InProgressJobsModal({
         />
       ) : (
         <div className="space-y-3">
-          {inProgressJobs.map((job) => {
+          {visibleJobs.map((job) => {
             const approvedWorkers = job.reservations.filter(
               (r) =>
                 r.status === 'approved' ||
@@ -67,8 +81,22 @@ export function InProgressJobsModal({
                 (job.approvedWorkerIds ?? []).includes(r.workerId)
             );
             const worker = approvedWorkers[0];
+            // Strictly isolated orders ONLY belonging to this job.id
             const jobOrders = ordersByJobId[job.id] ?? [];
             const marketsShown = job.showMarketsToWorker !== false;
+
+            const uniqueMarkets = Array.from(
+              new Map(
+                jobOrders.map((o) => [
+                  o.storeId,
+                  { storeId: o.storeId, storeName: o.storeName, status: o.status },
+                ])
+              ).values()
+            );
+
+            const courierDeliveries = jobOrders.filter(
+              (o) => o.deliveryMethod !== 'pickup' && Boolean(o.courierName)
+            );
 
             const rawPhone = worker?.contactPhone;
             const telHref = buildSafeTelHref(rawPhone);
@@ -77,64 +105,110 @@ export function InProgressJobsModal({
             return (
               <div
                 key={job.id}
-                className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
+                data-testid={`isolated-inprogress-job-${job.id}`}
+                className="space-y-3"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
-                      #{job.jobNumber} · {t(`prof.${job.professionId}`)}
-                    </span>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-1">
-                      {job.title}
-                    </p>
-                  </div>
-                  <span className="font-mono text-sm font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
-                    {job.price} {job.currencySymbol}
-                  </span>
-                </div>
-
-                {/* Handover PIN */}
-                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>{t('emp.handoverPinLabel')}:</span>
-                  </span>
-                  <span className="font-mono text-sm font-black tracking-widest text-slate-900 dark:text-white">
-                    {job.handoverPin}
-                  </span>
-                </div>
-
-                {/* Worker(s) Details */}
-                {worker && (
-                  <div className="p-3 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <AvatarBadge
-                        name={worker.workerName}
-                        avatarUrl={worker.avatarUrl}
-                        verified={worker.verified}
-                        sizeClassName="w-11 h-11 rounded-full"
+                {/* Section 1: Job Info, Address & Unique Verification PIN */}
+                <div
+                  data-testid="inprog-section-job"
+                  className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
+                        #{job.jobNumber} · {t(`prof.${job.professionId}`)}
+                      </span>
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-1">
+                        {job.title}
+                      </p>
+                      <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1 mt-1">
+                        <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>{job.exactAddressNote}</span>
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <ShareReceiptButton
+                        receipt={{
+                          id: `inprog_job_${job.id}`,
+                          kind: 'job',
+                          title: `İş Qəbzi #${job.jobNumber}`,
+                          subtitle: job.title,
+                          lines: [
+                            { label: 'Ünvan', value: job.exactAddressNote },
+                            { label: 'Məbləğ', value: `${job.price} ${job.currencySymbol}` },
+                            { label: 'Təsdiq PİN', value: job.handoverPin },
+                            { label: 'Usta', value: worker?.workerName ?? 'Təyin edilib' },
+                          ],
+                          timestampIso: job.createdAtIso,
+                        }}
                       />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1">
-                          <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                            {worker.workerName}
-                            {approvedWorkers.length > 1
-                              ? ` (+${approvedWorkers.length - 1} usta)`
-                              : ''}
-                          </p>
-                          {worker.verified && (
-                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-[10.5px] text-slate-500 dark:text-slate-400">
-                          <span>{t(`prof.${worker.professionId}`)}</span>
-                          <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
-                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                            {worker.rating.toFixed(1)}
-                          </span>
-                          <span>~{worker.etaMinutes} dəq</span>
+                      <span className="font-mono text-sm font-extrabold text-teal-700 dark:text-teal-300">
+                        {job.price} {job.currencySymbol}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>{t('emp.handoverPinLabel')}:</span>
+                    </span>
+                    <span className="font-mono text-sm font-black tracking-widest text-slate-900 dark:text-white">
+                      {job.handoverPin}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Section 2: Worker Details */}
+                {worker && (
+                  <div
+                    data-testid="inprog-section-worker"
+                    className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <AvatarBadge
+                          name={worker.workerName}
+                          avatarUrl={worker.avatarUrl}
+                          verified={worker.verified}
+                          sizeClassName="w-10 h-10 rounded-full"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1">
+                            <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                              {worker.workerName}
+                              {approvedWorkers.length > 1
+                                ? ` (+${approvedWorkers.length - 1} usta)`
+                                : ''}
+                            </p>
+                            {worker.verified && (
+                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[10.5px] text-slate-500 dark:text-slate-400">
+                            <span>{t(`prof.${worker.professionId}`)}</span>
+                            <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                              {worker.rating.toFixed(1)}
+                            </span>
+                            <span>~{worker.etaMinutes} dəq</span>
+                          </div>
                         </div>
                       </div>
+                      <ShareReceiptButton
+                        receipt={{
+                          id: `inprog_wrk_${job.id}_${worker.workerId}`,
+                          kind: 'worker',
+                          title: `Usta Kartı · #${job.jobNumber}`,
+                          subtitle: worker.workerName,
+                          lines: [
+                            { label: 'Peşə', value: t(`prof.${worker.professionId}`) },
+                            { label: 'Reytinq', value: `${worker.rating.toFixed(1)} ⭐` },
+                            { label: 'Telefon', value: rawPhone ?? 'Gizli' },
+                          ],
+                          timestampIso: worker.reservedAtIso,
+                        }}
+                      />
                     </div>
 
                     {(telHref || waHref) && (
@@ -145,7 +219,7 @@ export function InProgressJobsModal({
                             className="min-h-9 px-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold flex items-center justify-center gap-1"
                           >
                             <PhoneCall className="w-3 h-3" />
-                            <span>Zəng et ({rawPhone})</span>
+                            <span>Zəng ({rawPhone})</span>
                           </a>
                         )}
                         {waHref && (
@@ -162,89 +236,174 @@ export function InProgressJobsModal({
                       </div>
                     )}
 
-                    {/* Wired Market Visibility Toggle */}
-                    <button
-                      type="button"
-                      onClick={() => setActiveChatJob(job)}
-                      className="w-full min-h-9 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{t('chat.openBtn')}</span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setActiveChatJob(job)}
+                        className="min-h-9 px-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>{t('chat.openBtn')}</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onToggleShowMarkets(job.id, !marketsShown)}
-                      className={`w-full min-h-9 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                        marketsShown
-                          ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Store className="w-3.5 h-3.5" />
-                        <span>{t('emp.showMarketsToggle')}</span>
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 text-[10px] font-extrabold">
-                        {marketsShown ? t('emp.marketsEnabled') : t('emp.marketsDisabled')}
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onToggleShowMarkets(job.id, !marketsShown)}
+                        className={`min-h-9 px-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                          marketsShown
+                            ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <Store className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('emp.showMarketsToggle')}</span>
+                      </button>
+                    </div>
                   </div>
                 )}
 
-                {/* Job Address */}
-                <div className="p-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">
-                    Ustanın İşlədiyi Ünvan
-                  </p>
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                    <span>{job.exactAddressNote}</span>
-                  </p>
-                </div>
-
-                {/* Material Orders */}
-                <div className="p-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-1.5">
+                {/* Section 3: Contacted Markets List for THIS job */}
+                <div
+                  data-testid="inprog-section-markets"
+                  className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-1.5"
+                >
                   <p className="text-[10.5px] font-extrabold uppercase text-amber-700 dark:text-amber-300 flex items-center gap-1">
                     <Store className="w-3.5 h-3.5" />
-                    <span>Ustanın Material Sifarişləri ({jobOrders.length})</span>
+                    <span>Əlaqəyə Girilən Marketlər ({uniqueMarkets.length})</span>
+                  </p>
+                  {uniqueMarkets.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Bu iş üzrə hələ marketlə əlaqə yaradılmayıb.
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      {uniqueMarkets.map((mkt) => (
+                        <div
+                          key={mkt.storeId}
+                          className="px-2.5 py-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px]"
+                        >
+                          <span className="font-bold text-slate-900 dark:text-white">
+                            {mkt.storeName}
+                          </span>
+                          <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            Aktiv
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 4: Accepted / Ordered Materials for THIS job */}
+                <div
+                  data-testid="inprog-section-materials"
+                  className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-1.5"
+                >
+                  <p className="text-[10.5px] font-extrabold uppercase text-teal-700 dark:text-teal-300 flex items-center gap-1">
+                    <PackageCheck className="w-3.5 h-3.5" />
+                    <span>Mallar və Sifarişlər ({jobOrders.length})</span>
                   </p>
                   {jobOrders.length === 0 ? (
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Usta hələ marketdən material sifarişi verməyib.
+                      Bu iş üzrə material sifarişi yoxdur.
                     </p>
                   ) : (
                     <div className="space-y-1.5">
                       {jobOrders.map((ord) => (
                         <div
                           key={ord.id}
-                          className="p-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] space-y-0.5"
+                          className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-slate-900 dark:text-white truncate">
                               {ord.storeName}
                             </span>
-                            <span className="font-mono font-extrabold text-amber-700 dark:text-amber-300 shrink-0">
-                              {ord.totalAmount} ₼
-                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="font-mono font-extrabold text-amber-700 dark:text-amber-300">
+                                {ord.totalAmount} ₼
+                              </span>
+                              <ShareReceiptButton
+                                receipt={{
+                                  id: `mat_${ord.id}`,
+                                  kind: 'order',
+                                  title: `Material Çeki #${ord.jobNumber}`,
+                                  subtitle: ord.storeName,
+                                  lines: [
+                                    { label: 'Mallar', value: ord.itemsSummary },
+                                    { label: 'Məbləğ', value: `${ord.totalAmount} ₼` },
+                                    { label: 'Status', value: ord.status },
+                                  ],
+                                  timestampIso: ord.createdAtIso,
+                                }}
+                              />
+                            </div>
                           </div>
                           <p className="text-slate-600 dark:text-slate-300">{ord.itemsSummary}</p>
-                          <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
-                            <span className="text-indigo-700 dark:text-indigo-300">
-                              {ord.deliveryMethod === 'pickup'
-                                ? 'Özü götürəcək'
-                                : `Karqo: ${ord.courierName || 'Market kuryeri'}`}
-                            </span>
-                            <span className="text-emerald-700 dark:text-emerald-300">
-                              {ord.status === 'delivered'
-                                ? 'Təhvil alındı'
+                          <span className="inline-block text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            {ord.status === 'delivered'
+                              ? 'Usta təhvil aldı'
+                              : ord.status === 'courier_delivered'
+                                ? 'Kuryer təhvil verdi'
                                 : ord.status === 'dispatched'
                                   ? 'Yoldadır'
                                   : ord.status === 'rejected'
                                     ? 'İmtina edildi'
                                     : 'Hazırlanır'}
-                            </span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Section 5: Couriers Delivering Materials for THIS job */}
+                <div
+                  data-testid="inprog-section-couriers"
+                  className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-1.5"
+                >
+                  <p className="text-[10.5px] font-extrabold uppercase text-sky-700 dark:text-sky-300 flex items-center gap-1">
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>Malları Gətirən Kuryerlər ({courierDeliveries.length})</span>
+                  </p>
+                  {courierDeliveries.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Bu iş üçün hələ kuryer təyin edilməyib.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {courierDeliveries.map((ord) => (
+                        <div
+                          key={ord.id}
+                          className="p-2 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-extrabold text-slate-900 dark:text-white truncate">
+                              {ord.courierName}
+                            </p>
+                            <p className="text-[10px] text-slate-600 dark:text-slate-300 truncate">
+                              {ord.courierVehicle || 'Kuryer'} · {ord.storeName}
+                            </p>
+                            {ord.courierPhone && (
+                              <p className="text-[10px] text-sky-700 dark:text-sky-300">
+                                {ord.courierPhone}
+                              </p>
+                            )}
                           </div>
+                          <ShareReceiptButton
+                            receipt={{
+                              id: `cour_${ord.id}`,
+                              kind: 'courier',
+                              title: `Kuryer Məlumatı #${ord.jobNumber}`,
+                              subtitle: ord.courierName || 'Kuryer',
+                              lines: [
+                                { label: 'Market', value: ord.storeName },
+                                { label: 'Nəqliyyat', value: ord.courierVehicle || '-' },
+                                { label: 'Telefon', value: ord.courierPhone || '-' },
+                                { label: 'QR', value: ord.courierQrCode || '-' },
+                              ],
+                              timestampIso: ord.qrScannedAtIso || ord.createdAtIso,
+                            }}
+                          />
                         </div>
                       ))}
                     </div>
@@ -282,7 +441,7 @@ export function InProgressJobsModal({
                       className="w-full min-h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>İcra Olunan İşi Ləğv Et</span>
+                      <span>Ləğv et</span>
                     </button>
                   )}
                 </div>

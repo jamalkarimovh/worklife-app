@@ -17,7 +17,7 @@ import {
   type SubscriptionTierId,
 } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { RoadRouteResult } from '../../../services/mobilityService.ts';
+import type { RoadRouteResult, TravelMode } from '../../../services/mobilityService.ts';
 import { calculateDistanceKm } from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
@@ -60,6 +60,8 @@ interface WorkerMapViewProps {
   workerVisibleEntries: WorkerVisibleJobEntry[];
   activeEntry: WorkerVisibleJobEntry | null;
   activeRoadRoute: RoadRouteResult | null;
+  travelMode?: TravelMode;
+  onChangeTravelMode?: (mode: TravelMode) => void;
   onSelectJobId: (jobId: string | null) => void;
   workerApprovedMarketJobs: JobListing[];
   selectedWorkerMarketId: string | null;
@@ -102,6 +104,8 @@ export function WorkerMapView({
   workerVisibleEntries,
   activeEntry,
   activeRoadRoute,
+  travelMode = 'driving',
+  onChangeTravelMode,
   onSelectJobId,
   workerApprovedMarketJobs,
   selectedWorkerMarketId,
@@ -338,7 +342,7 @@ export function WorkerMapView({
               className="w-full min-h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Store className="w-4 h-4" />
-              <span>Əlaqə</span>
+              <span>Əlaqəyə gir</span>
             </button>
           ) : existingMarketOrder.status === 'requested' ? (
             <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-300 flex items-center gap-2">
@@ -385,9 +389,64 @@ export function WorkerMapView({
         </div>
       )}
 
-      {/* Selected WorkerJobSheet (keyed by job.id so switching jobs resets internal form drafts) */}
+      {/* AZ Traffic Law Route Mode Bar (Avtomobil / Piyada) + Selected WorkerJobSheet */}
       {activeEntry && isOnline && (
-        <div className="px-3">
+        <div className="px-3 space-y-2.5">
+          {activeRoadRoute && (
+            <div
+              data-testid="worker-az-route-panel"
+              className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-300 dark:border-teal-700 shadow-xs space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-teal-800 dark:text-teal-200">
+                  AZ YHQ Marşrut ({activeRoadRoute.distanceKm} km · ~
+                  {activeRoadRoute.durationMinutes} {t('map.etaMin')})
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-testid="route-mode-driving"
+                    onClick={() => onChangeTravelMode?.('driving')}
+                    className={`min-h-7 px-2 rounded-lg text-[10px] font-extrabold border cursor-pointer ${
+                      travelMode === 'driving'
+                        ? 'bg-teal-600 text-white border-teal-600'
+                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    🚗 Avto
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="route-mode-walking"
+                    onClick={() => onChangeTravelMode?.('walking')}
+                    className={`min-h-7 px-2 rounded-lg text-[10px] font-extrabold border cursor-pointer ${
+                      travelMode === 'walking'
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    🚶 Piyada
+                  </button>
+                </div>
+              </div>
+              {activeRoadRoute.maneuvers.length > 0 && (
+                <div className="space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                  {activeRoadRoute.maneuvers.slice(0, 3).map((m, idx) => (
+                    <p
+                      key={idx}
+                      className="text-[10.5px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2"
+                    >
+                      <span>• {m.instruction}</span>
+                      <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                        {m.distanceM} m
+                      </span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <WorkerJobSheet
             key={activeEntry.job.id}
             job={activeEntry.job}

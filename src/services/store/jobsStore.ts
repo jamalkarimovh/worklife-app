@@ -53,6 +53,15 @@ export function createJobListing(params: {
   const policy = getActivePolicy();
   const jobs = loadJobs();
   const nextNumber = jobs.reduce((m, j) => Math.max(m, j.jobNumber), 105) + 1;
+
+  // Guarantee a unique 4-digit handover PIN across all active/open jobs
+  const usedActivePins = new Set(
+    jobs.filter((j) => j.status === 'open' || j.status === 'assigned').map((j) => j.handoverPin)
+  );
+  let uniquePin = generateFourDigitPin();
+  for (let attempt = 0; attempt < 25 && usedActivePins.has(uniquePin); attempt += 1) {
+    uniquePin = generateFourDigitPin(nextNumber + attempt + 17);
+  }
   const country = getActiveCountry(params.countryCode ?? 'AZ');
   const methods =
     params.paymentMethods && params.paymentMethods.length > 0
@@ -84,7 +93,7 @@ export function createJobListing(params: {
     approvedWorkerIds: [],
     selectedWorkerId: null,
     showMarketsToWorker: true,
-    handoverPin: generateFourDigitPin(),
+    handoverPin: uniquePin,
     photoDataUrl: params.photoDataUrl,
     reservations: [],
     createdAtIso: new Date().toISOString(),

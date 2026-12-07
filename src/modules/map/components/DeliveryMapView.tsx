@@ -1,17 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import {
   BellRing,
+  Building2,
   CheckCircle2,
+  Lock,
   MapPin,
   Maximize2,
   Navigation,
   PhoneCall,
   Send,
+  ShieldCheck,
   Truck,
+  UserRound,
   X,
 } from 'lucide-react';
 import { QrCodeSvg } from '../../../components/ui/QrTools.tsx';
 import { COURIER_SUBSCRIPTION_TIERS, type Coordinates } from '../../../core/countryConfig.ts';
+import { usePersistedState } from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
 import {
@@ -24,6 +29,7 @@ import {
 import {
   MARKET_STORES,
   completeMaterialDelivery,
+  getFutureCargoCompanyFleetSkeleton,
   getOrCreateCourierQrSession,
   getTodayCourierAcceptedCount,
   markCourierArrived,
@@ -31,10 +37,12 @@ import {
   revertCourierCalloutStep,
   sendMaterialOrderMessage,
   startCourierEnRoute,
+  type CourierAccountMode,
   type CourierCallout,
   type MaterialOrder,
 } from '../../../services/worklifeStore.ts';
 import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
+import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 import {
   buildLocalAvatarSvgDataUri,
   buildLocalVehicleSvgDataUri,
@@ -69,9 +77,14 @@ export function DeliveryMapView({
   renderMapCanvas,
 }: DeliveryMapViewProps) {
   const { t } = useI18n();
+  const [courierMode, setCourierMode] = usePersistedState<CourierAccountMode>(
+    'courier_account_mode',
+    'individual'
+  );
   const [showEnlargedQr, setShowEnlargedQr] = useState(false);
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const courierSession = getOrCreateCourierQrSession();
+  const companyFleetSkeleton = getFutureCargoCompanyFleetSkeleton();
   const courierTierConfig =
     COURIER_SUBSCRIPTION_TIERS[courierTier] ?? COURIER_SUBSCRIPTION_TIERS.standart;
   const todayCourierCount = getTodayCourierAcceptedCount(courierCallouts, courierDispatchedOrders);
@@ -112,6 +125,61 @@ export function DeliveryMapView({
           {courierSession.courierVehiclePlate}
         </span>
       </div>
+
+      <div className="mx-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          data-testid="courier-mode-individual"
+          onClick={() => setCourierMode('individual')}
+          className={`min-h-10 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            courierMode === 'individual'
+              ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+              : 'bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+          }`}
+        >
+          <UserRound className="w-3.5 h-3.5" />
+          <span>Fərdi olaraq</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="courier-mode-company"
+          onClick={() => setCourierMode('company')}
+          className={`min-h-10 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+            courierMode === 'company'
+              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-700'
+              : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+          }`}
+        >
+          <Building2 className="w-3.5 h-3.5" />
+          <span>Şirkət olaraq</span>
+          <Lock className="w-3 h-3 text-amber-600" />
+        </button>
+      </div>
+
+      {courierMode === 'company' && (
+        <div
+          data-testid="courier-company-coming-soon"
+          className="mx-3 p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-dashed border-amber-400 dark:border-amber-700 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
+              <Lock className="w-3 h-3" />
+              <span>Gələcəkdə istifadəyə yararlı olacaq</span>
+            </span>
+            <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">
+              Radius: {companyFleetSkeleton.expandedRadiusKm} km
+            </span>
+          </div>
+          <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+            Karqo Şirkətləri Donanma Rejimi
+          </p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            Gələcək buraxılışda karqo şirkətləri öz kuryer heyətini göndərə və sifarişləri{' '}
+            {companyFleetSkeleton.expandedRadiusKm} km-ə qədər geniş radiusda görə biləcək.
+          </p>
+        </div>
+      )}
 
       {renderMapCanvas()}
 
@@ -378,9 +446,15 @@ export function DeliveryMapView({
                 </p>
               </div>
             </div>
-            <p className="font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
-              QR: {courierSession.qrCode}
-            </p>
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <p className="font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                QR: {courierSession.qrCode}
+              </p>
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-[9px] font-bold text-sky-700 dark:text-sky-300">
+                <ShieldCheck className="w-2.5 h-2.5" />
+                <span>Sistem QR · Sabit</span>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -418,9 +492,27 @@ export function DeliveryMapView({
                       {ord.workerProfession ? ` · ${t(`prof.${ord.workerProfession}`)}` : ''}
                     </p>
                   </div>
-                  <span className="font-mono text-xs font-extrabold text-teal-600 dark:text-teal-400 shrink-0">
-                    {distKm} km
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono text-xs font-extrabold text-teal-600 dark:text-teal-400">
+                      {distKm} km
+                    </span>
+                    <ShareReceiptButton
+                      receipt={{
+                        id: `cour_deliv_${ord.id}`,
+                        kind: 'courier',
+                        title: `Kuryer Çeki #${ord.jobNumber}`,
+                        subtitle: ord.storeName,
+                        lines: [
+                          { label: 'Kuryer', value: courierSession.courierName },
+                          { label: 'Usta', value: ord.workerName },
+                          { label: 'Ünvan', value: ord.jobAddress || '-' },
+                          { label: 'Məhsul', value: ord.itemsSummary },
+                        ],
+                        timestampIso: ord.qrScannedAtIso || ord.createdAtIso,
+                      }}
+                      onSent={onShowToast}
+                    />
+                  </div>
                 </div>
 
                 {ord.workerPhone && (

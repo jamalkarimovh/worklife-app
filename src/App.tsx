@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { Coordinates, PortalId } from './core/countryConfig.ts';
+import { usePersistedState } from './core/draftPersistence.ts';
 import { I18nProvider, useI18n } from './core/locales/i18n.tsx';
 import { ThemeProvider } from './core/theme.tsx';
 import { BottomNav, type MainTab } from './components/layout/BottomNav.tsx';
@@ -50,6 +51,7 @@ const THIRD_DEVICE_COORDS: Coordinates = { lat: 40.3832, lng: 49.8985 };
 const FOURTH_DEVICE_COORDS: Coordinates = { lat: 40.3794, lng: 49.8481 };
 
 interface WorkspaceProps {
+  persistenceScope?: string;
   initialTab?: MainTab;
   defaultPosition: Coordinates;
   peerPosition?: Coordinates;
@@ -57,6 +59,7 @@ interface WorkspaceProps {
 }
 
 function WorkLifeWorkspace({
+  persistenceScope = 'main',
   initialTab = 'home',
   defaultPosition,
   peerPosition,
@@ -65,11 +68,23 @@ function WorkLifeWorkspace({
   const { t } = useI18n();
   const { account, setActivePortal, signOut } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<MainTab>(initialTab);
+  const [activeTab, setActiveTab] = usePersistedState<MainTab>(
+    `${persistenceScope}:activeTab`,
+    initialTab
+  );
   const [tabHistory, setTabHistory] = useState<MainTab[]>([]);
-  const [menuSubView, setMenuSubView] = useState<MenuSubView>('hub');
-  const [accountSubView, setAccountSubView] = useState<AccountSubView>('hub');
-  const [selectedProfession, setSelectedProfession] = useState<ProfessionId | 'all'>('all');
+  const [menuSubView, setMenuSubView] = usePersistedState<MenuSubView>(
+    `${persistenceScope}:menuSubView`,
+    'hub'
+  );
+  const [accountSubView, setAccountSubView] = usePersistedState<AccountSubView>(
+    `${persistenceScope}:accountSubView`,
+    'hub'
+  );
+  const [selectedProfession, setSelectedProfession] = usePersistedState<ProfessionId | 'all'>(
+    `${persistenceScope}:selectedProfession`,
+    'all'
+  );
   const [toast, setToast] = useState<string | null>(null);
   const [showChatHub, setShowChatHub] = useState(false);
   const [focusedMarketOrderId, setFocusedMarketOrderId] = useState<string | null>(null);
@@ -126,7 +141,7 @@ function WorkLifeWorkspace({
       setTabHistory((prev) => [...prev.slice(-12), activeTab]);
       setActiveTab(next);
     },
-    [activeTab]
+    [activeTab, setAccountSubView, setActiveTab, setMenuSubView]
   );
 
   const handleBack = useCallback(() => {
@@ -149,7 +164,7 @@ function WorkLifeWorkspace({
       return;
     }
     signOut();
-  }, [activeTab, menuSubView, accountSubView, tabHistory, signOut]);
+  }, [activeTab, menuSubView, accountSubView, tabHistory, signOut, setAccountSubView, setActiveTab, setMenuSubView]);
 
   const openCountsByProfession = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -304,6 +319,7 @@ function WorkLifeWorkspace({
 
           {activeTab === 'map' && (
             <CustomWorkLifeMap
+              persistenceScope={persistenceScope}
               activePortal={activePortal}
               jobs={jobs}
               selectedProfession={selectedProfession}
@@ -419,6 +435,7 @@ export default function App() {
           leftPhone={
             <AuthProvider instanceId="device_1" defaultPresetPortal="employer" allowMultiPortalDemo>
               <WorkLifeWorkspace
+                persistenceScope="device_1"
                 initialTab="home"
                 defaultPosition={EMPLOYER_COORDS}
                 peerPosition={WORKER_COORDS}
@@ -429,6 +446,7 @@ export default function App() {
           rightPhone={
             <AuthProvider instanceId="device_2" defaultPresetPortal="worker" allowMultiPortalDemo>
               <WorkLifeWorkspace
+                persistenceScope="device_2"
                 initialTab="home"
                 defaultPosition={WORKER_COORDS}
                 peerPosition={EMPLOYER_COORDS}
@@ -439,6 +457,7 @@ export default function App() {
           thirdPhone={
             <AuthProvider instanceId="device_3" defaultPresetPortal="market" allowMultiPortalDemo>
               <WorkLifeWorkspace
+                persistenceScope="device_3"
                 initialTab="home"
                 defaultPosition={THIRD_DEVICE_COORDS}
                 peerPosition={EMPLOYER_COORDS}
@@ -449,6 +468,7 @@ export default function App() {
           fourthPhone={
             <AuthProvider instanceId="device_4" defaultPresetPortal="delivery" allowMultiPortalDemo>
               <WorkLifeWorkspace
+                persistenceScope="device_4"
                 initialTab="home"
                 defaultPosition={FOURTH_DEVICE_COORDS}
                 peerPosition={THIRD_DEVICE_COORDS}
@@ -459,6 +479,7 @@ export default function App() {
           nativeFallback={
             <AuthProvider instanceId="native_android" defaultPresetPortal="worker" allowMultiPortalDemo>
               <WorkLifeWorkspace
+                persistenceScope="native_android"
                 initialTab="home"
                 defaultPosition={EMPLOYER_COORDS}
               />
