@@ -11,5 +11,6 @@ android/.gradle/
 keystore.properties
 *.zip
 .env.local
+.worklife-sync-state.json
 .DS_Store
 Thumbs.db

@@ -48,6 +48,7 @@ import {
   type ProfessionId,
   type WalletState,
 } from './services/worklifeStore.ts';
+import { startCloudSync } from './services/cloudSync.ts';
 import { ErrorBoundary } from './shared/components/ErrorBoundary.tsx';
 import { NetworkStatusBanner } from './shared/components/NetworkStatusBanner.tsx';
 import { UnifiedChatHubModal } from './shared/components/UnifiedChatHubModal.tsx';
@@ -151,7 +152,12 @@ function WorkLifeWorkspace({
   }, []);
 
   useEffect(() => {
-    return subscribeWorkLifeState(syncAll);
+    const unsubState = subscribeWorkLifeState(syncAll);
+    const stopCloud = startCloudSync();
+    return () => {
+      unsubState();
+      stopCloud();
+    };
   }, [syncAll]);
 
   useEffect(() => {

@@ -17,6 +17,7 @@ import { getActivePolicy } from '../src/core/policyEngine.ts';
 import { escapeHtml } from '../src/core/security.ts';
 import { createAiRouter } from './routes/aiRoutes.ts';
 import { createBigEyeRouter } from './routes/bigeyeRoutes.ts';
+import { createSyncStateRouter } from './routes/syncStateRoutes.ts';
 
 interface RateBucket {
   count: number;
@@ -28,6 +29,7 @@ export interface ApiAppOptions {
   rateLimitWindowMs?: number;
   bigeyeAdminToken?: string;
   aiSupervisorToken?: string;
+  syncStatePersistPath?: string | null;
 }
 
 export function createApiApp(options: ApiAppOptions = {}) {
@@ -38,6 +40,21 @@ export function createApiApp(options: ApiAppOptions = {}) {
   const processedSyncKeys = new Set<string>();
 
   app.disable('x-powered-by');
+
+  // CORS for Capacitor Android APK (https://localhost / capacitor://localhost) and web clients
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  // Allow up to 4MB payloads exclusively for multi-device state sync
+  app.use('/api/v1/state', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '64kb' }));
 
   // Hardened security headers
@@ -49,8 +66,12 @@ export function createApiApp(options: ApiAppOptions = {}) {
     next();
   });
 
-  // Sliding-window rate limiter on /api/*
+  // Sliding-window rate limiter on /api/* (SSE stream excluded)
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/v1/state/stream') {
+      next();
+      return;
+    }
     const key = req.ip || 'unknown';
     const now = Date.now();
     let bucket = buckets.get(key);
@@ -232,6 +253,19 @@ export function createApiApp(options: ApiAppOptions = {}) {
         `<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WorkLife — Hesab Silmə</title></head><body style="font-family:sans-serif;max-width:560px;margin:2rem auto;padding:1rem;"><h1>WorkLife Hesab və Məlumat Silinməsi</h1><p>Tətbiq daxilində: <strong>Hesab → Gizlilik → Hesabı sil</strong>. Veb müraciət üçün telefon nömrənizi təsdiqləyin.</p>${submitted ? `<p style="color:#047857;font-weight:bold;">Sorğu qeydə alındı: ${submitted}</p>` : ''}<form method="GET" action="/account-deletion"><label>Telefon (+994): <input name="phone" required /></label> <button type="submit">Silmə sorğusu göndər</button></form></body></html>`
       );
   });
+
+  // Multi-device real-time state sync router
+  app.use(
+    '/api/v1/state',
+    createSyncStateRouter({
+      persistFilePath:
+        options.syncStatePersistPath !== undefined
+          ? options.syncStatePersistPath
+          : process.env.NODE_ENV === 'test'
+            ? null
+            : undefined,
+    })
+  );
 
   // BigEye Control Plane & AI Supervision Routers
   app.use('/api/v1/bigeye', createBigEyeRouter({ adminToken: options.bigeyeAdminToken }));

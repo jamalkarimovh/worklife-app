@@ -24,6 +24,25 @@ export function storageGetString(key: string): string | null {
   }
 }
 
+type StorageWriteListener = (key: string, serialized: string) => void;
+const storageWriteListeners = new Set<StorageWriteListener>();
+
+export function registerStorageWriteListener(listener: StorageWriteListener): () => void {
+  storageWriteListeners.add(listener);
+  return () => {
+    storageWriteListeners.delete(listener);
+  };
+}
+
+export function storageSetSilent(key: string, serialized: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, serialized);
+  } catch {
+    // Ignore storage quota/availability errors during remote hydration
+  }
+}
+
 export function storageSet<T>(key: string, value: T): StorageWriteResult {
   if (typeof window === 'undefined') {
     return { ok: false, quotaExceeded: false, error: 'SSR_UNAVAILABLE' };
@@ -31,6 +50,13 @@ export function storageSet<T>(key: string, value: T): StorageWriteResult {
   try {
     const serialized = typeof value === 'string' ? value : JSON.stringify(value);
     window.localStorage.setItem(key, serialized);
+    for (const listener of storageWriteListeners) {
+      try {
+        listener(key, serialized);
+      } catch {
+        // Never break local writes due to sync listeners
+      }
+    }
     return { ok: true, quotaExceeded: false };
   } catch (err) {
     const name = err instanceof DOMException ? err.name : '';
