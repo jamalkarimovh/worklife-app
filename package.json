@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server/index.ts",
+    "start": "tsx server/index.ts --prod",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
