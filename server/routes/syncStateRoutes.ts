@@ -14,7 +14,9 @@ export interface SyncStateRouterOptions {
 export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_jobs_v3',
   'worklife_persistent_inprogress_jobs_v1',
+  'worklife_persistent_completed_jobs_v1',
   'worklife_market_orders_v1',
+  'worklife_market_blocked_workers_v1',
   'worklife_market_promos_v1',
   'worklife_market_custom_products_v1',
   'worklife_courier_callouts_v1',
@@ -31,11 +33,272 @@ export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_emas_contracts_v3',
   'worklife_smetas_v3',
   'worklife_accounting_ledger_v3',
-  'worklife_wallet_v1',
   'worklife_cargo_fleet_config_v4',
   'worklife_used_8digit_id_codes_v1',
+  'worklife_deleted_job_ids_v1',
   'worklife_qr_v4',
+  'worklife_user_directory_v1',
+  'worklife_online_presence_v1',
+  'worklife_wallet_v1',
+  'worklife_market_custom_stores_v1',
+  'worklife_admin_config_v1',
+  'worklife_receipts_invoices_v1',
+  'worklife_executive_letters_v1',
+  'worklife_company_entities_v1',
+  'worklife_user_sanctions_v1',
+  'worklife_support_operators_v1',
+  'worklife_system_errors_v1',
 ]);
+
+const MANAGEMENT_NAMES = new Set(['*admin*', '*superadmin*', 'admin', 'super admin', 'superadmin']);
+const MANAGEMENT_EMAILS = new Set(['admin@worklife.az', 'superadmin@worklife.az']);
+
+interface DirectoryLikeEntry {
+  uid?: string;
+  userIdCode?: string;
+  displayName?: string;
+  email?: string;
+  accountType?: string;
+  accountStatus?: string;
+  createdAtIso?: string;
+  updatedAtIso?: string;
+  lastSeenAtIso?: string;
+  [key: string]: unknown;
+}
+
+interface PresenceLikeEntry {
+  uid?: string;
+  displayName?: string;
+  email?: string;
+  accountType?: string;
+  online?: boolean;
+  lastSeenAtMs?: number;
+  [key: string]: unknown;
+}
+
+function isManagementUserRecord(item: Partial<DirectoryLikeEntry & PresenceLikeEntry>): boolean {
+  const acctType = typeof item.accountType === 'string' ? item.accountType.trim().toLowerCase() : '';
+  if (acctType === 'admin' || acctType === 'super_admin') return true;
+  const name = typeof item.displayName === 'string' ? item.displayName.trim().toLowerCase() : '';
+  if (MANAGEMENT_NAMES.has(name)) return true;
+  const email = typeof item.email === 'string' ? item.email.trim().toLowerCase() : '';
+  if (MANAGEMENT_EMAILS.has(email)) return true;
+  const uid = typeof item.uid === 'string' ? item.uid.trim().toLowerCase() : '';
+  if (uid === 'usr_admin' || uid === 'usr_super' || uid.startsWith('subadmin_')) return true;
+  return false;
+}
+
+function getDeletedUidSetFromSanctions(sanctionsJson?: string): Set<string> {
+  const deleted = new Set<string>();
+  if (!sanctionsJson) return deleted;
+  try {
+    const parsed = JSON.parse(sanctionsJson) as unknown;
+    if (!Array.isArray(parsed)) return deleted;
+    for (const s of parsed) {
+      if (!s || typeof s !== 'object') continue;
+      const rec = s as { active?: unknown; kind?: unknown; targetUid?: unknown };
+      if (rec.active === true && rec.kind === 'deleted' && typeof rec.targetUid === 'string') {
+        deleted.add(rec.targetUid);
+      }
+    }
+  } catch {
+    // Ignore corrupt sanctions JSON
+  }
+  return deleted;
+}
+
+function parseEntryRecencyMs(entry: DirectoryLikeEntry): number {
+  const updated = typeof entry.updatedAtIso === 'string' ? Date.parse(entry.updatedAtIso) : 0;
+  const seen = typeof entry.lastSeenAtIso === 'string' ? Date.parse(entry.lastSeenAtIso) : 0;
+  return Math.max(Number.isFinite(updated) ? updated : 0, Number.isFinite(seen) ? seen : 0);
+}
+
+function pickEarlierIso(a?: string, b?: string): string | undefined {
+  const ta = a ? Date.parse(a) : NaN;
+  const tb = b ? Date.parse(b) : NaN;
+  if (Number.isFinite(ta) && Number.isFinite(tb)) return ta <= tb ? a : b;
+  return Number.isFinite(ta) ? a : Number.isFinite(tb) ? b : a || b;
+}
+
+function pickLaterIso(a?: string, b?: string): string | undefined {
+  const ta = a ? Date.parse(a) : NaN;
+  const tb = b ? Date.parse(b) : NaN;
+  if (Number.isFinite(ta) && Number.isFinite(tb)) return ta >= tb ? a : b;
+  return Number.isFinite(ta) ? a : Number.isFinite(tb) ? b : a || b;
+}
+
+function mergeUserDirectoryJson(
+  existingValue: string | undefined,
+  incomingValue: string,
+  deletedUids: Set<string>
+): string {
+  try {
+    const existingArr = existingValue ? (JSON.parse(existingValue) as unknown) : [];
+    const incomingArr = JSON.parse(incomingValue) as unknown;
+    if (!Array.isArray(incomingArr)) return incomingValue;
+
+    const mergedByUid = new Map<string, DirectoryLikeEntry>();
+    const absorb = (arr: unknown) => {
+      if (!Array.isArray(arr)) return;
+      for (const raw of arr) {
+        if (!raw || typeof raw !== 'object') continue;
+        const entry = raw as DirectoryLikeEntry;
+        const uid = typeof entry.uid === 'string' ? entry.uid.trim() : '';
+        if (!uid) continue;
+        if (deletedUids.has(uid) || entry.accountStatus === 'deleted' || isManagementUserRecord(entry)) {
+          continue;
+        }
+        const prev = mergedByUid.get(uid);
+        if (!prev) {
+          mergedByUid.set(uid, entry);
+          continue;
+        }
+        const newer = parseEntryRecencyMs(entry) >= parseEntryRecencyMs(prev) ? entry : prev;
+        const older = newer === entry ? prev : entry;
+        mergedByUid.set(uid, {
+          ...older,
+          ...newer,
+          createdAtIso: pickEarlierIso(prev.createdAtIso, entry.createdAtIso),
+          lastSeenAtIso: pickLaterIso(prev.lastSeenAtIso, entry.lastSeenAtIso),
+        });
+      }
+    };
+
+    absorb(existingArr);
+    absorb(incomingArr);
+
+    const sorted = Array.from(mergedByUid.values())
+      .sort((a, b) => parseEntryRecencyMs(b) - parseEntryRecencyMs(a))
+      .slice(0, 500);
+    return JSON.stringify(sorted);
+  } catch {
+    return incomingValue;
+  }
+}
+
+function mergeOnlinePresenceJson(
+  existingValue: string | undefined,
+  incomingValue: string,
+  deletedUids: Set<string>
+): string {
+  try {
+    const existingObj = existingValue ? (JSON.parse(existingValue) as unknown) : {};
+    const incomingObj = JSON.parse(incomingValue) as unknown;
+    if (!incomingObj || typeof incomingObj !== 'object' || Array.isArray(incomingObj)) {
+      return incomingValue;
+    }
+
+    const merged: Record<string, PresenceLikeEntry> = {};
+    const absorb = (source: unknown) => {
+      if (!source || typeof source !== 'object' || Array.isArray(source)) return;
+      for (const [keyUid, raw] of Object.entries(source as Record<string, unknown>)) {
+        if (!raw || typeof raw !== 'object') continue;
+        const entry = raw as PresenceLikeEntry;
+        const uid = typeof entry.uid === 'string' && entry.uid.trim() ? entry.uid.trim() : keyUid;
+        if (!uid || deletedUids.has(uid) || isManagementUserRecord(entry)) continue;
+        const prev = merged[uid];
+        const ts = typeof entry.lastSeenAtMs === 'number' && Number.isFinite(entry.lastSeenAtMs)
+          ? entry.lastSeenAtMs
+          : 0;
+        const prevTs =
+          prev && typeof prev.lastSeenAtMs === 'number' && Number.isFinite(prev.lastSeenAtMs)
+            ? prev.lastSeenAtMs
+            : -1;
+        if (!prev || ts >= prevTs) {
+          merged[uid] = { ...entry, uid, lastSeenAtMs: ts };
+        }
+      }
+    };
+
+    absorb(existingObj);
+    absorb(incomingObj);
+    return JSON.stringify(merged);
+  } catch {
+    return incomingValue;
+  }
+}
+
+function mergeStringArrayUnionJson(existingValue: string | undefined, incomingValue: string): string {
+  try {
+    const existingArr = existingValue ? (JSON.parse(existingValue) as unknown) : [];
+    const incomingArr = JSON.parse(incomingValue) as unknown;
+    if (!Array.isArray(incomingArr)) return incomingValue;
+    const seen = new Set<string>();
+    const combined: string[] = [];
+    for (const item of [...(Array.isArray(existingArr) ? existingArr : []), ...incomingArr]) {
+      if (typeof item === 'string' && item && !seen.has(item)) {
+        seen.add(item);
+        combined.push(item);
+      }
+    }
+    return JSON.stringify(combined.slice(0, 1000));
+  } catch {
+    return incomingValue;
+  }
+}
+
+const CRDT_MERGED_KEYS = new Set<string>([
+  'worklife_user_directory_v1',
+  'worklife_online_presence_v1',
+  'worklife_used_8digit_id_codes_v1',
+  'worklife_deleted_job_ids_v1',
+]);
+
+interface JobRecordMinimal {
+  id?: string;
+  status?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Guarantees server-side immutability of completed jobs:
+ * Any completed job already persisted on the server can never be deleted by an incoming sync payload.
+ */
+function mergePreservingCompletedJobs(existingValue: string | undefined, incomingValue: string): string {
+  if (!existingValue) return incomingValue;
+  try {
+    const existingArr = JSON.parse(existingValue) as unknown;
+    const incomingArr = JSON.parse(incomingValue) as unknown;
+    if (!Array.isArray(existingArr) || !Array.isArray(incomingArr)) return incomingValue;
+
+    const incomingById = new Map<string, JobRecordMinimal>();
+    for (const item of incomingArr) {
+      if (item && typeof item === 'object' && typeof (item as JobRecordMinimal).id === 'string') {
+        incomingById.set((item as JobRecordMinimal).id!, item as JobRecordMinimal);
+      }
+    }
+
+    const preservedCompleted: JobRecordMinimal[] = [];
+    for (const prevItem of existingArr) {
+      if (!prevItem || typeof prevItem !== 'object') continue;
+      const typed = prevItem as JobRecordMinimal;
+      if (typed.status === 'completed' && typeof typed.id === 'string') {
+        const match = incomingById.get(typed.id);
+        if (!match) {
+          preservedCompleted.push(typed);
+        } else if (match.status !== 'completed') {
+          // Never allow downgrading a completed job back to open/cancelled
+          incomingById.set(typed.id, { ...match, ...typed, status: 'completed' });
+        }
+      }
+    }
+
+    if (preservedCompleted.length === 0) {
+      return JSON.stringify(
+        incomingArr.map((item) => {
+          if (item && typeof item === 'object' && typeof (item as JobRecordMinimal).id === 'string') {
+            return incomingById.get((item as JobRecordMinimal).id!) ?? item;
+          }
+          return item;
+        })
+      );
+    }
+
+    return JSON.stringify([...incomingArr, ...preservedCompleted]);
+  } catch {
+    return incomingValue;
+  }
+}
 
 interface PersistedSnapshot {
   version: number;
@@ -143,6 +406,11 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
 
     const acceptedKeys: Record<string, SyncedKeyEntry> = {};
     const nowMs = Date.now();
+    const sanctionsRaw =
+      (incoming as Record<string, { value?: unknown }>).worklife_user_sanctions_v1?.value;
+    const deletedUids = getDeletedUidSetFromSanctions(
+      typeof sanctionsRaw === 'string' ? sanctionsRaw : keys.worklife_user_sanctions_v1?.value
+    );
 
     for (const [key, rawEntry] of Object.entries(incoming as Record<string, unknown>)) {
       if (!ALLOWED_SYNC_KEYS.has(key)) continue;
@@ -155,13 +423,60 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
           ? entryObj.updatedAtMs
           : nowMs;
       const existing = keys[key];
-      if (!existing || incomingTs >= existing.updatedAtMs) {
-        const nextEntry: SyncedKeyEntry = {
-          value: entryObj.value,
-          updatedAtMs: incomingTs,
-        };
-        keys[key] = nextEntry;
-        acceptedKeys[key] = nextEntry;
+      const isCrdt = CRDT_MERGED_KEYS.has(key);
+
+      if (!isCrdt && existing && incomingTs < existing.updatedAtMs) {
+        continue;
+      }
+
+      let safeValue = entryObj.value;
+      if (key === 'worklife_jobs_v3' || key === 'worklife_persistent_completed_jobs_v1') {
+        safeValue = mergePreservingCompletedJobs(existing?.value, entryObj.value);
+      } else if (key === 'worklife_user_directory_v1') {
+        safeValue = mergeUserDirectoryJson(existing?.value, entryObj.value, deletedUids);
+      } else if (key === 'worklife_online_presence_v1') {
+        safeValue = mergeOnlinePresenceJson(existing?.value, entryObj.value, deletedUids);
+      } else if (
+        key === 'worklife_used_8digit_id_codes_v1' ||
+        key === 'worklife_deleted_job_ids_v1'
+      ) {
+        safeValue = mergeStringArrayUnionJson(existing?.value, entryObj.value);
+      }
+
+      if (isCrdt && existing && safeValue === existing.value && incomingTs < existing.updatedAtMs) {
+        continue;
+      }
+
+      const nextEntry: SyncedKeyEntry = {
+        value: safeValue,
+        updatedAtMs: existing ? Math.max(existing.updatedAtMs, incomingTs, nowMs) : incomingTs,
+      };
+      keys[key] = nextEntry;
+      acceptedKeys[key] = nextEntry;
+    }
+
+    if (acceptedKeys.worklife_user_sanctions_v1 && deletedUids.size > 0) {
+      if (keys.worklife_user_directory_v1 && !acceptedKeys.worklife_user_directory_v1) {
+        const prunedDir = mergeUserDirectoryJson(
+          keys.worklife_user_directory_v1.value,
+          '[]',
+          deletedUids
+        );
+        if (prunedDir !== keys.worklife_user_directory_v1.value) {
+          keys.worklife_user_directory_v1 = { value: prunedDir, updatedAtMs: nowMs };
+          acceptedKeys.worklife_user_directory_v1 = keys.worklife_user_directory_v1;
+        }
+      }
+      if (keys.worklife_online_presence_v1 && !acceptedKeys.worklife_online_presence_v1) {
+        const prunedPresence = mergeOnlinePresenceJson(
+          keys.worklife_online_presence_v1.value,
+          '{}',
+          deletedUids
+        );
+        if (prunedPresence !== keys.worklife_online_presence_v1.value) {
+          keys.worklife_online_presence_v1 = { value: prunedPresence, updatedAtMs: nowMs };
+          acceptedKeys.worklife_online_presence_v1 = keys.worklife_online_presence_v1;
+        }
       }
     }
 
