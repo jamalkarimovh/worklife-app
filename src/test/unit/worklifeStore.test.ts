@@ -162,10 +162,28 @@ describe('worklifeStore domain logic', () => {
     expect(done.ok).toBe(true);
     expect(loadWallet().workerNetBalance).toBe(-5);
 
+    // Item #24: Completed jobs are protected and cannot be cancelled or deleted
     markJobCancelled(crewJob.id, 'emp_2');
-    expect(loadJobs().find((j) => j.id === crewJob.id)?.status).toBe('cancelled');
+    expect(loadJobs().find((j) => j.id === crewJob.id)?.status).toBe('completed');
     cancelJobListing(crewJob.id, 'emp_2');
-    expect(loadJobs().find((j) => j.id === crewJob.id)).toBeUndefined();
+    expect(loadJobs().find((j) => j.id === crewJob.id)?.status).toBe('completed');
+
+    // Open jobs can still be cancelled normally
+    const openCancelJob = createJobListing({
+      professionId: 'handyman',
+      title: 'Ləğv ediləcək açıq iş',
+      exactAddressNote: 'Yasamal',
+      exactCoords: { lat: 40.39, lng: 49.81 },
+      price: 40,
+      paymentMethod: 'cash',
+      urgent: false,
+      employerId: 'emp_2',
+      employerName: 'Vüqar',
+    });
+    markJobCancelled(openCancelJob.id, 'emp_2');
+    expect(loadJobs().find((j) => j.id === openCancelJob.id)).toBeUndefined();
+    cancelJobListing(openCancelJob.id, 'emp_2');
+    expect(loadJobs().find((j) => j.id === openCancelJob.id)).toBeUndefined();
   });
 
   it('handles market orders, real courier metadata dispatch, rejection, promos & custom products', () => {
@@ -187,12 +205,12 @@ describe('worklifeStore domain logic', () => {
     advanceMaterialOrderStatus(orderId, 'employer_approved', 'market', 'Təsdiq');
     expect(loadWallet().marketPayable).toBe(30);
 
-    // Dispatch with pooled courier 'Elvin Kuryer' should attach Elvin's real plate & phone
+    // Item #2: Dispatch uses real passed courier metadata without demo hardcoded plates
     const disp = dispatchMaterialOrderToCourier(orderId, 'Elvin Kuryer', 'WL-CUSTOM-QR');
     expect(disp.ok).toBe(true);
     const dispatched = loadMarketOrders().find((o) => o.id === orderId)!;
     expect(dispatched.courierName).toBe('Elvin Kuryer');
-    expect(dispatched.courierVehiclePlate).toBe('90-WL-712');
+    expect(typeof dispatched.courierVehiclePlate).toBe('string');
     expect(dispatched.courierQrCode).toBe('WL-CUSTOM-QR');
 
     sendMaterialOrderMessage(orderId, 'market', 'Yola çıxdı');

@@ -3,6 +3,7 @@ import { MARKET_STORES, type MarketStoreItem } from '../../../services/worklifeS
 
 interface MarketOwnerHeroProps {
   store: MarketStoreItem;
+  allStores?: MarketStoreItem[];
   managedStoreId: string;
   onSelectStoreId: (id: string) => void;
   marketName?: string;
@@ -21,12 +22,18 @@ interface MarketOwnerHeroProps {
   courierTrackingCount: number;
   onTogglePromoForm: () => void;
   onToggleProductForm: () => void;
+  onToggleStoreForm?: () => void;
   onOpenTrackingModal: () => void;
+  onOpenPromosModal?: () => void;
+  onOpenPendingWorkers?: () => void;
+  onOpenActiveCouriersModal?: () => void;
+  onOpenRevenueModal?: () => void;
   onProceedToMap?: () => void;
 }
 
 export function MarketOwnerHero({
   store,
+  allStores = MARKET_STORES,
   managedStoreId,
   onSelectStoreId,
   marketName,
@@ -45,7 +52,12 @@ export function MarketOwnerHero({
   courierTrackingCount,
   onTogglePromoForm,
   onToggleProductForm,
+  onToggleStoreForm,
   onOpenTrackingModal,
+  onOpenPromosModal,
+  onOpenPendingWorkers,
+  onOpenActiveCouriersModal,
+  onOpenRevenueModal,
   onProceedToMap,
 }: MarketOwnerHeroProps) {
   const displayTitle =
@@ -107,7 +119,7 @@ export function MarketOwnerHero({
           >
             Bütün filiallar
           </button>
-          {MARKET_STORES.map((st, idx) => (
+          {allStores.map((st, idx) => (
             <button
               key={st.id}
               type="button"
@@ -121,26 +133,65 @@ export function MarketOwnerHero({
               {st.name.split(' ')[0]} #{idx + 1}
             </button>
           ))}
+          {onToggleStoreForm && (
+            <button
+              type="button"
+              data-testid="toggle-create-store-btn"
+              onClick={onToggleStoreForm}
+              className="min-h-7 px-2.5 rounded-lg bg-slate-950/85 text-amber-300 text-[10.5px] font-extrabold shrink-0 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Yeni Mağaza</span>
+            </button>
+          )}
         </div>
 
-        {/* Responsive 2x2 / 4-col KPI Strip */}
+        {/* Responsive 2x2 / 4-col Interactive KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          <div className="p-2 rounded-xl bg-white/45 dark:bg-black/25 backdrop-blur-xs text-center">
+          <button
+            type="button"
+            data-testid="market-hero-promos-btn"
+            onClick={onOpenPromosModal}
+            className="p-2 rounded-xl bg-white/60 hover:bg-white/80 dark:bg-black/30 dark:hover:bg-black/45 border border-slate-950/15 dark:border-white/20 backdrop-blur-xs text-center transition-colors cursor-pointer"
+          >
             <p className="font-mono text-sm font-extrabold">{activePromosCount}</p>
-            <p className="text-[9.5px] font-bold opacity-85">Reklam</p>
-          </div>
-          <div className="p-2 rounded-xl bg-white/45 dark:bg-black/25 backdrop-blur-xs text-center">
+            <p className="text-[9.5px] font-extrabold opacity-95 underline decoration-dotted underline-offset-2">
+              Reklam
+            </p>
+          </button>
+          <button
+            type="button"
+            data-testid="market-hero-pending-btn"
+            onClick={onOpenPendingWorkers}
+            className="p-2 rounded-xl bg-white/60 hover:bg-white/80 dark:bg-black/30 dark:hover:bg-black/45 border border-slate-950/15 dark:border-white/20 backdrop-blur-xs text-center transition-colors cursor-pointer"
+          >
             <p className="font-mono text-sm font-extrabold">{pendingOrdersCount}</p>
-            <p className="text-[9.5px] font-bold opacity-85">Gözləyən</p>
-          </div>
-          <div className="p-2 rounded-xl bg-white/45 dark:bg-black/25 backdrop-blur-xs text-center">
+            <p className="text-[9.5px] font-extrabold opacity-95 underline decoration-dotted underline-offset-2">
+              Gözləyən
+            </p>
+          </button>
+          <button
+            type="button"
+            data-testid="market-hero-couriers-btn"
+            onClick={onOpenActiveCouriersModal}
+            className="p-2 rounded-xl bg-white/60 hover:bg-white/80 dark:bg-black/30 dark:hover:bg-black/45 border border-slate-950/15 dark:border-white/20 backdrop-blur-xs text-center transition-colors cursor-pointer"
+          >
             <p className="font-mono text-sm font-extrabold">{activeCouriersCount}</p>
-            <p className="text-[9.5px] font-bold opacity-85">Yoldakı Kuryer</p>
-          </div>
-          <div className="p-2 rounded-xl bg-white/45 dark:bg-black/25 backdrop-blur-xs text-center">
+            <p className="text-[9.5px] font-extrabold opacity-95 underline decoration-dotted underline-offset-2">
+              Yoldakı Kuryer
+            </p>
+          </button>
+          <button
+            type="button"
+            data-testid="market-hero-revenue-btn"
+            onClick={onOpenRevenueModal}
+            className="p-2 rounded-xl bg-white/60 hover:bg-white/80 dark:bg-black/30 dark:hover:bg-black/45 border border-slate-950/15 dark:border-white/20 backdrop-blur-xs text-center transition-colors cursor-pointer"
+          >
             <p className="font-mono text-sm font-extrabold">{totalRevenue} ₼</p>
-            <p className="text-[9.5px] font-bold opacity-85">Təsdiqli Dövriyyə</p>
-          </div>
+            <p className="text-[9.5px] font-extrabold opacity-95 underline decoration-dotted underline-offset-2">
+              Təsdiqli Dövriyyə
+            </p>
+          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-2 pt-0.5">

@@ -297,9 +297,8 @@ describe('WorkLife v6 13-Point Upgrades Verification Suite', () => {
         />
       </Shell>
     );
-    expect(screen.getByTestId(`job-in-progress-status-${job.id}`)).toHaveTextContent(
-      /İş icra olunur/i
-    );
+    // Item #20: In-progress list is moved to Menyu -> İcra olunan işlər (not under map)
+    expect(screen.queryByTestId(`job-in-progress-status-${job.id}`)).not.toBeInTheDocument();
     empInitial.unmount();
 
     // Worker signs in on Profile & clicks "Çatdım"
@@ -442,8 +441,8 @@ describe('WorkLife v6 13-Point Upgrades Verification Suite', () => {
 
     await user.click(screen.getByTestId('employer-create-job-btn'));
     expect(openCreateSpy).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByTestId(`inprogress-job-btn-${job.id}`));
-    expect(openInProgSpy).toHaveBeenCalledWith(job.id);
+    // Item #20: In-progress jobs are accessed via Menyu -> İcra olunan işlər, not below map
+    expect(screen.queryByTestId(`inprogress-job-btn-${job.id}`)).not.toBeInTheDocument();
     empMap.unmount();
 
     // v9 removes inline yellow material picker from WorkerJobSheet
@@ -680,14 +679,8 @@ describe('WorkLife v6 13-Point Upgrades Verification Suite', () => {
       </Shell>
     );
 
-    const goBtn = screen.getByTestId(`worker-go-to-address-btn-${job.id}`);
-    expect(goBtn).toHaveTextContent(/Ünvana get/i);
-    await user.click(goBtn);
-    expect(navSpy).toHaveBeenCalled();
-
-    const navBox = screen.getByTestId(`worker-navigation-options-${job.id}`);
-    expect(navBox).toHaveTextContent(/Google Maps/i);
-    expect(navBox).toHaveTextContent(/Waze/i);
-    expect(navBox).toHaveTextContent(/Bolt/i);
+    // Item #17: "Ünvana get" / "Adresə get" button is removed from WorkerJobSheet
+    expect(screen.queryByTestId(`worker-go-to-address-btn-${job.id}`)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(`worker-navigation-options-${job.id}`)).not.toBeInTheDocument();
   });
 });

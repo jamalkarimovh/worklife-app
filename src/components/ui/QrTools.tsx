@@ -1,59 +1,43 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CheckCircle2, QrCode, ScanLine } from 'lucide-react';
 import { getOrCreateCourierQrSession } from '../../services/worklifeStore.ts';
 import { ModalSheet } from '../../shared/components/ModalSheet.tsx';
+import { encodeQrMatrix } from './qrEncoder.ts';
 
 /**
- * Deterministic crisp QR-matrix SVG for displaying the Courier's QR identity.
+ * Standard ISO/IEC 18004 scannable QR-matrix SVG for displaying the Courier's QR identity.
  */
 export function QrCodeSvg({ value, size = 128 }: { value: string; size?: number }) {
-  const grid = 21;
-  const cells: boolean[] = [];
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  const isFinder = (r: number, c: number) => {
-    const inCorner = (rr: number, cc: number) => rr < 7 && cc < 7;
-    if (inCorner(r, c) || inCorner(r, grid - 1 - c) || inCorner(grid - 1 - r, c)) {
-      const lr = r >= grid - 7 ? r - (grid - 7) : r;
-      const lc = c >= grid - 7 ? c - (grid - 7) : c;
-      if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
-      if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
-      return false;
-    }
-    return null;
-  };
-
-  for (let r = 0; r < grid; r += 1) {
-    for (let c = 0; c < grid; c += 1) {
-      const finder = isFinder(r, c);
-      if (finder !== null) {
-        cells.push(finder);
-      } else {
-        const seed = Math.imul(hash ^ (r * 31 + c * 17), 2654435761) >>> 0;
-        cells.push((seed & 1) === 1);
-      }
-    }
-  }
+  const { modules, size: grid } = useMemo(() => encodeQrMatrix(value), [value]);
+  const quiet = 2;
+  const total = grid + quiet * 2;
 
   return (
     <svg
+      data-testid="qr-code-svg"
       width={size}
       height={size}
-      viewBox={`0 0 ${grid} ${grid}`}
-      className="rounded-xl bg-white p-2 border border-slate-200 shadow-xs"
+      viewBox={`0 0 ${total} ${total}`}
+      shapeRendering="crispEdges"
+      className="rounded-xl bg-white p-1.5 border border-slate-200 shadow-xs"
       role="img"
       aria-label={`QR kod: ${value}`}
     >
-      {cells.map((filled, idx) => {
-        if (!filled) return null;
-        const r = Math.floor(idx / grid);
-        const c = idx % grid;
-        return <rect key={idx} x={c} y={r} width={1} height={1} fill="#0F172A" />;
-      })}
+      <rect x={0} y={0} width={total} height={total} fill="#FFFFFF" />
+      {modules.map((row, r) =>
+        row.map((filled, c) =>
+          filled ? (
+            <rect
+              key={`${r}-${c}`}
+              x={c + quiet}
+              y={r + quiet}
+              width={1}
+              height={1}
+              fill="#0F172A"
+            />
+          ) : null
+        )
+      )}
     </svg>
   );
 }
@@ -77,6 +61,8 @@ export function QrScannerModal({
 }: QrScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onScannedRef = useRef(onScanned);
+  const completedRef = useRef(false);
+  const autoScanTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     onScannedRef.current = onScanned;
@@ -84,9 +70,48 @@ export function QrScannerModal({
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [scanState, setScanState] = useState<'searching' | 'detected'>('searching');
+  const [detectedCode, setDetectedCode] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
   const [activeCourier] = useState(() => getOrCreateCourierQrSession());
   const effectiveCourierName = courierNameOverride || activeCourier.courierName;
+
+  // Item #28: Turn yellow frame green and automatically complete QR scan when code aligns in frame
+  const triggerAutoDetectedScan = useCallback(
+    (rawCode: string, immediate = false) => {
+      const cleaned = rawCode.trim();
+      if (!cleaned || completedRef.current) return;
+      completedRef.current = true;
+      setDetectedCode(cleaned);
+      setScanState('detected');
+
+      if (immediate) {
+        onScannedRef.current(cleaned, effectiveCourierName);
+        return;
+      }
+
+      if (autoScanTimerRef.current) window.clearTimeout(autoScanTimerRef.current);
+      autoScanTimerRef.current = window.setTimeout(() => {
+        onScannedRef.current(cleaned, effectiveCourierName);
+      }, 280);
+    },
+    [effectiveCourierName]
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handler = (code: string) => {
+      if (code && code.trim()) {
+        triggerAutoDetectedScan(code);
+      }
+    };
+    window.__worklifeOnQrScanned = handler;
+    return () => {
+      if (window.__worklifeOnQrScanned === handler) {
+        delete window.__worklifeOnQrScanned;
+      }
+    };
+  }, [triggerAutoDetectedScan]);
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -123,12 +148,12 @@ export function QrScannerModal({
         if (DetectorCtor && videoRef.current) {
           const detector = new DetectorCtor({ formats: ['qr_code'] });
           const tick = async () => {
-            if (cancelled || !videoRef.current) return;
+            if (cancelled || completedRef.current || !videoRef.current) return;
             try {
               const found = await detector.detect(videoRef.current);
               const val = found[0]?.rawValue?.trim();
               if (val) {
-                onScannedRef.current(val, effectiveCourierName);
+                triggerAutoDetectedScan(val);
                 return;
               }
             } catch {
@@ -154,9 +179,12 @@ export function QrScannerModal({
     return () => {
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (autoScanTimerRef.current) window.clearTimeout(autoScanTimerRef.current);
       if (stream) stream.getTracks().forEach((tr) => tr.stop());
     };
-  }, [effectiveCourierName]);
+  }, [triggerAutoDetectedScan]);
+
+  const isDetected = scanState === 'detected';
 
   return (
     <ModalSheet
@@ -177,23 +205,56 @@ export function QrScannerModal({
           </p>
         </div>
 
-        <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 h-44 flex items-center justify-center">
+        {/* Item #28: Auto QR Scanner Frame — Yellow while searching, Green when aligned/detected -> Auto-scan */}
+        <div className="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 h-48 flex items-center justify-center">
           <video
             ref={videoRef}
             muted
             playsInline
             className={`w-full h-full object-cover ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
           />
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <div className="w-28 h-28 rounded-2xl border-2 border-amber-400/90 flex items-center justify-center bg-amber-400/5">
-              <ScanLine className="w-8 h-8 text-amber-400 animate-pulse" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-3">
+            <div
+              data-testid={isDetected ? 'qr-scanner-frame-ready' : 'qr-scanner-frame'}
+              data-scan-state={scanState}
+              className={`w-32 h-32 rounded-2xl border-[3px] flex items-center justify-center transition-colors duration-200 ${
+                isDetected
+                  ? 'border-emerald-400 bg-emerald-400/20 shadow-[0_0_24px_rgba(16,185,129,0.5)]'
+                  : 'border-amber-400 bg-amber-400/5'
+              }`}
+            >
+              {isDetected ? (
+                <CheckCircle2 className="w-10 h-10 text-emerald-400" />
+              ) : (
+                <ScanLine className="w-8 h-8 text-amber-400 animate-pulse" />
+              )}
             </div>
-            {!cameraActive && (
-              <p className="mt-2 px-3 text-center text-[11px] text-slate-300 flex items-center gap-1">
-                <Camera className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>{cameraError ?? 'Kamera işə salınır...'}</span>
-              </p>
-            )}
+            <p
+              data-testid="qr-scanner-status-label"
+              className={`mt-2 px-3 py-1 rounded-full text-center text-[11px] font-bold flex items-center gap-1 ${
+                isDetected
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-900/80 text-amber-200'
+              }`}
+            >
+              {isDetected ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    QR uyğunlaşdı ({detectedCode}) — avtomatik skan olunur...
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Camera className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>
+                    {cameraActive
+                      ? 'QR kodu sarı çərçivəyə salın (yaşıl olduqda avtomatik skan olunacaq)'
+                      : cameraError ?? 'Kamera işə salınır...'}
+                  </span>
+                </>
+              )}
+            </p>
           </div>
         </div>
 
@@ -207,8 +268,9 @@ export function QrScannerModal({
             </span>
             <button
               type="button"
-              onClick={() => onScanned(activeCourier.qrCode, effectiveCourierName)}
-              className="min-h-9 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              data-testid="qr-quick-auto-scan-btn"
+              onClick={() => triggerAutoDetectedScan(activeCourier.qrCode, true)}
+              className="min-h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>QR Kodu Skan Et</span>
@@ -219,7 +281,7 @@ export function QrScannerModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onScanned((manualCode || activeCourier.qrCode).trim(), effectiveCourierName);
+            triggerAutoDetectedScan((manualCode || activeCourier.qrCode).trim(), true);
           }}
           className="flex gap-2"
         >

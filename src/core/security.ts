@@ -15,13 +15,20 @@ export {
   type RecordAuditInput,
 } from './auditLedger.ts';
 
-export type AccountType = 'individual' | 'company';
+export type AccountType = 'individual' | 'company' | 'admin' | 'super_admin' | 'staff';
 export type AccountStatus = 'active' | 'pending' | 'frozen';
 
 export interface PublicUserAccount {
   uid: string;
   userIdCode?: string;
   displayName: string;
+  firstName?: string;
+  lastName?: string;
+  finCode?: string;
+  birthDate?: string;
+  gender?: 'male' | 'female' | 'other';
+  voen?: string;
+  smsVerified?: boolean;
   avatarUrl?: string;
   vehicleBrand?: string;
   vehicleColor?: string;
@@ -30,7 +37,18 @@ export interface PublicUserAccount {
   marketName?: string;
   marketAddress?: string;
   marketHours?: string;
+  marketCoords?: Coordinates;
+  marketCategories?: string[];
+  cityAddress?: string;
+  workerProfession?: string;
+  workerSkills?: string[];
+  workerExperienceYears?: string;
+  workerBio?: string;
+  categoryOnboardingCompleted?: boolean;
   accountType: AccountType;
+  subAdminId?: string;
+  staffAccountId?: string;
+  staffRoleId?: string;
   accountStatus: AccountStatus;
   verified: boolean;
   rating: number;
@@ -49,6 +67,7 @@ export interface IsolatedPrivateInfo {
   uid: string;
   phoneNumber: string;
   whatsappNumber?: string;
+  whatsappBusinessNumber?: string;
   email: string;
   maskedProxyCode: string;
   updatedAtIso: string;

@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  DEFAULT_ADMIN_CONFIG,
+  loadAdminConfig,
+  updateAdminAppTheme,
+  type AdminAppThemeId,
+} from '../services/store/adminStore.ts';
+import { subscribeWorkLifeState } from '../services/store/eventBus.ts';
 import { storageGetString, storageSet } from './storage.ts';
 
 export type ThemeMode = 'light' | 'dark';
@@ -12,6 +19,110 @@ export interface ThemePresetDefinition {
   strongHex: string;
   surfaceTintHex: string;
 }
+
+export interface AdminAppThemeDefinition {
+  id: AdminAppThemeId;
+  name: string;
+  tagline: string;
+  eyeComfortBadge: string;
+  baseMode: ThemeMode;
+  appBgHex: string;
+  cardHex: string;
+  subCardHex: string;
+  borderHex: string;
+  primaryHex: string;
+  strongHex: string;
+  accentHex: string;
+  surfaceTintHex: string;
+  cardRadiusPx: number;
+  borderWidthPx: number;
+  iconStrokeWidth: number;
+  structureLabel: string;
+  iconStyleLabel: string;
+}
+
+export const ADMIN_APP_THEMES: AdminAppThemeDefinition[] = [
+  {
+    id: 'midnight-slate',
+    name: 'Gecə Mat (Tünd)',
+    tagline: 'Sakit dərin göy-boz fon, parlaqlığı azaldılmış göz yormayan gecə quruluşu',
+    eyeComfortBadge: 'Koyu Göz Qoruma',
+    baseMode: 'dark',
+    appBgHex: '#0B1220',
+    cardHex: '#131D31',
+    subCardHex: '#0E1729',
+    borderHex: '#2B3B59',
+    primaryHex: '#0D9488',
+    strongHex: '#0F766E',
+    accentHex: '#38BDF8',
+    surfaceTintHex: '#0F2528',
+    cardRadiusPx: 14,
+    borderWidthPx: 1,
+    iconStrokeWidth: 1.75,
+    structureLabel: '14px Balanslı Kart',
+    iconStyleLabel: '1.75px Xətti İkon',
+  },
+  {
+    id: 'warm-sand',
+    name: 'İlıq Gündüz (Açıq)',
+    tagline: 'Göz qamaşdırmayan krem-qum gündüz fonu, yumşaq oval kartlar və isti tonlar',
+    eyeComfortBadge: 'Açıq Göz Rahatlığı',
+    baseMode: 'light',
+    appBgHex: '#EFEAE0',
+    cardHex: '#FAF7F0',
+    subCardHex: '#F3EDE1',
+    borderHex: '#D5CBB8',
+    primaryHex: '#0F766E',
+    strongHex: '#115E59',
+    accentHex: '#B45309',
+    surfaceTintHex: '#E9E2D2',
+    cardRadiusPx: 18,
+    borderWidthPx: 1.5,
+    iconStrokeWidth: 2.1,
+    structureLabel: '18px Yumşaq Oval',
+    iconStyleLabel: '2.1px Dolğun İkon',
+  },
+  {
+    id: 'emerald-nordic',
+    name: 'Zümrüd Sakit (Kompakt)',
+    tagline: 'Dərin meşə-yaşıl mat ton, kəskin memarlıq küncləri və incə texniki xətlər',
+    eyeComfortBadge: 'Sakit Kontrast',
+    baseMode: 'dark',
+    appBgHex: '#091715',
+    cardHex: '#102421',
+    subCardHex: '#0C1C19',
+    borderHex: '#204942',
+    primaryHex: '#059669',
+    strongHex: '#047857',
+    accentHex: '#EAB308',
+    surfaceTintHex: '#0E2923',
+    cardRadiusPx: 8,
+    borderWidthPx: 1.5,
+    iconStrokeWidth: 1.5,
+    structureLabel: '8px Memarlıq Künclü',
+    iconStyleLabel: '1.5px İncə Texniki',
+  },
+  {
+    id: 'royal-obsidian',
+    name: 'Zərif Antrasit (Lüks)',
+    tagline: 'Yumşaq qrafit-gümüşü arxa plan, geniş kapsul strukturu və vurğulu qalın ikonlar',
+    eyeComfortBadge: 'Ultra Mat Gecə',
+    baseMode: 'dark',
+    appBgHex: '#16141C',
+    cardHex: '#211E2B',
+    subCardHex: '#1B1824',
+    borderHex: '#3D3752',
+    primaryHex: '#7C3AED',
+    strongHex: '#6D28D9',
+    accentHex: '#F59E0B',
+    surfaceTintHex: '#272236',
+    cardRadiusPx: 22,
+    borderWidthPx: 2,
+    iconStrokeWidth: 2.25,
+    structureLabel: '22px Kapsul Struktur',
+    iconStyleLabel: '2.25px Qalın İkon',
+  },
+];
 
 export const THEME_PRESETS: ThemePresetDefinition[] = [
   {
@@ -69,6 +180,8 @@ interface ThemeContextValue {
   toggleTheme: () => void;
   themePreset: ThemePresetId;
   setThemePreset: (preset: ThemePresetId) => void;
+  adminAppTheme: AdminAppThemeId;
+  applyAdminAppTheme: (themeId: AdminAppThemeId, actorUid?: string) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -86,10 +199,22 @@ function isValidThemePreset(val: string | null): val is ThemePresetId {
   );
 }
 
+export function getAdminAppThemeDef(id: AdminAppThemeId): AdminAppThemeDefinition {
+  return ADMIN_APP_THEMES.find((t) => t.id === id) ?? ADMIN_APP_THEMES[0];
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [adminAppTheme, setAdminAppThemeState] = useState<AdminAppThemeId>(() =>
+    loadAdminConfig().activeAppTheme
+  );
+
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = storageGetString(THEME_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
+    const cfg = loadAdminConfig();
+    if (cfg.updatedAtIso !== DEFAULT_ADMIN_CONFIG.updatedAtIso) {
+      return getAdminAppThemeDef(cfg.activeAppTheme).baseMode;
+    }
     return 'light';
   });
 
@@ -97,6 +222,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const saved = storageGetString(THEME_PRESET_KEY);
     return isValidThemePreset(saved) ? saved : 'teal';
   });
+
+  useEffect(() => {
+    return subscribeWorkLifeState(() => {
+      const cfg = loadAdminConfig();
+      setAdminAppThemeState(cfg.activeAppTheme);
+    });
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -110,19 +242,65 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    const activeAppDef = getAdminAppThemeDef(adminAppTheme);
+    root.setAttribute('data-wl-app-theme', activeAppDef.id);
+    root.style.setProperty('--wl-app-bg', activeAppDef.appBgHex);
+    root.style.setProperty('--wl-app-card', activeAppDef.cardHex);
+    root.style.setProperty('--wl-app-subcard', activeAppDef.subCardHex);
+    root.style.setProperty('--wl-app-border', activeAppDef.borderHex);
+    root.style.setProperty('--wl-app-accent', activeAppDef.accentHex);
+    root.style.setProperty('--wl-card-radius', `${activeAppDef.cardRadiusPx}px`);
+    root.style.setProperty('--wl-border-width', `${activeAppDef.borderWidthPx}px`);
+    root.style.setProperty('--wl-icon-stroke', String(activeAppDef.iconStrokeWidth));
+
     const activePreset = THEME_PRESETS.find((p) => p.id === themePreset) ?? THEME_PRESETS[0];
     root.setAttribute('data-wl-theme', activePreset.id);
-    root.style.setProperty('--color-wl-brand', activePreset.primaryHex);
-    root.style.setProperty('--color-wl-brand-strong', activePreset.strongHex);
-    root.style.setProperty('--wl-surface-tint', activePreset.surfaceTintHex);
+    const useAppBrand = adminAppTheme !== 'midnight-slate' || themePreset === 'teal';
+    root.style.setProperty(
+      '--color-wl-brand',
+      useAppBrand ? activeAppDef.primaryHex : activePreset.primaryHex
+    );
+    root.style.setProperty(
+      '--color-wl-brand-strong',
+      useAppBrand ? activeAppDef.strongHex : activePreset.strongHex
+    );
+    root.style.setProperty(
+      '--wl-surface-tint',
+      useAppBrand ? activeAppDef.surfaceTintHex : activePreset.surfaceTintHex
+    );
     storageSet(THEME_PRESET_KEY, activePreset.id);
-  }, [themePreset]);
+  }, [adminAppTheme, themePreset]);
 
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  const setThemePreset = (preset: ThemePresetId) => setThemePresetState(preset);
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const setThemePreset = useCallback((preset: ThemePresetId) => {
+    setThemePresetState(preset);
+  }, []);
+
+  const applyAdminAppTheme = useCallback(
+    (themeId: AdminAppThemeId, actorUid = 'admin') => {
+      const def = getAdminAppThemeDef(themeId);
+      setAdminAppThemeState(def.id);
+      setTheme(def.baseMode);
+      storageSet(THEME_KEY, def.baseMode);
+      updateAdminAppTheme({ themeId: def.id, actorUid });
+    },
+    []
+  );
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, themePreset, setThemePreset }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        toggleTheme,
+        themePreset,
+        setThemePreset,
+        adminAppTheme,
+        applyAdminAppTheme,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

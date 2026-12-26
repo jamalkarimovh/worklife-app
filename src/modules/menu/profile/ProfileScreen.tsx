@@ -1,25 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BellRing, BriefcaseBusiness, CheckCircle2, ExternalLink, Flag, LogOut, MapPin, MessageSquare, Navigation, Star, Truck, X } from 'lucide-react';
-import type { Coordinates, PortalId } from '../../../core/countryConfig.ts';
+import { BriefcaseBusiness, Check, CheckCircle2, Copy, Flag, KeyRound, LogOut, MapPin, Send, Shield, Star, Truck, X } from 'lucide-react';
+import type { PortalId } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
 import {
-  buildExternalAppLaunchPayload,
-  launchExternalTransportApp,
-} from '../../../services/externalAppLauncher.ts';
-import {
-  acknowledgeWorkerArrivalByEmployer,
   confirmMaterialReceivedByWorker,
   formatJobPrice,
   loadJobs,
   loadMarketOrders,
+  loadProtectedCompletedJobs,
   markWorkerArrivedAtJob,
+  rateCompletedJobEmployer,
+  sendThreadMessage,
   subscribeWorkLifeState,
 } from '../../../services/worklifeStore.ts';
 import { copyTextToClipboard } from '../../../shared/utils/clipboard.ts';
 import { useAuth } from '../../auth/AuthModule.tsx';
 import { AvatarActionModal } from './AvatarActionModal.tsx';
-import { OwnedPortalsCard } from './OwnedPortalsCard.tsx';
+import { AdminDashboardModal } from '../../admin/AdminDashboardModal.tsx';
 import { PersonalDetailsForm } from './PersonalDetailsForm.tsx';
 import { ProfileHeaderCard } from './ProfileHeaderCard.tsx';
 import {
@@ -31,14 +29,13 @@ import { SubscriptionPlansCard } from './SubscriptionPlansCard.tsx';
 interface ProfileScreenProps {
   activePortal: PortalId;
   onChangePortal: (portal: PortalId) => void;
-  onOpenPersonalMessages?: () => void;
+  onReturnToAdminPanel?: () => void;
   onShowToast?: (msg: string) => void;
 }
 
 export function ProfileScreen({
   activePortal,
-  onChangePortal,
-  onOpenPersonalMessages,
+  onReturnToAdminPanel,
   onShowToast,
 }: ProfileScreenProps) {
   const { t } = useI18n();
@@ -46,22 +43,27 @@ export function ProfileScreen({
     account,
     contactPhone,
     whatsappPhone,
+    whatsappBusinessPhone,
     email,
     maskedPhone,
     setSubscriptionTier,
     setMarketSubscriptionTier,
     setCourierSubscriptionTier,
-    toggleOwnedPortal,
     updateProfileInfo,
+    changePassword,
     signOut,
   } = useAuth();
 
   const [showAvatarActionModal, setShowAvatarActionModal] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedPinJobId, setCopiedPinJobId] = useState<string | null>(null);
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const [pendingSubTier, setPendingSubTier] = useState<PendingSubscriptionTarget | null>(null);
   const [jobsVersion, setJobsVersion] = useState(0);
   const [dismissedOrderIds, setDismissedOrderIds] = useState<string[]>([]);
-  const [expandedNavJobId, setExpandedNavJobId] = useState<string | null>(null);
+  const [ratingEmployerJobId, setRatingEmployerJobId] = useState<string | null>(null);
+  const [employerStarsDraft, setEmployerStarsDraft] = useState(5);
+  const [employerCommentDraft, setEmployerCommentDraft] = useState('');
   const pickersRef = useRef<{ openGallery: () => void; openCamera: () => void } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -92,11 +94,16 @@ export function ProfileScreen({
   const completedWorkerJobs = useMemo(() => {
     void jobsVersion;
     if (!account) return [];
-    return loadJobs().filter(
-      (j) =>
+    const byId = new Map<string, ReturnType<typeof loadJobs>[number]>();
+    for (const j of [...loadProtectedCompletedJobs(), ...loadJobs()]) {
+      if (
         j.status === 'completed' &&
         (j.selectedWorkerId === account.uid || j.approvedWorkerIds?.includes(account.uid))
-    );
+      ) {
+        byId.set(j.id, j);
+      }
+    }
+    return Array.from(byId.values());
   }, [account, jobsVersion]);
 
   const workerCourierOrders = useMemo(() => {
@@ -139,9 +146,34 @@ export function ProfileScreen({
         {t('profile.heading')}
       </h1>
 
+      {(account.accountType === 'admin' || account.accountType === 'super_admin') && (
+        <button
+          type="button"
+          data-testid="open-admin-panel-btn"
+          onClick={() => {
+            if (onReturnToAdminPanel) {
+              onReturnToAdminPanel();
+            } else {
+              setShowAdminModal(true);
+            }
+          }}
+          className="w-full min-h-11 px-4 rounded-2xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <Shield className="w-4 h-4" />
+          <span>
+            {account.accountType === 'super_admin'
+              ? 'Super Admin Panelini Aç'
+              : 'Admin Panelini Aç'}
+          </span>
+        </button>
+      )}
+
       <ProfileHeaderCard
         account={account}
         activePortal={activePortal}
+        contactPhone={contactPhone}
+        whatsappPhone={whatsappPhone}
+        whatsappBusinessPhone={whatsappBusinessPhone}
         maskedPhone={maskedPhone}
         email={email}
         copiedId={copiedId}
@@ -169,44 +201,75 @@ export function ProfileScreen({
             </span>
           </div>
           <div className="space-y-2">
-            {employerInProgressJobs.map((job) => {
-              const hasArrival = Boolean(job.workerArrivedAtIso) && !job.employerAckArrivalAtIso;
-              return (
-                <div
-                  key={job.id}
-                  data-testid={`employer-profile-job-${job.id}`}
-                  className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5 text-xs"
-                >
+            {employerInProgressJobs.map((job) => (
+              <div
+                key={job.id}
+                data-testid={`employer-profile-job-${job.id}`}
+                className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-slate-900 dark:text-white truncate">
+                    #{job.jobNumber} · {job.title}
+                  </span>
+                  <span className="font-mono text-[11px] font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
+                    {formatJobPrice(job, t('emp.priceNegotiable'))}
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                  <span>{job.exactAddressNote}</span>
+                </p>
+                <div className="p-2 rounded-lg bg-white/90 dark:bg-slate-900 border border-amber-200 dark:border-amber-800 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-slate-900 dark:text-white truncate">
-                      #{job.jobNumber} · {job.title}
+                    <span className="text-[10.5px] font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1">
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>{t('emp.handoverPinLabel')}:</span>
                     </span>
-                    <span className="font-mono text-[11px] font-extrabold text-teal-700 dark:text-teal-300 shrink-0">
-                      {formatJobPrice(job, t('emp.priceNegotiable'))}
+                    <span className="font-mono text-xs font-black tracking-widest text-slate-900 dark:text-white">
+                      {job.handoverPin}
                     </span>
                   </div>
-                  <p className="text-[10.5px] text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
-                    <span>{job.exactAddressNote}</span>
-                  </p>
-                  {hasArrival && (
+                  <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      data-testid={`profile-worker-arrived-alert-${job.id}`}
-                      onClick={() => {
-                        acknowledgeWorkerArrivalByEmployer(job.id, account.uid);
-                        setJobsVersion((v) => v + 1);
-                        notify(t('emp.workerArrivedAckToast'));
+                      data-testid={`profile-copy-pin-btn-${job.id}`}
+                      onClick={async () => {
+                        await copyTextToClipboard(job.handoverPin);
+                        setCopiedPinJobId(job.id);
+                        onShowToast?.('Təhvil PIN kodu kopyalandı');
+                        window.setTimeout(() => setCopiedPinJobId(null), 1500);
                       }}
-                      className="wl-alert-blink w-full min-h-9 px-3 rounded-lg border text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-8 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-[10.5px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <BellRing className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('emp.workerArrivedFlashingBtn')}</span>
+                      {copiedPinJobId === job.id ? (
+                        <Check className="w-3 h-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                      <span>{copiedPinJobId === job.id ? 'Kopyalandı' : 'Kopyala'}</span>
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      data-testid={`profile-send-pin-btn-${job.id}`}
+                      onClick={() => {
+                        sendThreadMessage({
+                          threadId: `job_chat_${job.id}`,
+                          senderId: account.uid,
+                          senderName: account.displayName,
+                          senderRole: 'employer',
+                          text: `Təhvil PIN kodu (#${job.jobNumber}): ${job.handoverPin}`,
+                        });
+                        onShowToast?.('Təhvil PIN kodu ustaya göndərildi');
+                      }}
+                      className="min-h-8 px-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>Ustaya göndər</span>
+                    </button>
+                  </div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -227,10 +290,6 @@ export function ProfileScreen({
           </div>
           <div className="space-y-2">
             {acceptedWorkerJobs.map((job) => {
-              const workerOrigin: Coordinates = { lat: 40.3768, lng: 49.8262 };
-              const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${workerOrigin.lat.toFixed(5)},${workerOrigin.lng.toFixed(5)}&destination=${job.exactCoords.lat.toFixed(5)},${job.exactCoords.lng.toFixed(5)}&travelmode=driving`;
-              const wazePayload = buildExternalAppLaunchPayload('waze', workerOrigin, job.exactCoords, job.exactAddressNote);
-              const navOpen = expandedNavJobId === job.id;
               return (
                 <div
                   key={job.id}
@@ -252,11 +311,11 @@ export function ProfileScreen({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div>
                     {job.workerArrivedAtIso ? (
                       <span
                         data-testid={`worker-arrived-done-${job.id}`}
-                        className="min-h-9 px-2.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-[11px] font-extrabold flex items-center justify-center gap-1"
+                        className="w-full min-h-9 px-2.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-[11px] font-extrabold flex items-center justify-center gap-1"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                         <span>{t('worker.arrivedDoneBadge')}</span>
@@ -270,50 +329,13 @@ export function ProfileScreen({
                           setJobsVersion((v) => v + 1);
                           notify(`${t('worker.arrivedBtn')} · ${t('emp.workerArrivedFlashingBtn')}`);
                         }}
-                        className="min-h-9 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                        className="w-full min-h-9 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <Flag className="w-3.5 h-3.5 shrink-0" />
                         <span>{t('worker.arrivedBtn')}</span>
                       </button>
                     )}
-
-                    <button
-                      type="button"
-                      data-testid={`profile-go-to-address-btn-${job.id}`}
-                      onClick={() => setExpandedNavJobId(navOpen ? null : job.id)}
-                      className="min-h-9 px-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Navigation className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('worker.goToAddressBtn')}</span>
-                    </button>
                   </div>
-
-                  {navOpen && (
-                    <div
-                      data-testid={`profile-nav-options-${job.id}`}
-                      className="grid grid-cols-2 gap-1.5 pt-1"
-                    >
-                      <a
-                        href={gmapsUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="min-h-8 px-2 rounded-lg bg-slate-900 text-white text-[10.5px] font-bold flex items-center justify-center gap-1"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        <span>{t('worker.openGoogleMaps')}</span>
-                      </a>
-                      <a
-                        href={wazePayload.webUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => launchExternalTransportApp(e, wazePayload, account.uid)}
-                        className="min-h-8 px-2 rounded-lg bg-sky-600 text-white text-[10.5px] font-bold flex items-center justify-center gap-1"
-                      >
-                        <Navigation className="w-3 h-3" />
-                        <span>{t('deliv.openWaze')}</span>
-                      </a>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -345,28 +367,126 @@ export function ProfileScreen({
               {completedWorkerJobs.map((job) => {
                 const earnedStars =
                   job.workerRatings?.[account.uid]?.stars ?? job.workerRatingGiven;
+                const isRatingThis = ratingEmployerJobId === job.id;
                 return (
                   <div
                     key={job.id}
-                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs"
                   >
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 dark:text-white truncate">
-                        #{job.jobNumber} · {job.title}
-                      </p>
-                      <p className="text-[10.5px] text-slate-500 truncate">
-                        {job.exactAddressNote} · {formatJobPrice(job, t('emp.priceNegotiable'))}
-                      </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 dark:text-white truncate">
+                          #{job.jobNumber} · {job.title}
+                        </p>
+                        <p className="text-[10.5px] text-slate-500 truncate">
+                          {job.exactAddressNote} · {formatJobPrice(job, t('emp.priceNegotiable'))}
+                        </p>
+                      </div>
+                      {earnedStars ? (
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          <span>{earnedStars}</span>
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                          {t('profile.doneBadge')}
+                        </span>
+                      )}
                     </div>
-                    {earnedStars ? (
-                      <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
-                        <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                        <span>{earnedStars}</span>
-                      </span>
+
+                    {job.employerRatingGiven ? (
+                      <div
+                        data-testid={`worker-employer-rated-${job.id}`}
+                        className="text-[10.5px] text-teal-700 dark:text-teal-300 font-semibold flex items-center gap-1"
+                      >
+                        <Star className="w-3 h-3 fill-teal-500 text-teal-500 shrink-0" />
+                        <span>
+                          İşsahibinə verdiyiniz qiymət: {job.employerRatingGiven}/5
+                          {job.employerReviewComment ? ` — "${job.employerReviewComment}"` : ''}
+                        </span>
+                      </div>
+                    ) : isRatingThis ? (
+                      <div
+                        data-testid={`worker-rate-employer-form-${job.id}`}
+                        className="p-2 rounded-lg bg-white dark:bg-[#1E293B] border border-teal-200 dark:border-teal-800 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                            {job.employerName} · Qiymət ver:
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                data-testid={`worker-rate-employer-star-${s}`}
+                                onClick={() => setEmployerStarsDraft(s)}
+                                aria-label={`${s} ulduz`}
+                                className="p-0.5 cursor-pointer"
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    s <= employerStarsDraft
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-slate-300 dark:text-slate-600'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <input
+                          type="text"
+                          maxLength={160}
+                          data-testid={`worker-rate-employer-comment-${job.id}`}
+                          value={employerCommentDraft}
+                          onChange={(e) => setEmployerCommentDraft(e.target.value)}
+                          placeholder="İşsahibi haqqında qısa rəyiniz (istəyə bağlı)..."
+                          className="w-full min-h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-white outline-none focus:border-teal-500"
+                        />
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            data-testid={`worker-rate-employer-submit-${job.id}`}
+                            onClick={() => {
+                              rateCompletedJobEmployer(
+                                job.id,
+                                account.uid,
+                                employerStarsDraft,
+                                employerCommentDraft
+                              );
+                              setJobsVersion((v) => v + 1);
+                              setRatingEmployerJobId(null);
+                              setEmployerCommentDraft('');
+                              notify(`İşsahibinə ${employerStarsDraft}/5 qiymət verildi!`);
+                            }}
+                            className="flex-1 min-h-8 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold cursor-pointer"
+                          >
+                            Göndər
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRatingEmployerJobId(null)}
+                            className="min-h-8 px-3 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold cursor-pointer"
+                          >
+                            Ləğv et
+                          </button>
+                        </div>
+                      </div>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
-                        {t('profile.doneBadge')}
-                      </span>
+                      <button
+                        type="button"
+                        data-testid={`worker-open-rate-employer-${job.id}`}
+                        onClick={() => {
+                          setRatingEmployerJobId(job.id);
+                          setEmployerStarsDraft(5);
+                          setEmployerCommentDraft('');
+                        }}
+                        className="w-full min-h-8 rounded-lg bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Star className="w-3.5 h-3.5" />
+                        <span>İşsahibini qiymətləndir</span>
+                      </button>
                     )}
                   </div>
                 );
@@ -464,31 +584,18 @@ export function ProfileScreen({
         </div>
       )}
 
-      {onOpenPersonalMessages && (
-        <button
-          type="button"
-          data-testid="profile-personal-messages-btn"
-          onClick={onOpenPersonalMessages}
-          className="w-full p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 cursor-pointer"
-        >
-          <span className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
-            <MessageSquare className="w-4 h-4 text-emerald-600" />
-            <span>{t('dm.openFromProfile')} · {t('acc.personalMessages')}</span>
-          </span>
-          <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">{t('dm.openArrow')}</span>
-        </button>
-      )}
-
       <PersonalDetailsForm
         key={`${account.uid}:${account.roleProfilesSyncedAtIso ?? ''}:${account.avatarUrl ?? ''}`}
         account={account}
         activePortal={activePortal}
         contactPhone={contactPhone}
         whatsappPhone={whatsappPhone}
+        whatsappBusinessPhone={whatsappBusinessPhone}
         email={email}
         copiedId={copiedId}
         onCopyIdCode={() => void handleCopyIdCode()}
         onShowToast={notify}
+        onChangePassword={changePassword}
         onRegisterPickers={(p) => {
           pickersRef.current = p;
         }}
@@ -497,6 +604,7 @@ export function ProfileScreen({
             displayName: payload.displayName,
             phone: payload.phone,
             whatsapp: payload.whatsapp,
+            whatsappBusiness: payload.whatsappBusiness,
             email: payload.email,
             avatarUrl: payload.avatarUrl,
             vehicleBrand: payload.vehicleBrand,
@@ -506,6 +614,10 @@ export function ProfileScreen({
             marketName: payload.marketName,
             marketAddress: payload.marketAddress,
             marketHours: payload.marketHours,
+            cityAddress: payload.cityAddress,
+            workerProfession: payload.workerProfession,
+            workerExperienceYears: payload.workerExperienceYears,
+            workerBio: payload.workerBio,
           })
         }
       />
@@ -517,14 +629,6 @@ export function ProfileScreen({
           notify('Standart paket seçildi');
         }}
         onRequestUpgrade={(target) => setPendingSubTier(target)}
-      />
-
-      <OwnedPortalsCard
-        account={account}
-        activePortal={activePortal}
-        onChangePortal={onChangePortal}
-        onToggleOwnedPortal={toggleOwnedPortal}
-        onShowToast={notify}
       />
 
       <button
@@ -552,6 +656,7 @@ export function ProfileScreen({
               displayName: account.displayName,
               phone: contactPhone,
               whatsapp: whatsappPhone,
+              whatsappBusiness: whatsappBusinessPhone,
               email,
               clearAvatar: true,
             });
@@ -559,6 +664,18 @@ export function ProfileScreen({
             notify('Profil şəkli silindi');
           }}
           onClose={() => setShowAvatarActionModal(false)}
+        />
+      )}
+
+      {showAdminModal && (
+        <AdminDashboardModal
+          accountUid={account.uid}
+          accountType={account.accountType}
+          subAdminId={account.subAdminId}
+          onSwitchToUserView={() => setShowAdminModal(false)}
+          onSignOut={() => void signOut()}
+          onClose={() => setShowAdminModal(false)}
+          onShowToast={notify}
         />
       )}
 

@@ -13,6 +13,11 @@
   --color-wl-card-dark: #1E293B;
   --color-wl-brand: #0D9488;
   --color-wl-brand-strong: #0F766E;
+  --color-wl-navy: #0B1F3A;
+  --color-wl-navy-deep: #071529;
+  --color-wl-navy-surface: #112A4C;
+  --color-wl-gold: #D97706;
+  --color-wl-gold-soft: #F59E0B;
   --color-wl-employer: #4F46E5;
   --color-wl-market: #D97706;
   --color-wl-courier: #0284C7;
@@ -35,16 +40,24 @@
   }
 
   html, body, #root {
+    height: 100%;
     width: 100%;
     max-width: 100vw;
     overflow-x: hidden;
+    margin: 0;
+    padding: 0;
   }
 
   body {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
-    min-height: 100dvh;
+  }
+
+  .wl-scroll-area {
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
   }
 
   input, textarea, select {
@@ -88,6 +101,34 @@
 
   .wl-fixed-scroll {
     scrollbar-gutter: stable;
+  }
+
+  .wl-desktop-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .wl-desktop-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .wl-desktop-scroll::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.35);
+    border-radius: 9999px;
+  }
+
+  .wl-desktop-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(13, 148, 136, 0.55);
+  }
+
+  .wl-desktop-shell {
+    background-color: #F8FAFC;
+    color: #0F172A;
+  }
+
+  .dark .wl-desktop-shell {
+    background-color: #081326;
+    color: #F1F5F9;
   }
 
   h1, h2, h3, .font-display {
@@ -177,6 +218,23 @@
 .leaflet-container {
   font-family: var(--font-sans) !important;
   background: #111113 !important;
+  touch-action: none !important;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.leaflet-container .leaflet-pane,
+.leaflet-container .leaflet-map-pane,
+.leaflet-container .leaflet-tile-pane {
+  touch-action: none !important;
+}
+
+/* Keep non-user map pins & ETA chips upright while map rotates in Waze heading-up mode */
+.wl-map-stage .leaflet-marker-icon:not(.wl-user-nav-arrow) > div {
+  transform: rotate(var(--wl-map-counter-rot, 0deg));
+  transform-origin: center center;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark .leaflet-container {
@@ -189,12 +247,41 @@
   filter: none;
 }
 
-.wl-map-obsidian .wl-real-tile-layer {
+.wl-map-obsidian .wl-real-tile-layer,
+.wl-map-theme-obsidian-gold .wl-real-tile-layer {
   filter: invert(100%) hue-rotate(180deg) brightness(96%) contrast(95%) saturate(65%);
 }
 
-.wl-map-daylight .wl-real-tile-layer {
-  filter: contrast(1.03) saturate(1.05);
+.wl-map-daylight .wl-real-tile-layer,
+.wl-map-theme-warm-sand .wl-real-tile-layer {
+  filter: sepia(14%) contrast(1.04) saturate(1.06) brightness(1.01);
+}
+
+.wl-map-theme-midnight-slate .wl-real-tile-layer {
+  filter: invert(100%) hue-rotate(198deg) brightness(92%) contrast(98%) saturate(85%);
+}
+
+.wl-map-theme-emerald-nordic .wl-real-tile-layer {
+  filter: invert(100%) hue-rotate(142deg) brightness(90%) contrast(98%) saturate(92%);
+}
+
+/* Waze-style high-contrast street navigation tint while preserving live WorkLife pins */
+.wl-map-waze-mode.wl-map-daylight .wl-real-tile-layer,
+.wl-map-waze-mode.wl-map-theme-warm-sand .wl-real-tile-layer {
+  filter: hue-rotate(12deg) saturate(1.25) contrast(1.06) brightness(1.02);
+}
+
+.wl-map-waze-mode.wl-map-obsidian .wl-real-tile-layer,
+.wl-map-waze-mode.wl-map-theme-obsidian-gold .wl-real-tile-layer {
+  filter: invert(100%) hue-rotate(192deg) brightness(98%) contrast(104%) saturate(110%);
+}
+
+.wl-map-waze-mode.wl-map-theme-midnight-slate .wl-real-tile-layer {
+  filter: invert(100%) hue-rotate(208deg) brightness(94%) contrast(106%) saturate(115%);
+}
+
+.wl-map-waze-mode.wl-map-theme-emerald-nordic .wl-real-tile-layer {
+  filter: invert(100%) hue-rotate(150deg) brightness(93%) contrast(105%) saturate(112%);
 }
 
 /* Dynamic live user theme presets (Settings -> Tema) */
@@ -218,4 +305,447 @@
 
 :root[data-wl-theme]:not([data-wl-theme="teal"]) .bg-teal-50 {
   background-color: var(--wl-surface-tint) !important;
+}
+
+/* Scoped Matte Colorful Telemetry Theme for Admin & Super Admin Panels */
+.wl-admin-cockpit {
+  background: #0B1220;
+  color: #E2E8F0;
+}
+
+.wl-cockpit-frame {
+  background: #0B1220;
+  border: 1px solid #26354F;
+  box-shadow: none;
+}
+
+.wl-admin-cockpit button {
+  box-shadow: none !important;
+}
+
+.wl-cockpit-card {
+  background: #111B2E;
+  border: 1px solid #293A57;
+  box-shadow: none;
+}
+
+.wl-cockpit-subcard {
+  background: #0E1729;
+  border: 1px solid #334155;
+  box-shadow: none;
+}
+
+.wl-beacon-tile {
+  background: #0E2A2F;
+  border: 1px solid #10B981;
+  box-shadow: none;
+}
+
+.wl-btn-glass-slate {
+  background: #162033;
+  border: 1px solid #475569;
+  --wl-btn-glow: none;
+}
+
+.wl-btn-glass-sky {
+  background: #10233D;
+  border: 1px solid #38BDF8;
+  --wl-btn-glow: none;
+}
+
+.wl-btn-glass-emerald {
+  background: #0E2A2F;
+  border: 1px solid #10B981;
+  --wl-btn-glow: none;
+}
+
+.wl-btn-glass-amber {
+  background: #2A220B;
+  border: 1px solid #FACC15;
+  --wl-btn-glow: none;
+}
+
+.wl-btn-glass-rose {
+  background: #2A121B;
+  border: 1px solid #EF4444;
+  --wl-btn-glow: none;
+}
+
+.wl-btn-gold-360 {
+  background: #D97706;
+  border: 1px solid #F59E0B;
+  color: #0B1220;
+  --wl-btn-glow: none;
+}
+
+.wl-btn-cyan-open {
+  background: #0E7490;
+  border: 1px solid #38BDF8;
+  --wl-btn-glow: none;
+}
+
+.wl-stat-pill-emerald {
+  background: #0E2A2F;
+  border: 1px solid #10B981;
+  --wl-btn-glow: none;
+}
+
+.wl-stat-pill-sky {
+  background: #10233D;
+  border: 1px solid #38BDF8;
+  --wl-btn-glow: none;
+}
+
+.wl-stat-pill-rose {
+  background: #2A121B;
+  border: 1px solid #EF4444;
+  --wl-btn-glow: none;
+}
+
+.wl-nav-active-glow {
+  background: #162033;
+  border-top: 2px solid #FACC15;
+}
+
+@keyframes wlLayoutJiggle {
+  0% {
+    transform: rotate(-0.65deg);
+  }
+  100% {
+    transform: rotate(0.65deg);
+  }
+}
+
+.wl-layout-jiggle {
+  animation: wlLayoutJiggle 0.34s ease-in-out infinite alternate;
+  transform-origin: center center;
+}
+
+.wl-drop-slot-shift {
+  transition: transform 180ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.wl-folder-merge-target {
+  border-color: #FACC15 !important;
+  background-color: #2A220B !important;
+  transform: scale(1.03);
+}
+
+.wl-hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.wl-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+[data-wl-offset-parent="1"] {
+  overflow: visible !important;
+}
+
+[data-wl-universal-edit="true"] [data-wl-editable-item="true"] {
+  outline: 1.5px dashed rgba(250, 204, 21, 0.55);
+  outline-offset: -1px;
+  cursor: grab;
+  transition: transform 160ms ease, outline-color 150ms ease;
+}
+
+[data-wl-universal-selected="true"] {
+  outline: 2px solid #FACC15 !important;
+  outline-offset: 0px !important;
+}
+
+[data-wl-universal-shift-target="true"] {
+  outline: 2px dashed #38BDF8 !important;
+  opacity: 0.78;
+}
+
+[data-wl-stack-flex="1"] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.5rem !important;
+}
+
+[data-wl-size="lg"] {
+  padding: 0.85rem !important;
+}
+
+[data-wl-size="sm"] {
+  padding: 0.35rem 0.55rem !important;
+  font-size: 0.88em !important;
+}
+
+@keyframes wlFlowDash {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wl-flow-dash {
+  stroke-dasharray: 5 4;
+  animation: wlFlowDash 1.4s linear infinite;
+}
+
+@keyframes wlLiveBeacon {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 0.72;
+  }
+}
+
+.wl-live-beacon {
+  animation: wlLiveBeacon 2.1s ease-in-out infinite;
+}
+
+@keyframes wlEnergyDot {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
+
+.wl-energy-dot {
+  animation: wlEnergyDot 1.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-flow-dash,
+  .wl-live-beacon,
+  .wl-energy-dot,
+  .wl-layout-jiggle,
+  [data-wl-lifted="true"] {
+    animation: none !important;
+  }
+}
+
+/* Global Admin-Controlled 4 Complete Eye-Friendly Themes (Colors + Structure + Icons) */
+:root[data-wl-app-theme] svg.lucide {
+  stroke-width: var(--wl-icon-stroke, 1.75);
+}
+
+:root[data-wl-app-theme="warm-sand"] body,
+:root[data-wl-app-theme="warm-sand"] [data-testid="auth-screen-root"],
+:root[data-wl-app-theme="warm-sand"] .wl-scroll-area {
+  background-color: #EFEAE0 !important;
+  color: #1E293B;
+}
+
+:root[data-wl-app-theme="warm-sand"] [data-testid="auth-screen-root"] .bg-white,
+:root[data-wl-app-theme="warm-sand"] .rounded-2xl.bg-white {
+  background-color: #FAF7F0 !important;
+  border-color: #D5CBB8 !important;
+  border-radius: var(--wl-card-radius, 18px);
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit {
+  background: #EFEAE0 !important;
+  color: #1E293B !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-cockpit-frame {
+  background: #F7F3EA !important;
+  border-color: #D5CBB8 !important;
+  color: #1E293B !important;
+  border-radius: var(--wl-card-radius, 18px) !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-cockpit-card {
+  background: #FFFDF8 !important;
+  border-color: #D5CBB8 !important;
+  color: #1E293B !important;
+  border-radius: var(--wl-card-radius, 18px) !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-cockpit-subcard {
+  background: #F2EBE0 !important;
+  border-color: #D9CEBA !important;
+  color: #1E293B !important;
+  border-radius: var(--wl-card-radius, 18px) !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [data-testid="admin-left-sidebar"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#060B15]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#0B1220]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#0E1729]"] {
+  background-color: #EAE1D2 !important;
+  border-color: #CFC3AD !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [data-testid="admin-menu-inner-view"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#111B2E]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#0A1323]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#081121]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#162033]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#17233B]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#1D283F]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#10233D]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#0E2A2F]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#24143A]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#181B3A]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#0B2530]"] {
+  background-color: #FFFDF8 !important;
+  border-color: #CFC3AD !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#2A220B]"] {
+  background-color: #FEF3C7 !important;
+  border-color: #D97706 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#2A121B]"],
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [class*="bg-[#3B1522]"] {
+  background-color: #FFE4E6 !important;
+  border-color: #E11D48 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [data-testid="admin-menu-app-grid"] > button,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [data-testid="admin-menu-staff-roles-grid"] > button {
+  background-color: #FFFDF8 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [data-testid="admin-menu-app-grid"] > button > span:first-of-type,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit [data-testid="admin-menu-staff-roles-grid"] > button > span:first-of-type {
+  background-color: #F2EBE0 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit input,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit textarea,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit select {
+  background-color: #FFFDF8 !important;
+  color: #1E293B !important;
+  border-color: #CBBFA8 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-white:not(.bg-emerald-600):not(.bg-teal-600):not(.bg-teal-700):not(.bg-rose-600):not(.bg-indigo-600),
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-slate-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-slate-200 {
+  color: #1E293B !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-slate-300 {
+  color: #334155 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-slate-400 {
+  color: #475569 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-amber-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-amber-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-amber-300,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-yellow-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-yellow-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-yellow-300 {
+  color: #92400E !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-sky-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-sky-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-sky-300,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-cyan-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-cyan-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-cyan-300 {
+  color: #0369A1 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-emerald-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-emerald-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-emerald-300 {
+  color: #047857 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-purple-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-purple-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-purple-300,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-indigo-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-indigo-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-indigo-300 {
+  color: #6D28D9 !important;
+}
+
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-rose-100,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-rose-200,
+:root[data-wl-app-theme="warm-sand"] .wl-admin-cockpit .text-rose-300 {
+  color: #BE123C !important;
+}
+
+:root[data-wl-app-theme="emerald-nordic"] body,
+:root[data-wl-app-theme="emerald-nordic"] .dark [data-testid="auth-screen-root"],
+:root[data-wl-app-theme="emerald-nordic"] .dark .wl-scroll-area {
+  background-color: #091715 !important;
+}
+
+:root[data-wl-app-theme="emerald-nordic"] .rounded-2xl {
+  border-radius: var(--wl-card-radius, 8px) !important;
+}
+
+:root[data-wl-app-theme="emerald-nordic"] .wl-admin-cockpit {
+  background: #071311 !important;
+  color: #DCFCE7 !important;
+}
+
+:root[data-wl-app-theme="emerald-nordic"] .wl-cockpit-frame,
+:root[data-wl-app-theme="emerald-nordic"] .wl-cockpit-card,
+:root[data-wl-app-theme="emerald-nordic"] .wl-cockpit-subcard {
+  background: #102421 !important;
+  border-color: #204942 !important;
+  border-width: var(--wl-border-width, 1.5px) !important;
+  border-radius: var(--wl-card-radius, 8px) !important;
+}
+
+:root[data-wl-app-theme="royal-obsidian"] body,
+:root[data-wl-app-theme="royal-obsidian"] .dark [data-testid="auth-screen-root"],
+:root[data-wl-app-theme="royal-obsidian"] .dark .wl-scroll-area {
+  background-color: #16141C !important;
+}
+
+:root[data-wl-app-theme="royal-obsidian"] .rounded-2xl {
+  border-radius: var(--wl-card-radius, 22px) !important;
+}
+
+:root[data-wl-app-theme="royal-obsidian"] .wl-admin-cockpit {
+  background: #141219 !important;
+  color: #F3E8FF !important;
+}
+
+:root[data-wl-app-theme="royal-obsidian"] .wl-cockpit-frame,
+:root[data-wl-app-theme="royal-obsidian"] .wl-cockpit-card,
+:root[data-wl-app-theme="royal-obsidian"] .wl-cockpit-subcard {
+  background: #211E2B !important;
+  border-color: #4C3F6E !important;
+  border-width: var(--wl-border-width, 2px) !important;
+  border-radius: var(--wl-card-radius, 22px) !important;
+}
+
+@keyframes wlLiftedPulse {
+  0%, 100% {
+    transform: translateY(-4px) scale(1.03);
+    outline-color: #38BDF8;
+  }
+  50% {
+    transform: translateY(-7px) scale(1.05);
+    outline-color: #FACC15;
+  }
+}
+
+[data-wl-lifted="true"] {
+  outline: 2.5px dashed #38BDF8 !important;
+  outline-offset: 2px !important;
+  position: relative;
+  z-index: 60 !important;
+  animation: wlLiftedPulse 0.9s ease-in-out infinite !important;
 }

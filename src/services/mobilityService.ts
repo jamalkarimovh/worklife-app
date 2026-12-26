@@ -35,6 +35,20 @@ export function calculateDistanceKm(a: Coordinates, b: Coordinates): number {
   return Number((2 * R * Math.asin(Math.sqrt(h))).toFixed(2));
 }
 
+/**
+ * Estimates road/driving distance (km) from coordinates using urban detour ratio
+ * so the UI never displays raw straight air-line distances while waiting for live routing.
+ */
+export function estimateRoadDistanceKm(
+  a: Coordinates,
+  b: Coordinates,
+  travelMode: TravelMode = 'driving'
+): number {
+  const straightKm = calculateDistanceKm(a, b);
+  const detourFactor = travelMode === 'driving' ? 1.32 : 1.14;
+  return Number(Math.max(0.2, straightKm * detourFactor).toFixed(2));
+}
+
 export function buildCurvedRoutePoints(
   from: Coordinates,
   to: Coordinates,
@@ -183,6 +197,30 @@ export interface RoadRouteResult {
 }
 
 const routeCache = createLruCache<string, RoadRouteResult>(120, 10 * 60 * 1000);
+const fallbackRouteCache = createLruCache<string, RoadRouteResult>(120, 10 * 1000);
+
+function resolveRouteProxyBaseUrl(): string {
+  const envBase =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL
+      ? String(import.meta.env.VITE_API_BASE_URL).trim()
+      : '';
+  if (envBase) return envBase.replace(/\/+$/, '');
+
+  if (typeof window !== 'undefined') {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor;
+    const hasNativeBridge = Boolean(
+      (window as unknown as { WorkLifeNativeBridge?: unknown }).WorkLifeNativeBridge
+    );
+    const isNative = Boolean(cap?.isNativePlatform?.()) || hasNativeBridge;
+    const protocol = window.location?.protocol || '';
+    const host = window.location?.hostname || '';
+    if (isNative || protocol === 'capacitor:' || protocol === 'file:' || host === 'worklife.local') {
+      return 'https://worklife-app.onrender.com';
+    }
+  }
+  return '';
+}
 
 function translateOsrmModifier(mod?: string): string {
   if (mod === 'left' || mod === 'sharp left' || mod === 'slight left') return 'Sola dönün';
@@ -191,9 +229,61 @@ function translateOsrmModifier(mod?: string): string {
   return 'Yolboyu düz davam edin';
 }
 
+async function fetchOsrmFromUrl(
+  url: string,
+  signal: AbortSignal,
+  from: Coordinates,
+  to: Coordinates,
+  travelMode: TravelMode
+): Promise<RoadRouteResult | null> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    routes?: Array<{
+      distance: number;
+      duration: number;
+      geometry?: { coordinates?: [number, number][] };
+      legs?: Array<{
+        steps?: Array<{
+          distance?: number;
+          name?: string;
+          maneuver?: { modifier?: string; type?: string };
+        }>;
+      }>;
+    }>;
+  };
+  const r = data.routes?.[0];
+  if (!r || !r.geometry?.coordinates || r.geometry.coordinates.length < 2) {
+    return null;
+  }
+  const steps = r.legs?.[0]?.steps ?? [];
+  const maneuvers: RouteManeuver[] =
+    steps.length > 0
+      ? steps.slice(0, 6).map((st) => ({
+          instruction: `${translateOsrmModifier(st.maneuver?.modifier)}${
+            st.name ? ` (${st.name})` : ''
+          }`,
+          distanceM: Math.max(10, Math.round(st.distance ?? 50)),
+          ruleTag: travelMode === 'walking' ? 'crosswalk' : 'turn',
+        }))
+      : buildAzTrafficFallbackRoute(from, to, travelMode).maneuvers;
+
+  return {
+    points: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+    distanceKm: Number((r.distance / 1000).toFixed(2)),
+    durationMinutes: Math.max(2, Math.round(r.duration / 60)),
+    isRoadAccurate: true,
+    travelMode,
+    maneuvers,
+    azTrafficCompliant: true,
+  };
+}
+
 /**
- * Fetches real street/transport road route & AZ Traffic Law maneuvers via OSRM,
- * bounded by an LRU cache and clean Baku street-network fallback.
+ * Fetches real street/transport road route & AZ Traffic Law maneuvers with
+ * sequential failover (primary OSRM -> FOSSGIS Germany mirror -> backend
+ * `/api/v1/route` proxy) so happy-path makes 1 request while failed primary
+ * heals immediately. Accurate routes cache for 10 min; fallbacks expire in 10s.
  */
 export async function fetchRoadRoute(
   from: Coordinates,
@@ -202,8 +292,10 @@ export async function fetchRoadRoute(
   travelMode: TravelMode = 'driving'
 ): Promise<RoadRouteResult> {
   const key = `${travelMode}:${from.lat.toFixed(4)},${from.lng.toFixed(4)}->${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
-  const cached = routeCache.get(key);
-  if (cached) return cached;
+  const cachedAccurate = routeCache.get(key);
+  if (cachedAccurate) return cachedAccurate;
+  const cachedFallback = fallbackRouteCache.get(key);
+  if (cachedFallback) return cachedFallback;
 
   const ctrl = new AbortController();
   const onExternalAbort = () => ctrl.abort();
@@ -214,57 +306,60 @@ export async function fetchRoadRoute(
       externalSignal.addEventListener('abort', onExternalAbort, { once: true });
     }
   }
-  const timer = typeof window !== 'undefined' ? window.setTimeout(() => ctrl.abort(), 3500) : 0;
+  const timer = typeof window !== 'undefined' ? window.setTimeout(() => ctrl.abort(), 8000) : 0;
 
   try {
     const profile = travelMode === 'walking' ? 'foot' : 'driving';
-    const url = `https://router.project-osrm.org/route/v1/${profile}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`;
-    const res = await fetch(url, { signal: ctrl.signal });
+    const fossgisProfile = travelMode === 'walking' ? 'routed-foot' : 'routed-car';
+    const primaryUrl = `https://router.project-osrm.org/route/v1/${profile}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`;
+    const mirrorUrl = `https://routing.openstreetmap.de/${fossgisProfile}/route/v1/${profile}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`;
 
-    if (res.ok) {
-      const data = (await res.json()) as {
-        routes?: Array<{
-          distance: number;
-          duration: number;
-          geometry?: { coordinates?: [number, number][] };
-          legs?: Array<{
-            steps?: Array<{
-              distance?: number;
-              name?: string;
-              maneuver?: { modifier?: string; type?: string };
-            }>;
-          }>;
-        }>;
-      };
-      const r = data.routes?.[0];
-      if (r && r.geometry?.coordinates && r.geometry.coordinates.length > 1) {
-        const steps = r.legs?.[0]?.steps ?? [];
-        const maneuvers: RouteManeuver[] =
-          steps.length > 0
-            ? steps.slice(0, 6).map((st) => ({
-                instruction: `${translateOsrmModifier(st.maneuver?.modifier)}${
-                  st.name ? ` (${st.name})` : ''
-                }`,
-                distanceM: Math.max(10, Math.round(st.distance ?? 50)),
-                ruleTag: travelMode === 'walking' ? 'crosswalk' : 'turn',
-              }))
-            : buildAzTrafficFallbackRoute(from, to, travelMode).maneuvers;
-
-        const result: RoadRouteResult = {
-          points: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
-          distanceKm: Number((r.distance / 1000).toFixed(2)),
-          durationMinutes: Math.max(2, Math.round(r.duration / 60)),
-          isRoadAccurate: true,
-          travelMode,
-          maneuvers,
-          azTrafficCompliant: true,
-        };
-        routeCache.set(key, result);
-        return result;
+    for (const candidateUrl of [primaryUrl, mirrorUrl]) {
+      if (ctrl.signal.aborted) break;
+      try {
+        const osrmRoute = await fetchOsrmFromUrl(
+          candidateUrl,
+          ctrl.signal,
+          from,
+          to,
+          travelMode
+        );
+        if (osrmRoute) {
+          routeCache.set(key, osrmRoute);
+          return osrmRoute;
+        }
+      } catch {
+        // Try next real road routing mirror immediately
       }
     }
-  } catch {
-    // Fallback below when offline, aborted, or OSRM unavailable
+
+    // Secondary fallback via WorkLife backend proxy (avoids WebView CORS blocks)
+    const isTestMode =
+      typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
+    const proxyBase = resolveRouteProxyBaseUrl();
+    if (!ctrl.signal.aborted && (!isTestMode || Boolean(proxyBase))) {
+      try {
+        const proxyUrl = `${proxyBase}/api/v1/route?fromLat=${encodeURIComponent(
+          from.lat.toFixed(5)
+        )}&fromLng=${encodeURIComponent(from.lng.toFixed(5))}&toLat=${encodeURIComponent(
+          to.lat.toFixed(5)
+        )}&toLng=${encodeURIComponent(to.lng.toFixed(5))}&mode=${travelMode}`;
+        const proxyRes = await fetch(proxyUrl, { signal: ctrl.signal });
+        if (proxyRes.ok) {
+          const proxyData = (await proxyRes.json()) as { route?: RoadRouteResult };
+          if (proxyData.route && Array.isArray(proxyData.route.points) && proxyData.route.points.length > 1) {
+            if (proxyData.route.isRoadAccurate) {
+              routeCache.set(key, proxyData.route);
+            } else {
+              fallbackRouteCache.set(key, proxyData.route);
+            }
+            return proxyData.route;
+          }
+        }
+      } catch {
+        // Fall through to AZ traffic grid fallback metadata (never drawn as air-line!)
+      }
+    }
   } finally {
     if (timer) window.clearTimeout(timer);
     if (externalSignal) {
@@ -273,12 +368,13 @@ export async function fetchRoadRoute(
   }
 
   const fallback = buildAzTrafficFallbackRoute(from, to, travelMode);
-  routeCache.set(key, fallback);
+  fallbackRouteCache.set(key, fallback);
   return fallback;
 }
 
 export function clearRoadRouteCache(): void {
   routeCache.clear();
+  fallbackRouteCache.clear();
 }
 
 export function estimateRideMinutes(distanceKm: number): number {
@@ -289,12 +385,22 @@ export function estimateRideFare(distanceKm: number, factor = 1): string {
   return Math.max(2.5, 1.9 + distanceKm * 0.82 * factor).toFixed(1);
 }
 
-export function buildBoltDeepLink(origin: Coordinates, dest: Coordinates): string {
-  return `https://bolt.eu/en/ride/?pickup_lat=${origin.lat.toFixed(5)}&pickup_lng=${origin.lng.toFixed(5)}&dropoff_lat=${dest.lat.toFixed(5)}&dropoff_lng=${dest.lng.toFixed(5)}`;
+export function buildBoltDeepLink(
+  origin: Coordinates,
+  dest: Coordinates,
+  addressLabel?: string
+): string {
+  const addrParam = addressLabel ? `&dropoff_address=${encodeURIComponent(addressLabel)}` : '';
+  return `https://bolt.eu/en/ride/?pickup_lat=${origin.lat.toFixed(5)}&pickup_lng=${origin.lng.toFixed(5)}&dropoff_lat=${dest.lat.toFixed(5)}&dropoff_lng=${dest.lng.toFixed(5)}${addrParam}`;
 }
 
-export function buildBoltNativeIntentUri(origin: Coordinates, dest: Coordinates): string {
-  return `bolt://ride?pickup_lat=${origin.lat.toFixed(5)}&pickup_lon=${origin.lng.toFixed(5)}&dropoff_lat=${dest.lat.toFixed(5)}&dropoff_lon=${dest.lng.toFixed(5)}`;
+export function buildBoltNativeIntentUri(
+  origin: Coordinates,
+  dest: Coordinates,
+  addressLabel?: string
+): string {
+  const addrParam = addressLabel ? `&dropoff_address=${encodeURIComponent(addressLabel)}` : '';
+  return `bolt://ride?pickup_lat=${origin.lat.toFixed(5)}&pickup_lon=${origin.lng.toFixed(5)}&dropoff_lat=${dest.lat.toFixed(5)}&dropoff_lon=${dest.lng.toFixed(5)}${addrParam}`;
 }
 
 export function buildUberUniversalLink(
@@ -302,7 +408,8 @@ export function buildUberUniversalLink(
   dest: Coordinates,
   label: string
 ): string {
-  return `https://m.uber.com/ul/?action=setPickup&pickup[latitude]=${origin.lat.toFixed(5)}&pickup[longitude]=${origin.lng.toFixed(5)}&dropoff[latitude]=${dest.lat.toFixed(5)}&dropoff[longitude]=${dest.lng.toFixed(5)}&dropoff[nickname]=${encodeURIComponent(label)}`;
+  const encoded = encodeURIComponent(label);
+  return `https://m.uber.com/ul/?action=setPickup&pickup[latitude]=${origin.lat.toFixed(5)}&pickup[longitude]=${origin.lng.toFixed(5)}&dropoff[latitude]=${dest.lat.toFixed(5)}&dropoff[longitude]=${dest.lng.toFixed(5)}&dropoff[nickname]=${encoded}&dropoff[formatted_address]=${encoded}`;
 }
 
 export function buildWazeDeepLink(dest: Coordinates): string {
@@ -311,6 +418,14 @@ export function buildWazeDeepLink(dest: Coordinates): string {
 
 export function buildWazeNativeUri(dest: Coordinates): string {
   return `waze://?ll=${dest.lat.toFixed(5)},${dest.lng.toFixed(5)}&navigate=yes`;
+}
+
+export function buildGoogleMapsDeepLink(dest: Coordinates): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest.lat.toFixed(5)},${dest.lng.toFixed(5)}&travelmode=driving`;
+}
+
+export function buildGoogleMapsNativeUri(dest: Coordinates): string {
+  return `google.navigation:q=${dest.lat.toFixed(5)},${dest.lng.toFixed(5)}`;
 }
 
 /**
@@ -331,12 +446,84 @@ export function openExternalNavigationLink(
   }
 }
 
+const BAKU_METRO_STATIONS: Array<{ name: string; line: string; coords: Coordinates }> = [
+  { name: '28 May', line: 'M1/M2', coords: { lat: 40.3797, lng: 49.8485 } },
+  { name: 'Gənclik', line: 'M1', coords: { lat: 40.4004, lng: 49.8506 } },
+  { name: 'Nəriman Nərimanov', line: 'M1', coords: { lat: 40.4029, lng: 49.8706 } },
+  { name: 'Koroğlu', line: 'M1', coords: { lat: 40.4209, lng: 49.9182 } },
+  { name: 'Qara Qarayev', line: 'M1', coords: { lat: 40.4177, lng: 49.9344 } },
+  { name: 'Neftçilər', line: 'M1', coords: { lat: 40.4112, lng: 49.9425 } },
+  { name: 'Xalqlar Dostluğu', line: 'M1', coords: { lat: 40.3971, lng: 49.9531 } },
+  { name: 'Əhmədli', line: 'M1', coords: { lat: 40.3854, lng: 49.9542 } },
+  { name: 'Həzi Aslanov', line: 'M1', coords: { lat: 40.3729, lng: 49.9537 } },
+  { name: 'Nizami', line: 'M2', coords: { lat: 40.3792, lng: 49.8301 } },
+  { name: 'Elmlər Akademiyası', line: 'M2', coords: { lat: 40.3752, lng: 49.8153 } },
+  { name: 'İnşaatçılar', line: 'M2', coords: { lat: 40.3886, lng: 49.8027 } },
+  { name: '20 Yanvar', line: 'M2', coords: { lat: 40.4041, lng: 49.8075 } },
+  { name: 'Memar Əcəmi', line: 'M2/M3', coords: { lat: 40.4109, lng: 49.8141 } },
+  { name: 'Nəsimi', line: 'M2', coords: { lat: 40.4241, lng: 49.8257 } },
+  { name: 'Azadlıq pr.', line: 'M2', coords: { lat: 40.4264, lng: 49.8424 } },
+  { name: 'Dərnəgül', line: 'M2', coords: { lat: 40.4258, lng: 49.8623 } },
+  { name: '8 Noyabr', line: 'M3', coords: { lat: 40.4017, lng: 49.8211 } },
+  { name: 'Avtovağzal', line: 'M3', coords: { lat: 40.4216, lng: 49.7949 } },
+  { name: 'Sahil', line: 'M1', coords: { lat: 40.3716, lng: 49.8442 } },
+  { name: 'İçərişəhər', line: 'M1', coords: { lat: 40.3661, lng: 49.8318 } },
+  { name: 'Xətai', line: 'M2', coords: { lat: 40.3831, lng: 49.8722 } },
+];
+
 export function getTransitRoutesForDestination(
   seedNumber: number,
   distanceKm: number,
   locale: LanguageCode,
-  countryCode = 'AZ'
+  countryCode = 'AZ',
+  originCoords?: Coordinates,
+  destCoords?: Coordinates
 ): TransitRouteInfo[] {
+  if (originCoords && destCoords) {
+    const nearOrigin = [...BAKU_METRO_STATIONS].sort(
+      (a, b) => calculateDistanceKm(originCoords, a.coords) - calculateDistanceKm(originCoords, b.coords)
+    )[0];
+    const nearDest = [...BAKU_METRO_STATIONS].sort(
+      (a, b) => calculateDistanceKm(destCoords, a.coords) - calculateDistanceKm(destCoords, b.coords)
+    )[0];
+
+    const originWalkKm = calculateDistanceKm(originCoords, nearOrigin.coords);
+    const destWalkKm = calculateDistanceKm(destCoords, nearDest.coords);
+    const walkToStationMin = Math.max(2, Math.round(originWalkKm * 12));
+    const walkFromStationMin = Math.max(2, Math.round(destWalkKm * 12));
+    const driveEta = estimateRideMinutes(distanceKm);
+
+    if (originWalkKm <= 6 && destWalkKm <= 6 && nearOrigin.name !== nearDest.name) {
+      const metroEta = Math.max(6, walkToStationMin + Math.round(distanceKm * 2.1) + walkFromStationMin);
+      return [
+        {
+          number: nearDest.line,
+          type: 'metro',
+          corridor: `${nearOrigin.name} m/st → ${nearDest.name} m/st`,
+          etaMinutes: metroEta,
+          walkMinutes: walkToStationMin + walkFromStationMin,
+        },
+        {
+          number: 'Avto',
+          type: 'bus',
+          corridor: `${distanceKm.toFixed(1)} km · Birbaşa avtomobil marşrutu`,
+          etaMinutes: driveEta,
+          walkMinutes: 1,
+        },
+      ];
+    }
+
+    return [
+      {
+        number: 'Yol',
+        type: 'bus',
+        corridor: `${distanceKm.toFixed(1)} km · Birbaşa şəhər/rayon marşrutu`,
+        etaMinutes: driveEta,
+        walkMinutes: 2,
+      },
+    ];
+  }
+
   const country = getActiveCountry(countryCode);
   if (country.transitSets.length === 0) return [];
 

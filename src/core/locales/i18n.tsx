@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { LanguageCode } from '../countryConfig.ts';
-import { storageGetString, storageSet } from '../storage.ts';
+import { storageGet, storageGetString, storageSet } from '../storage.ts';
 import { azTranslations, type TranslationKey } from './az.ts';
 import { enTranslations } from './en.ts';
 import { ruTranslations } from './ru.ts';
@@ -33,7 +33,12 @@ export function translateForLocale(
   key: TranslationKey | string,
   vars?: Record<string, string | number>
 ): string {
-  let template = DICTS[locale]?.[key] ?? DICTS.az[key as TranslationKey] ?? key;
+  const adminRaw = storageGet<{ textOverrides?: Record<string, string> }>('worklife_admin_config_v1', {});
+  const override = adminRaw?.textOverrides?.[String(key)];
+  let template =
+    typeof override === 'string' && override.length > 0
+      ? override
+      : DICTS[locale]?.[key] ?? DICTS.az[key as TranslationKey] ?? key;
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
       template = template.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));

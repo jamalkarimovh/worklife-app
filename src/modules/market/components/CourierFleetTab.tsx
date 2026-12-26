@@ -49,8 +49,8 @@ export function CourierFleetTab({
   const isSavedPersonal = (name: string, plate?: string) =>
     personalCouriers.some(
       (pc) =>
-        pc.courierName.trim().toLowerCase() === name.trim().toLowerCase() &&
-        (!plate || pc.courierPlate.trim().toUpperCase() === plate.trim().toUpperCase())
+        (pc.courierName || '').trim().toLowerCase() === (name || '').trim().toLowerCase() &&
+        (!plate || (pc.courierPlate || '').trim().toUpperCase() === plate.trim().toUpperCase())
     );
 
   const handleAddPersonal = (params: {

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MARKET_SUBSCRIPTION_TIERS, type PortalId } from '../../../core/countryConfig.ts';
 import {
-  MARKET_STORES,
   getOrCreateCourierQrSession,
   getTodayMarketAcceptedCount,
+  loadAllMarketStores,
   loadCourierCallouts,
   loadCustomMarketProducts,
   loadMarketPromotions,
@@ -12,6 +12,7 @@ import {
   type CourierQrSession,
   type CustomMarketProduct,
   type MarketPromotion,
+  type MarketStoreItem,
   type MaterialOrder,
 } from '../../../services/worklifeStore.ts';
 import { useAuth } from '../../auth/AuthModule.tsx';
@@ -22,6 +23,7 @@ export function useMarketStoreState(activePortal: PortalId, orders: MaterialOrde
   const marketTier = account?.marketSubscriptionTier ?? 'standart';
   const marketTierConfig = MARKET_SUBSCRIPTION_TIERS[marketTier] ?? MARKET_SUBSCRIPTION_TIERS.standart;
 
+  const [allStores, setAllStores] = useState<MarketStoreItem[]>(() => loadAllMarketStores());
   const [managedStoreId, setManagedStoreId] = useState<string>('all');
   const [promos, setPromos] = useState<MarketPromotion[]>(() => loadMarketPromotions());
   const [customProducts, setCustomProducts] = useState<CustomMarketProduct[]>(() =>
@@ -34,6 +36,7 @@ export function useMarketStoreState(activePortal: PortalId, orders: MaterialOrde
 
   useEffect(() => {
     return subscribeWorkLifeState(() => {
+      setAllStores(loadAllMarketStores());
       setPromos(loadMarketPromotions());
       setCustomProducts(loadCustomMarketProducts());
       setCallouts(loadCourierCallouts());
@@ -44,9 +47,9 @@ export function useMarketStoreState(activePortal: PortalId, orders: MaterialOrde
   const managedStore = useMemo(
     () =>
       managedStoreId === 'all'
-        ? MARKET_STORES[0]
-        : MARKET_STORES.find((s) => s.id === managedStoreId) ?? MARKET_STORES[0],
-    [managedStoreId]
+        ? allStores[0]
+        : allStores.find((s) => s.id === managedStoreId) ?? allStores[0],
+    [allStores, managedStoreId]
   );
 
   const scopedOrders = useMemo(
@@ -98,16 +101,21 @@ export function useMarketStoreState(activePortal: PortalId, orders: MaterialOrde
     [managedStoreId, orders]
   );
 
-  const marketLimitReached =
-    marketTierConfig.dailyOrderLimit !== null &&
-    todayMarketAccepted >= marketTierConfig.dailyOrderLimit;
+  // Item #1: Subscriptions are disabled — no daily market order cap
+  const effectiveMarketTierConfig = {
+    ...marketTierConfig,
+    dailyOrderLimit: null as number | null,
+  };
+  const marketLimitReached = false;
 
   return {
     account,
     contactPhone,
     whatsappPhone,
     isMarketOwner,
-    marketTierConfig,
+    marketTierConfig: effectiveMarketTierConfig,
+    allStores,
+    setAllStores,
     managedStoreId,
     setManagedStoreId,
     managedStore,

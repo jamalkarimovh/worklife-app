@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Clock,
-  Crown,
+  Lock,
   MapPin,
   MessageCircle,
+  MessageSquare,
   PhoneCall,
-  Send,
+  Search,
   SlidersHorizontal,
   Store,
   Wifi,
@@ -14,25 +15,35 @@ import {
   X,
 } from 'lucide-react';
 import {
-  SUBSCRIPTION_TIERS,
   type Coordinates,
   type SubscriptionTierId,
 } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { RoadRouteResult, TravelMode } from '../../../services/mobilityService.ts';
-import { calculateDistanceKm } from '../../../services/mobilityService.ts';
 import {
-  MARKET_STORES,
+  estimateRideMinutes,
+  estimateRoadDistanceKm,
+  fetchRoadRoute,
+  type RoadRouteResult,
+  type TravelMode,
+} from '../../../services/mobilityService.ts';
+import { formatMarketCategoriesSummary } from '../../../core/registrationCatalogs.ts';
+import {
   createMaterialOrder,
   formatJobPrice,
-  sendMaterialOrderMessage,
+  isWorkerBlockedByMarket,
+  loadAllMarketStores,
+  loadRegisteredMarketStores,
   type JobListing,
+  type MarketStoreItem,
   type MaterialDeliveryMethod,
   type MaterialOrder,
   type ProfessionId,
 } from '../../../services/worklifeStore.ts';
+import { MarketOrderChatModal } from '../../../shared/components/MarketOrderChatModal.tsx';
+import { WorkerMarketPrivateOrderPanel } from '../../worker/components/WorkerMarketPrivateOrderPanel.tsx';
 import { buildSafeTelHref, buildSafeWhatsAppHref } from '../../../shared/utils/contactLinks.ts';
 import { PROFESSIONS_LIST } from '../../professions/ProfessionsModule.tsx';
+import { ALLOWED_CREATE_PROFESSIONS } from '../../employer/components/CreateJobWizard.tsx';
 import { WorkerJobSheet } from '../../worker/WorkerJobSheet.tsx';
 
 export interface WorkerVisibleJobEntry {
@@ -65,6 +76,8 @@ interface WorkerMapViewProps {
   workerVisibleEntries: WorkerVisibleJobEntry[];
   activeEntry: WorkerVisibleJobEntry | null;
   activeRoadRoute: RoadRouteResult | null;
+  selectedMarketRoadRoute?: RoadRouteResult | null;
+  jobToMarketRoadRoute?: RoadRouteResult | null;
   travelMode?: TravelMode;
   onChangeTravelMode?: (mode: TravelMode) => void;
   onSelectJobId: (jobId: string | null) => void;
@@ -87,8 +100,17 @@ interface WorkerMapViewProps {
   onVerifyPin?: (jobId: string, pin: string) => boolean;
   onMarkArrived?: (jobId: string) => void;
   onOpenMaterialOrderInMenu?: (job: JobListing) => void;
+  onOpenInProgressInMenu?: () => void;
+  workerInProgressCount?: number;
   onNavigateToAddress?: (job: JobListing) => void;
   onWithdrawJob?: (jobId: string) => void;
+  showMap?: boolean;
+  showOperations?: boolean;
+  isDesktopSplit?: boolean;
+  onOpenMapTab?: () => void;
+  onOpenOperationsTab?: () => void;
+  nearestMarkets?: Array<{ store: MarketStoreItem; roadKm: number; roadMin: number }>;
+  onSelectWorkerMarketId?: (storeId: string) => void;
   onShowToast: (msg: string) => void;
   renderMapCanvas: () => React.ReactNode;
 }
@@ -102,10 +124,10 @@ export function WorkerMapView({
   userPos,
   isOnline,
   onToggleOnline,
-  currentTier,
-  onSelectTier,
-  radiusKm,
-  onChangeRadius,
+  currentTier: _currentTier,
+  onSelectTier: _onSelectTier,
+  radiusKm: _radiusKm,
+  onChangeRadius: _onChangeRadius,
   selectedProfession,
   selectedProfessions = [],
   onSelectProfession,
@@ -114,8 +136,10 @@ export function WorkerMapView({
   workerVisibleEntries,
   activeEntry,
   activeRoadRoute,
-  travelMode = 'driving',
-  onChangeTravelMode,
+  selectedMarketRoadRoute = null,
+  jobToMarketRoadRoute = null,
+  travelMode: _travelMode = 'driving',
+  onChangeTravelMode: _onChangeTravelMode,
   onSelectJobId,
   workerApprovedMarketJobs,
   selectedWorkerMarketId,
@@ -128,15 +152,45 @@ export function WorkerMapView({
   onVerifyPin,
   onMarkArrived,
   onOpenMaterialOrderInMenu,
+  onOpenInProgressInMenu,
+  workerInProgressCount = 0,
   onNavigateToAddress,
   onWithdrawJob,
+  showMap = true,
+  showOperations = true,
+  isDesktopSplit = false,
+  onOpenMapTab,
+  onOpenOperationsTab,
+  nearestMarkets = [],
+  onSelectWorkerMarketId,
   onShowToast,
   renderMapCanvas,
 }: WorkerMapViewProps) {
-  const { t } = useI18n();
-  const [workerMaterialListDraft, setWorkerMaterialListDraft] = useState('');
-  const [closedRouteKey, setClosedRouteKey] = useState<string | null>(null);
+  void _currentTier;
+  void _onSelectTier;
+  void _radiusKm;
+  void _onChangeRadius;
+  void _travelMode;
+  void _onChangeTravelMode;
+  const { t, locale } = useI18n();
+  const inProgressBtnLabel =
+    locale === 'en'
+      ? 'In Progress'
+      : locale === 'ru'
+        ? 'В работе'
+        : locale === 'tr'
+          ? 'Devam eden işler'
+          : 'İcra olunan işlər';
+  const [activeMarketChatOrder, setActiveMarketChatOrder] = useState<MaterialOrder | null>(null);
+  const [localMarketRoadRoute, setLocalMarketRoadRoute] = useState<{
+    key: string;
+    route: RoadRouteResult;
+  } | null>(null);
+  const fetchedMarketRouteKeyRef = useRef<string | null>(null);
+  const prevRequestedOrderIdsRef = useRef<Set<string>>(new Set());
   const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const [showNearestMarketsDrawer, setShowNearestMarketsDrawer] = useState(false);
+  const [jobSearchQuery, setJobSearchQuery] = useState('');
   const [localSelectedProfessions, setLocalSelectedProfessions] = useState<ProfessionId[]>(
     () =>
       selectedProfessions.length > 0
@@ -145,7 +199,6 @@ export function WorkerMapView({
           ? [selectedProfession]
           : []
   );
-  const tierConfig = SUBSCRIPTION_TIERS[currentTier] ?? SUBSCRIPTION_TIERS.standart;
 
   const activeFilterList = onChangeSelectedProfessions
     ? selectedProfessions
@@ -170,32 +223,132 @@ export function WorkerMapView({
   };
 
   const selectedMarket = selectedWorkerMarketId
-    ? MARKET_STORES.find((s) => s.id === selectedWorkerMarketId)
+    ? [...loadRegisteredMarketStores(), ...loadAllMarketStores()].find(
+        (s) => s.id === selectedWorkerMarketId
+      ) ?? null
     : null;
   const approvedJob = workerApprovedMarketJobs[0];
-  const canSeeMarkets = Boolean(approvedJob && approvedJob.showMarketsToWorker !== false);
+  const isSelectedMarketBlocked =
+    Boolean(selectedMarket && approvedJob) &&
+    isWorkerBlockedByMarket(approvedJob!.id, selectedMarket!.id, currentUid);
+  const canSeeMarkets =
+    Boolean(approvedJob && approvedJob.showMarketsToWorker !== false) && !isSelectedMarketBlocked;
+
+  const approvedMarketContactOrders = marketOrders.filter(
+    (o) =>
+      (o.status === 'employer_approved' || o.status === 'dispatched') &&
+      (!o.workerId ||
+        o.workerId === currentUid ||
+        workerApprovedMarketJobs.some((j) => j.id === o.jobId))
+  );
+
+  // Instant Worker reaction: notify & open private panel the moment a Market approves a pending contact request
+  useEffect(() => {
+    const prevRequested = prevRequestedOrderIdsRef.current;
+    const nextRequested = new Set<string>();
+    let newlyApproved: MaterialOrder | null = null;
+
+    for (const o of marketOrders) {
+      const isMine =
+        !o.workerId ||
+        o.workerId === currentUid ||
+        workerApprovedMarketJobs.some((j) => j.id === o.jobId);
+      if (!isMine) continue;
+      if (o.status === 'requested') {
+        nextRequested.add(o.id);
+      } else if (o.status === 'employer_approved' && prevRequested.has(o.id)) {
+        newlyApproved = o;
+      }
+    }
+    prevRequestedOrderIdsRef.current = nextRequested;
+
+    if (newlyApproved) {
+      const approvedTarget = newlyApproved;
+      onShowToast(`${approvedTarget.storeName} əlaqəni təsdiqlədi!`);
+      if (selectedWorkerMarketId !== approvedTarget.storeId && onSelectWorkerMarketId) {
+        onSelectWorkerMarketId(approvedTarget.storeId);
+      }
+    }
+  }, [
+    currentUid,
+    marketOrders,
+    onSelectWorkerMarketId,
+    onShowToast,
+    selectedWorkerMarketId,
+    workerApprovedMarketJobs,
+  ]);
+
+  const marketDistanceOrigin = approvedJob?.exactCoords ?? userPos;
+  const originLat = marketDistanceOrigin.lat;
+  const originLng = marketDistanceOrigin.lng;
+  const mktLat = selectedMarket?.coords.lat;
+  const mktLng = selectedMarket?.coords.lng;
+  const hasParentMarketRoute = Boolean(
+    approvedJob ? jobToMarketRoadRoute : selectedMarketRoadRoute
+  );
+  const localMarketRouteKey =
+    selectedMarket && mktLat !== undefined && mktLng !== undefined
+      ? `driving:${originLat.toFixed(4)},${originLng.toFixed(4)}->${mktLat.toFixed(4)},${mktLng.toFixed(4)}`
+      : null;
+
+  useEffect(() => {
+    if (!localMarketRouteKey || hasParentMarketRoute || mktLat === undefined || mktLng === undefined) {
+      return;
+    }
+    if (fetchedMarketRouteKeyRef.current === localMarketRouteKey) {
+      return;
+    }
+    fetchedMarketRouteKeyRef.current = localMarketRouteKey;
+    const controller = new AbortController();
+    void fetchRoadRoute(
+      { lat: originLat, lng: originLng },
+      { lat: mktLat, lng: mktLng },
+      controller.signal,
+      'driving'
+    ).then((route) => {
+      if (!controller.signal.aborted) {
+        setLocalMarketRoadRoute((prev) =>
+          prev?.key === localMarketRouteKey && prev.route === route
+            ? prev
+            : { key: localMarketRouteKey, route }
+        );
+      }
+    });
+    return () => {
+      controller.abort();
+      if (fetchedMarketRouteKeyRef.current === localMarketRouteKey) {
+        fetchedMarketRouteKeyRef.current = null;
+      }
+    };
+  }, [localMarketRouteKey, hasParentMarketRoute, originLat, originLng, mktLat, mktLng]);
+
+  const effectiveMarketRoadRoute = selectedMarket
+    ? (approvedJob ? jobToMarketRoadRoute : selectedMarketRoadRoute) ??
+      (localMarketRoadRoute?.key === localMarketRouteKey ? localMarketRoadRoute.route : null)
+    : null;
 
   const existingMarketOrder =
     selectedMarket && approvedJob
-      ? marketOrders.find((o) => o.jobId === approvedJob.id && o.storeId === selectedMarket.id)
+      ? marketOrders.find(
+          (o) =>
+            o.jobId === approvedJob.id &&
+            o.storeId === selectedMarket.id &&
+            o.status !== 'rejected'
+        )
       : undefined;
 
-  const handleSendMaterialDraft = (e: FormEvent) => {
-    e.preventDefault();
-    if (!existingMarketOrder || !workerMaterialListDraft.trim()) return;
-    const next = sendMaterialOrderMessage(
-      existingMarketOrder.id,
-      'worker',
-      `[Mal Siyahısı] ${workerMaterialListDraft.trim()}`
-    );
-    onOrdersUpdated(next);
-    setWorkerMaterialListDraft('');
-    onShowToast('Mal siyahısı marketə göndərildi!');
-  };
-
   return (
-    <div className="space-y-3 pb-4">
-      {/* Single Filter Button + Expandable Multi-Profession Filter Section */}
+    <div
+      data-testid={isDesktopSplit ? 'desktop-map-split-view' : undefined}
+      className={
+        isDesktopSplit
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,1fr)] gap-4 p-4 lg:h-[calc(100dvh-4.25rem)] lg:overflow-hidden'
+          : 'space-y-3 pb-4'
+      }
+    >
+      <div className={isDesktopSplit ? 'flex flex-col gap-2.5 lg:h-full lg:min-h-0' : 'space-y-3'}>
+      {/* Single Filter Button + Expandable Multi-Profession Filter Section (shown on Map/Full, hidden on clean Operations-only tab) */}
+      {(showMap || !onOpenMapTab) && (
       <div className="px-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <button
@@ -245,7 +398,7 @@ export function WorkerMapView({
             </div>
 
             <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
-              {PROFESSIONS_LIST.map((p) => {
+              {PROFESSIONS_LIST.filter((p) => ALLOWED_CREATE_PROFESSIONS.includes(p.id)).map((p) => {
                 const picked = localSelectedProfessions.includes(p.id);
                 return (
                   <button
@@ -278,10 +431,12 @@ export function WorkerMapView({
           </div>
         )}
       </div>
+      )}
 
-      {/* Worker Online / Tier / Radius Control Card */}
-      <div className="mx-3 p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+      {/* Worker Online / Full-City Open Visibility Card (hidden on clean Operations-only tab) */}
+      {(showMap || !onOpenMapTab) && (
+      <div className="mx-3 p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <button
             type="button"
             onClick={onToggleOnline}
@@ -295,53 +450,150 @@ export function WorkerMapView({
             <span>{isOnline ? t('map.online') : t('map.offline')}</span>
           </button>
 
-          <div className="flex items-center gap-1">
-            {(['standart', 'pro', 'ultra'] as SubscriptionTierId[]).map((tierId) => (
-              <button
-                key={tierId}
-                type="button"
-                onClick={() => onSelectTier(tierId)}
-                className={`min-h-7 px-2 rounded-lg text-[10px] font-bold uppercase border cursor-pointer ${
-                  currentTier === tierId
-                    ? 'bg-amber-500 text-slate-950 border-amber-500'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                {tierId}
-              </button>
-            ))}
-          </div>
+          {showMap && showOperations && (
+            <span
+              data-testid="worker-subscription-disabled-badge"
+              className="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[10px] font-extrabold text-amber-800 dark:text-amber-200 inline-flex items-center gap-1"
+            >
+              <Lock className="w-3 h-3" />
+              <span>Abunəlik: Gələcəkdə aktiv olacaq</span>
+            </span>
+          )}
         </div>
 
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
-            <span className="inline-flex items-center gap-1">
-              <Crown className="w-3 h-3 text-amber-500" />
-              <span>
-                {t('map.radius')}: {tierConfig.isFullCity ? t('sub.fullCity') : `${radiusKm} km`}
-              </span>
-            </span>
-            <span className="text-teal-600 dark:text-teal-400">
-              {workerVisibleEntries.length} {t('map.jobsInArea')}
-            </span>
-          </div>
-          <input
-            type="range"
-            aria-label={t('map.radius')}
-            min={1}
-            max={tierConfig.radiusKm}
-            step={tierConfig.radiusKm > 100 ? 10 : 1}
-            value={Math.min(radiusKm, tierConfig.radiusKm)}
-            onChange={(e) => onChangeRadius(Number(e.target.value))}
-            className="w-full accent-teal-600 cursor-pointer"
-          />
+        <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+          <span>Bütün şəhər üzrə bütün elanlar açıqdır</span>
+          <span className="text-teal-600 dark:text-teal-400 shrink-0">
+            {workerVisibleEntries.length} {t('map.jobsInArea')}
+          </span>
         </div>
+
+        {onOpenInProgressInMenu && (
+          <button
+            type="button"
+            data-testid="worker-map-inprogress-btn"
+            onClick={onOpenInProgressInMenu}
+            className="w-full min-h-9 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-extrabold flex items-center justify-between gap-2 cursor-pointer"
+          >
+            <span>{inProgressBtnLabel}</span>
+            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
+              {workerInProgressCount}
+            </span>
+          </button>
+        )}
+      </div>
+      )}
+
+      <div className={showMap ? (isDesktopSplit ? 'flex-1 min-h-[480px] lg:min-h-0' : 'block') : 'hidden'}>{renderMapCanvas()}</div>
       </div>
 
-      {renderMapCanvas()}
+      <div className={isDesktopSplit ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto wl-desktop-scroll pr-1 space-y-3' : 'space-y-3'}>
 
-      {/* Selected Market Card on Worker Map */}
-      {selectedMarket && canSeeMarkets && approvedJob && (
+      {!showOperations && onOpenOperationsTab && (
+        <div className="px-3 space-y-2">
+          {nearestMarkets.length > 0 && (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                data-testid="worker-nearest-markets-drawer-btn"
+                aria-expanded={showNearestMarketsDrawer}
+                onClick={() => setShowNearestMarketsDrawer((v) => !v)}
+                className="w-full min-h-10 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-100 text-xs font-extrabold flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0 truncate">
+                  <Store className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="truncate">
+                    Ən yaxın marketlər ({nearestMarkets.length}) · {nearestMarkets[0].store.name}
+                  </span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black shrink-0">
+                  {nearestMarkets[0].roadKm} km
+                </span>
+              </button>
+              {showNearestMarketsDrawer && (
+                <div
+                  data-testid="worker-nearest-markets-drawer"
+                  className="p-2 rounded-2xl bg-white dark:bg-[#1E293B] border border-amber-300 dark:border-amber-700 space-y-1.5 shadow-sm"
+                >
+                  {nearestMarkets.map((item) => (
+                    <button
+                      key={item.store.id}
+                      type="button"
+                      data-testid={`worker-nearest-market-item-${item.store.id}`}
+                      onClick={() => {
+                        onSelectWorkerMarketId?.(item.store.id);
+                        setShowNearestMarketsDrawer(false);
+                        onOpenOperationsTab();
+                      }}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 hover:border-amber-400 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                            {item.store.name}
+                          </p>
+                          {approvedMarketContactOrders.some((o) => o.storeId === item.store.id) && (
+                            <span
+                              data-testid={`worker-nearest-market-approved-badge-${item.store.id}`}
+                              className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-[9px] font-extrabold shrink-0"
+                            >
+                              ✓ Əlaqə təsdiqləndi
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                          {item.store.address}
+                        </p>
+                        {(formatMarketCategoriesSummary(item.store.categories) ||
+                          item.store.specialtyAz) && (
+                          <p className="text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300 truncate">
+                            {formatMarketCategoriesSummary(item.store.categories) ||
+                              item.store.specialtyAz}
+                          </p>
+                        )}
+                      </div>
+                      <span className="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold shrink-0">
+                        🚗 {item.roadKm} km · ~{item.roadMin} dəq
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            data-testid="worker-open-operations-btn"
+            onClick={onOpenOperationsTab}
+            className="w-full min-h-10 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-extrabold flex items-center justify-between px-3 cursor-pointer"
+          >
+            <span>Əməliyyatlar</span>
+            <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">
+              {workerVisibleEntries.length + approvedMarketContactOrders.length}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {showOperations && !showMap && onOpenMapTab && (
+        <div className="px-3 pt-1 flex items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+            Əməliyyatlar · Usta
+          </span>
+          <button
+            type="button"
+            data-testid="operations-open-map-btn"
+            onClick={onOpenMapTab}
+            className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5 text-teal-600" />
+            <span>Xəritəyə bax</span>
+          </button>
+        </div>
+      )}
+
+      {/* Selected Market Card on Worker Map (always inspectable even before job approval) */}
+      {showOperations && selectedMarket && (!approvedJob || !isSelectedMarketBlocked) && (
         <div
           data-testid="worker-selected-market-card"
           className="mx-3 p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-amber-400 dark:border-amber-600 shadow-md space-y-2.5"
@@ -358,10 +610,32 @@ export function WorkerMapView({
                 <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
                 <span>{selectedMarket.address}</span>
               </p>
-              <p className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">
-                İş ünvanına məsafə:{' '}
-                {calculateDistanceKm(approvedJob.exactCoords, selectedMarket.coords)} km · ~
-                {selectedMarket.deliveryMinutes} dəq
+              {(formatMarketCategoriesSummary(selectedMarket.categories) ||
+                selectedMarket.specialtyAz) && (
+                <p
+                  data-testid="worker-selected-market-categories"
+                  className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 mt-0.5"
+                >
+                  {formatMarketCategoriesSummary(selectedMarket.categories) ||
+                    selectedMarket.specialtyAz}
+                </p>
+              )}
+              <p
+                data-testid="worker-market-road-distance"
+                className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 mt-0.5"
+              >
+                {(() => {
+                  const roadKm =
+                    effectiveMarketRoadRoute?.distanceKm ??
+                    estimateRoadDistanceKm(marketDistanceOrigin, selectedMarket.coords, 'driving');
+                  const roadMin =
+                    effectiveMarketRoadRoute?.durationMinutes ?? estimateRideMinutes(roadKm);
+                  return (
+                    <>
+                      {approvedJob ? 'İş ünvanına yol' : 'Sizə yol'}: 🚗 {roadKm} km · ~{roadMin} dəq
+                    </>
+                  );
+                })()}
               </p>
             </div>
             <button
@@ -375,9 +649,9 @@ export function WorkerMapView({
           </div>
 
           {(() => {
-            const marketTel = buildSafeTelHref(selectedMarket.phone || '+994 50 555 00 11');
+            const marketTel = buildSafeTelHref(selectedMarket.phone || '');
             const marketWa = buildSafeWhatsAppHref(
-              selectedMarket.whatsapp || selectedMarket.phone || '+994 50 555 00 11'
+              selectedMarket.whatsapp || selectedMarket.phone || ''
             );
             return (
               <div className="grid grid-cols-2 gap-1.5">
@@ -405,7 +679,11 @@ export function WorkerMapView({
             );
           })()}
 
-          {!existingMarketOrder ? (
+          {!approvedJob || !canSeeMarkets ? (
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-200">
+              Material sifarişi üçün aktiv iş qəbul edin.
+            </div>
+          ) : !existingMarketOrder ? (
             <button
               type="button"
               data-testid="worker-contact-market-btn"
@@ -447,121 +725,57 @@ export function WorkerMapView({
               <span>Marketin təsdiqi gözlənilir...</span>
             </div>
           ) : (
-            <div className="space-y-2 p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
-              <p className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300">
-                ✓ Market sorğunu təsdiqlədi! Lazım olan malları yazın:
-              </p>
-
-              {existingMarketOrder.messages.length > 0 && (
-                <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200/70 dark:border-emerald-800 space-y-1 max-h-24 overflow-y-auto">
-                  {existingMarketOrder.messages.map((m, idx) => (
-                    <p key={idx} className="text-[10.5px] text-slate-700 dark:text-slate-300">
-                      <strong className="uppercase">[{m.sender}]</strong> {m.text}{' '}
-                      <span className="text-slate-400">{m.time}</span>
+            <div className="space-y-2">
+              {existingMarketOrder.status !== 'rejected' && (
+                <div
+                  data-testid={`worker-market-contact-approved-banner-${existingMarketOrder.id}`}
+                  className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border-2 border-emerald-400 dark:border-emerald-700 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                      <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="truncate">{selectedMarket.name} əlaqəni təsdiqlədi!</span>
                     </p>
-                  ))}
+                    <p className="text-[10.5px] text-emerald-700 dark:text-emerald-300 truncate">
+                      Market əlaqə sorğunuzu qəbul etdi — bütün yazışma və sifariş bu bölmədədir.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid={`worker-approved-banner-chat-btn-${existingMarketOrder.id}`}
+                    onClick={() => setActiveMarketChatOrder(existingMarketOrder)}
+                    className="min-h-8 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                    <span>Marketlə chat</span>
+                  </button>
                 </div>
               )}
-
-              <form onSubmit={handleSendMaterialDraft} className="flex gap-1.5">
-                <input
-                  type="text"
-                  maxLength={200}
-                  value={workerMaterialListDraft}
-                  onChange={(e) => setWorkerMaterialListDraft(e.target.value)}
-                  placeholder="Məs: 3 ədəd Schneider 25A avtomat, 15m mis kabel..."
-                  className="flex-1 min-h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
-                />
-                <button
-                  type="submit"
-                  data-testid="worker-send-material-list-btn"
-                  className="min-h-9 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Send className="w-3 h-3" />
-                  <span>{t('common.send')}</span>
-                </button>
-              </form>
+              <WorkerMarketPrivateOrderPanel
+                order={existingMarketOrder}
+                storeName={selectedMarket.name}
+                storeAddress={selectedMarket.address}
+                onOrdersUpdated={onOrdersUpdated}
+                onBack={onCloseSelectedMarket}
+                onShowToast={onShowToast}
+              />
             </div>
           )}
         </div>
       )}
 
-      {/* AZ Traffic Law Route Mode Bar (Avtomobil / Piyada) + Selected WorkerJobSheet */}
-      {activeEntry && isOnline && (
+      {/* Selected WorkerJobSheet (Avto/Piyada route panel removed per Item #18) */}
+      {showOperations && activeEntry && isOnline && (
         <div className="px-3 space-y-2.5">
-          {activeRoadRoute &&
-            !activeEntry.job.workerArrivedAtIso &&
-            closedRouteKey !== `${activeEntry.job.id}:${travelMode}` && (
-            <div
-              data-testid="worker-az-route-panel"
-              className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-300 dark:border-teal-700 shadow-xs space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold text-teal-800 dark:text-teal-200">
-                  AZ YHQ Marşrut ({activeRoadRoute.distanceKm} km · ~
-                  {activeRoadRoute.durationMinutes} {t('map.etaMin')})
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    data-testid="route-mode-driving"
-                    onClick={() => onChangeTravelMode?.('driving')}
-                    className={`min-h-7 px-2 rounded-lg text-[10px] font-extrabold border cursor-pointer ${
-                      travelMode === 'driving'
-                        ? 'bg-teal-600 text-white border-teal-600'
-                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    🚗 Avto
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="route-mode-walking"
-                    onClick={() => onChangeTravelMode?.('walking')}
-                    className={`min-h-7 px-2 rounded-lg text-[10px] font-extrabold border cursor-pointer ${
-                      travelMode === 'walking'
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    🚶 Piyada
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="close-route-panel-btn"
-                    aria-label="Marşrut panelini bağla"
-                    onClick={() =>
-                      setClosedRouteKey(`${activeEntry.job.id}:${travelMode}`)
-                    }
-                    className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-              {activeRoadRoute.maneuvers.length > 0 && (
-                <div className="space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
-                  {activeRoadRoute.maneuvers.slice(0, 3).map((m, idx) => (
-                    <p
-                      key={idx}
-                      className="text-[10.5px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2"
-                    >
-                      <span>• {m.instruction}</span>
-                      <span className="font-mono text-[10px] text-slate-400 shrink-0">
-                        {m.distanceM} m
-                      </span>
-                    </p>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
           <WorkerJobSheet
             key={activeEntry.job.id}
             job={activeEntry.job}
             workerOrigin={userPos}
-            distanceKm={activeRoadRoute ? activeRoadRoute.distanceKm : activeEntry.distanceKm}
+            distanceKm={
+              activeRoadRoute
+                ? activeRoadRoute.distanceKm
+                : estimateRoadDistanceKm(userPos, activeEntry.displayCoords, 'driving')
+            }
             durationMinutes={activeRoadRoute?.durationMinutes}
             currentWorkerUid={currentUid}
             isEmployerView={false}
@@ -578,50 +792,120 @@ export function WorkerMapView({
         </div>
       )}
 
-      {/* Compact Open Jobs List when no job is selected */}
-      {!activeEntry && isOnline && (
-        <div className="px-3 space-y-2">
-          {workerVisibleEntries.length === 0 ? (
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
-              {t('map.noJobsInRadius')}
-            </div>
-          ) : (
-            workerVisibleEntries.map((entry) => (
-              <button
-                key={entry.job.id}
-                type="button"
-                onClick={() => onSelectJobId(entry.job.id)}
-                className="w-full text-left p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 hover:border-teal-500 flex items-center justify-between gap-2 transition-colors cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10.5px] font-bold text-teal-700 dark:text-teal-300">
-                      #{entry.job.jobNumber} · {t(`prof.${entry.job.professionId}`)}
-                    </span>
-                    {entry.job.urgent && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[9px] font-bold">
-                        {t('map.urgent')}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                    {entry.job.title}
-                  </p>
-                </div>
-                <span className="font-mono text-xs font-extrabold text-teal-600 dark:text-teal-400 shrink-0">
-                  {formatJobPrice(entry.job, t('emp.priceNegotiable'))}
-                </span>
-              </button>
-            ))
-          )}
-        </div>
+      {activeMarketChatOrder && (
+        <MarketOrderChatModal
+          order={activeMarketChatOrder}
+          senderRole="worker"
+          onOrdersUpdated={onOrdersUpdated}
+          onClose={() => setActiveMarketChatOrder(null)}
+        />
       )}
 
-      {!isOnline && (
+      {/* On clean Operations-only tab, hide general browse list — show ONLY real active/assigned/reserved operations! */}
+      {showOperations && !activeEntry && isOnline && (() => {
+        const q = jobSearchQuery.trim().toLowerCase();
+        const filteredEntries = workerVisibleEntries
+          .filter((entry) => {
+            if (entry.job.status === 'cancelled') return false;
+            if (!showMap) {
+              const hasMyReservation = entry.job.reservations.some(
+                (r) => r.workerId === currentUid && r.status !== 'rejected'
+              );
+              if (!entry.isAssignedToMe && !hasMyReservation) return false;
+            }
+            if (!q) return true;
+            return (
+              entry.job.title.toLowerCase().includes(q) ||
+              entry.job.exactAddressNote.toLowerCase().includes(q) ||
+              String(entry.job.jobNumber).includes(q) ||
+              t(`prof.${entry.job.professionId}`).toLowerCase().includes(q)
+            );
+          })
+          .sort((a, b) => a.distanceKm - b.distanceKm);
+
+        if (
+          !showMap &&
+          filteredEntries.length === 0 &&
+          !selectedMarket &&
+          approvedMarketContactOrders.length === 0
+        ) {
+          return (
+            <div
+              data-testid="worker-operations-empty"
+              className="mx-3 p-6 rounded-2xl bg-white dark:bg-[#1E293B] border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-1"
+            >
+              <p className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                Hazırda görülən aktiv əməliyyat yoxdur
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Rezerv etdiyiniz və ya təsdiqlənmiş işlər və market əlaqələri burada görünəcək.
+              </p>
+            </div>
+          );
+        }
+
+        return (
+          <div className="px-3 space-y-2">
+            {showMap && workerVisibleEntries.length > 0 && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  data-testid="worker-jobs-search-input"
+                  value={jobSearchQuery}
+                  onChange={(e) => setJobSearchQuery(e.target.value)}
+                  placeholder="Elan, peşə və ya ünvan axtar..."
+                  className="w-full min-h-9 pl-8 pr-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
+                />
+              </div>
+            )}
+
+            {filteredEntries.length === 0 ? (
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                {t('map.noJobsInRadius')}
+              </div>
+            ) : (
+              filteredEntries.map((entry) => (
+                <button
+                  key={entry.job.id}
+                  type="button"
+                  onClick={() => onSelectJobId(entry.job.id)}
+                  className="w-full text-left p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 hover:border-teal-500 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10.5px] font-bold text-teal-700 dark:text-teal-300">
+                        #{entry.job.jobNumber} · {t(`prof.${entry.job.professionId}`)}
+                      </span>
+                      {entry.job.urgent && (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[9px] font-bold">
+                          {t('map.urgent')}
+                        </span>
+                      )}
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {entry.distanceKm} km
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                      {entry.job.title}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-extrabold text-teal-600 dark:text-teal-400 shrink-0">
+                    {formatJobPrice(entry.job, t('emp.priceNegotiable'))}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        );
+      })()}
+
+      {showOperations && !isOnline && (
         <div className="mx-3 p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
           {t('map.workerOfflineHint')}
         </div>
       )}
+      </div>
     </div>
   );
 }

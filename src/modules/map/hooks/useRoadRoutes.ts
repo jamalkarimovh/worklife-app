@@ -1,14 +1,42 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Coordinates } from '../../../core/countryConfig.ts';
-import { fetchRoadRoute, type RoadRouteResult, type TravelMode } from '../../../services/mobilityService.ts';
-import { MARKET_STORES, type CourierCallout, type MaterialOrder } from '../../../services/worklifeStore.ts';
+import {
+  clearRoadRouteCache,
+  fetchRoadRoute,
+  type RoadRouteResult,
+  type TravelMode,
+} from '../../../services/mobilityService.ts';
+import {
+  MARKET_STORES,
+  loadAllMarketStores,
+  type CourierCallout,
+  type MaterialOrder,
+} from '../../../services/worklifeStore.ts';
+
+export interface EmployerApprovedWorkerRouteTarget {
+  key: string;
+  workerCoords: Coordinates;
+  jobCoords: Coordinates;
+}
+
+export interface MarketOrderRouteTarget {
+  key: string;
+  storeCoords: Coordinates;
+  jobCoords: Coordinates;
+}
 
 export function useRoadRoutes(params: {
   isWorker: boolean;
   isDelivery: boolean;
+  isEmployer?: boolean;
+  isMarket?: boolean;
   isOnline: boolean;
   userPos: Coordinates;
   activeWorkerTargetCoords?: Coordinates;
+  selectedWorkerMarketCoords?: Coordinates | null;
+  approvedJobCoords?: Coordinates | null;
+  employerApprovedWorkers?: EmployerApprovedWorkerRouteTarget[];
+  marketSelectedOrderRouteTarget?: MarketOrderRouteTarget | null;
   travelMode?: TravelMode;
   courierCallouts: CourierCallout[];
   selectedCourierCalloutStoreId: string | null;
@@ -17,89 +45,349 @@ export function useRoadRoutes(params: {
   const {
     isWorker,
     isDelivery,
+    isEmployer = false,
+    isMarket = false,
     isOnline,
     userPos,
     activeWorkerTargetCoords,
+    selectedWorkerMarketCoords = null,
+    approvedJobCoords = null,
+    employerApprovedWorkers = [],
+    marketSelectedOrderRouteTarget = null,
     travelMode = 'driving',
     courierCallouts,
     selectedCourierCalloutStoreId,
     courierDispatchedOrders,
   } = params;
 
+  const userLat = userPos.lat;
+  const userLng = userPos.lng;
+  const workerTargetLat = activeWorkerTargetCoords?.lat;
+  const workerTargetLng = activeWorkerTargetCoords?.lng;
+  const mktLat = selectedWorkerMarketCoords?.lat;
+  const mktLng = selectedWorkerMarketCoords?.lng;
+  const jobLat = approvedJobCoords?.lat;
+  const jobLng = approvedJobCoords?.lng;
+  const mktOrdStoreLat = marketSelectedOrderRouteTarget?.storeCoords.lat;
+  const mktOrdStoreLng = marketSelectedOrderRouteTarget?.storeCoords.lng;
+  const mktOrdJobLat = marketSelectedOrderRouteTarget?.jobCoords.lat;
+  const mktOrdJobLng = marketSelectedOrderRouteTarget?.jobCoords.lng;
+
   const workerRouteKey =
-    isWorker && isOnline && activeWorkerTargetCoords
-      ? `${travelMode}:${userPos.lat.toFixed(4)},${userPos.lng.toFixed(4)}->${activeWorkerTargetCoords.lat.toFixed(4)},${activeWorkerTargetCoords.lng.toFixed(4)}`
+    isWorker && isOnline && workerTargetLat !== undefined && workerTargetLng !== undefined
+      ? `${travelMode}:${userLat.toFixed(4)},${userLng.toFixed(4)}->${workerTargetLat.toFixed(4)},${workerTargetLng.toFixed(4)}`
       : null;
+
+  const workerMarketRouteKey =
+    isWorker && mktLat !== undefined && mktLng !== undefined
+      ? `driving:${userLat.toFixed(4)},${userLng.toFixed(4)}->${mktLat.toFixed(4)},${mktLng.toFixed(4)}`
+      : null;
+
+  const jobToMarketRouteKey =
+    isWorker &&
+    jobLat !== undefined &&
+    jobLng !== undefined &&
+    mktLat !== undefined &&
+    mktLng !== undefined
+      ? `driving:${jobLat.toFixed(4)},${jobLng.toFixed(4)}->${mktLat.toFixed(4)},${mktLng.toFixed(4)}`
+      : null;
+
+  const marketOrderRouteKey =
+    isMarket &&
+    mktOrdStoreLat !== undefined &&
+    mktOrdStoreLng !== undefined &&
+    mktOrdJobLat !== undefined &&
+    mktOrdJobLng !== undefined
+      ? `driving:${mktOrdStoreLat.toFixed(4)},${mktOrdStoreLng.toFixed(4)}->${mktOrdJobLat.toFixed(4)},${mktOrdJobLng.toFixed(4)}`
+      : null;
+
+  const employerTargetsKey = useMemo(() => {
+    if (!isEmployer || employerApprovedWorkers.length === 0) return '';
+    return employerApprovedWorkers
+      .map(
+        (t) =>
+          `${t.key}:${t.workerCoords.lat.toFixed(4)},${t.workerCoords.lng.toFixed(4)}->${t.jobCoords.lat.toFixed(4)},${t.jobCoords.lng.toFixed(4)}`
+      )
+      .join('|');
+  }, [isEmployer, employerApprovedWorkers]);
+
+  const courierCalloutsKey = useMemo(() => {
+    if (!isDelivery) return '';
+    return courierCallouts
+      .filter(
+        (c) =>
+          c.status !== 'arrived' &&
+          (c.status === 'accepted_viewing' ||
+            c.status === 'en_route' ||
+            c.storeId === selectedCourierCalloutStoreId)
+      )
+      .map(
+        (c) =>
+          `${c.id}:${userLat.toFixed(4)},${userLng.toFixed(4)}->${c.storeCoords.lat.toFixed(4)},${c.storeCoords.lng.toFixed(4)}`
+      )
+      .join('|');
+  }, [isDelivery, courierCallouts, selectedCourierCalloutStoreId, userLat, userLng]);
+
+  const deliveryOrdersKey = useMemo(() => {
+    if (!isDelivery || courierDispatchedOrders.length === 0) return '';
+    const stores = loadAllMarketStores();
+    return courierDispatchedOrders
+      .filter((ord) => Boolean(ord.jobCoords))
+      .map((ord) => {
+        const store = stores.find((s) => s.id === ord.storeId) ?? stores[0] ?? MARKET_STORES[0];
+        return `${ord.id}:${store.coords.lat.toFixed(4)},${store.coords.lng.toFixed(4)}->${ord.jobCoords!.lat.toFixed(4)},${ord.jobCoords!.lng.toFixed(4)}`;
+      })
+      .join('|');
+  }, [isDelivery, courierDispatchedOrders]);
 
   const [workerRouteEntry, setWorkerRouteEntry] = useState<{
     key: string;
     route: RoadRouteResult;
   } | null>(null);
+  const [workerMarketRouteEntry, setWorkerMarketRouteEntry] = useState<{
+    key: string;
+    route: RoadRouteResult;
+  } | null>(null);
+  const [jobToMarketRouteEntry, setJobToMarketRouteEntry] = useState<{
+    key: string;
+    route: RoadRouteResult;
+  } | null>(null);
+  const [marketOrderRouteEntry, setMarketOrderRouteEntry] = useState<{
+    key: string;
+    route: RoadRouteResult;
+  } | null>(null);
+  const [employerApprovedWorkerRoutes, setEmployerApprovedWorkerRoutes] = useState<
+    Record<string, RoadRouteResult>
+  >({});
   const [courierRoadRoutes, setCourierRoadRoutes] = useState<Record<string, RoadRouteResult>>({});
   const [deliveryOrderRoutes, setDeliveryOrderRoutes] = useState<Record<string, RoadRouteResult>>(
     {}
   );
+  const [routeRefreshTick, setRouteRefreshTick] = useState(0);
 
-  // Worker road route for selected job
+  const refreshRoutes = useCallback(() => {
+    clearRoadRouteCache();
+    setRouteRefreshTick((t) => t + 1);
+  }, []);
+
+  // Worker driving road route for selected/assigned job
   useEffect(() => {
-    if (!workerRouteKey || !activeWorkerTargetCoords) return;
+    if (!workerRouteKey || workerTargetLat === undefined || workerTargetLng === undefined) return;
 
     const controller = new AbortController();
-    void fetchRoadRoute(userPos, activeWorkerTargetCoords, controller.signal, travelMode).then(
-      (route) => {
-        if (!controller.signal.aborted) {
-          setWorkerRouteEntry({ key: workerRouteKey, route });
-        }
+    void fetchRoadRoute(
+      { lat: userLat, lng: userLng },
+      { lat: workerTargetLat, lng: workerTargetLng },
+      controller.signal,
+      travelMode
+    ).then((route) => {
+      if (!controller.signal.aborted) {
+        setWorkerRouteEntry((prev) =>
+          prev?.key === workerRouteKey && prev.route === route
+            ? prev
+            : { key: workerRouteKey, route }
+        );
       }
-    );
+    });
     return () => controller.abort();
-  }, [workerRouteKey, userPos, activeWorkerTargetCoords, travelMode]);
+  }, [workerRouteKey, userLat, userLng, workerTargetLat, workerTargetLng, travelMode, routeRefreshTick]);
+
+  // Worker -> selected Market driving road route
+  useEffect(() => {
+    if (!workerMarketRouteKey || mktLat === undefined || mktLng === undefined) return;
+
+    const controller = new AbortController();
+    void fetchRoadRoute(
+      { lat: userLat, lng: userLng },
+      { lat: mktLat, lng: mktLng },
+      controller.signal,
+      'driving'
+    ).then((route) => {
+      if (!controller.signal.aborted) {
+        setWorkerMarketRouteEntry((prev) =>
+          prev?.key === workerMarketRouteKey && prev.route === route
+            ? prev
+            : { key: workerMarketRouteKey, route }
+        );
+      }
+    });
+    return () => controller.abort();
+  }, [workerMarketRouteKey, userLat, userLng, mktLat, mktLng, routeRefreshTick]);
+
+  // Approved Job -> selected Market driving road route
+  useEffect(() => {
+    if (
+      !jobToMarketRouteKey ||
+      jobLat === undefined ||
+      jobLng === undefined ||
+      mktLat === undefined ||
+      mktLng === undefined
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    void fetchRoadRoute(
+      { lat: jobLat, lng: jobLng },
+      { lat: mktLat, lng: mktLng },
+      controller.signal,
+      'driving'
+    ).then((route) => {
+      if (!controller.signal.aborted) {
+        setJobToMarketRouteEntry((prev) =>
+          prev?.key === jobToMarketRouteKey && prev.route === route
+            ? prev
+            : { key: jobToMarketRouteKey, route }
+        );
+      }
+    });
+    return () => controller.abort();
+  }, [jobToMarketRouteKey, jobLat, jobLng, mktLat, mktLng, routeRefreshTick]);
+
+  // Employer approved worker -> homeowner exact address driving road routes
+  useEffect(() => {
+    if (!employerTargetsKey) return;
+
+    const controller = new AbortController();
+    const parsedTargets = employerTargetsKey.split('|').map((entry) => {
+      const colonIdx = entry.indexOf(':');
+      const key = entry.slice(0, colonIdx);
+      const [fromPart, toPart] = entry.slice(colonIdx + 1).split('->');
+      const [wLat, wLng] = fromPart.split(',').map(Number);
+      const [jLat, jLng] = toPart.split(',').map(Number);
+      return { key, wLat, wLng, jLat, jLng };
+    });
+
+    parsedTargets.forEach((target) => {
+      void fetchRoadRoute(
+        { lat: target.wLat, lng: target.wLng },
+        { lat: target.jLat, lng: target.jLng },
+        controller.signal,
+        'driving'
+      ).then((route) => {
+        if (!controller.signal.aborted) {
+          setEmployerApprovedWorkerRoutes((prev) =>
+            prev[target.key] === route ? prev : { ...prev, [target.key]: route }
+          );
+        }
+      });
+    });
+    return () => controller.abort();
+  }, [employerTargetsKey, routeRefreshTick]);
+
+  // Market selected order store -> worker job site driving road route
+  useEffect(() => {
+    if (
+      !marketOrderRouteKey ||
+      mktOrdStoreLat === undefined ||
+      mktOrdStoreLng === undefined ||
+      mktOrdJobLat === undefined ||
+      mktOrdJobLng === undefined
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    void fetchRoadRoute(
+      { lat: mktOrdStoreLat, lng: mktOrdStoreLng },
+      { lat: mktOrdJobLat, lng: mktOrdJobLng },
+      controller.signal,
+      'driving'
+    ).then((route) => {
+      if (!controller.signal.aborted) {
+        setMarketOrderRouteEntry((prev) =>
+          prev?.key === marketOrderRouteKey && prev.route === route
+            ? prev
+            : { key: marketOrderRouteKey, route }
+        );
+      }
+    });
+    return () => controller.abort();
+  }, [marketOrderRouteKey, mktOrdStoreLat, mktOrdStoreLng, mktOrdJobLat, mktOrdJobLng, routeRefreshTick]);
 
   // Courier callout routes
   useEffect(() => {
-    if (!isDelivery) return;
-
-    const targets = courierCallouts.filter(
-      (c) =>
-        c.status !== 'arrived' &&
-        (c.status === 'accepted_viewing' ||
-          c.status === 'en_route' ||
-          c.storeId === selectedCourierCalloutStoreId)
-    );
-    if (targets.length === 0) return;
+    if (!courierCalloutsKey) return;
 
     const controller = new AbortController();
-    targets.forEach((c) => {
-      void fetchRoadRoute(userPos, c.storeCoords, controller.signal).then((route) => {
+    courierCalloutsKey.split('|').forEach((entry) => {
+      const colonIdx = entry.indexOf(':');
+      const id = entry.slice(0, colonIdx);
+      const [fromPart, toPart] = entry.slice(colonIdx + 1).split('->');
+      const [uLat, uLng] = fromPart.split(',').map(Number);
+      const [sLat, sLng] = toPart.split(',').map(Number);
+      void fetchRoadRoute(
+        { lat: uLat, lng: uLng },
+        { lat: sLat, lng: sLng },
+        controller.signal,
+        'driving'
+      ).then((route) => {
         if (!controller.signal.aborted) {
-          setCourierRoadRoutes((prev) => ({ ...prev, [c.id]: route }));
+          setCourierRoadRoutes((prev) =>
+            prev[id] === route ? prev : { ...prev, [id]: route }
+          );
         }
       });
     });
 
     return () => controller.abort();
-  }, [isDelivery, courierCallouts, selectedCourierCalloutStoreId, userPos]);
+  }, [courierCalloutsKey, routeRefreshTick]);
 
   // Courier active dispatched delivery road routes (store -> worker job site)
   useEffect(() => {
-    if (!isDelivery || courierDispatchedOrders.length === 0) return;
+    if (!deliveryOrdersKey) return;
 
     const controller = new AbortController();
-    courierDispatchedOrders.forEach((ord) => {
-      if (!ord.jobCoords) return;
-      const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? MARKET_STORES[0];
-      void fetchRoadRoute(store.coords, ord.jobCoords, controller.signal).then((route) => {
+    deliveryOrdersKey.split('|').forEach((entry) => {
+      const colonIdx = entry.indexOf(':');
+      const id = entry.slice(0, colonIdx);
+      const [fromPart, toPart] = entry.slice(colonIdx + 1).split('->');
+      const [sLat, sLng] = fromPart.split(',').map(Number);
+      const [jLat, jLng] = toPart.split(',').map(Number);
+      void fetchRoadRoute(
+        { lat: sLat, lng: sLng },
+        { lat: jLat, lng: jLng },
+        controller.signal,
+        'driving'
+      ).then((route) => {
         if (!controller.signal.aborted) {
-          setDeliveryOrderRoutes((prev) => ({ ...prev, [ord.id]: route }));
+          setDeliveryOrderRoutes((prev) =>
+            prev[id] === route ? prev : { ...prev, [id]: route }
+          );
         }
       });
     });
 
     return () => controller.abort();
-  }, [isDelivery, courierDispatchedOrders]);
+  }, [deliveryOrdersKey, routeRefreshTick]);
 
   const activeRoadRoute =
     workerRouteKey && workerRouteEntry?.key === workerRouteKey ? workerRouteEntry.route : null;
+
+  const workerMarketRoadRoute =
+    workerMarketRouteKey && workerMarketRouteEntry?.key === workerMarketRouteKey
+      ? workerMarketRouteEntry.route
+      : null;
+
+  const jobToMarketRoadRoute =
+    jobToMarketRouteKey && jobToMarketRouteEntry?.key === jobToMarketRouteKey
+      ? jobToMarketRouteEntry.route
+      : null;
+
+  const marketOrderRoadRoute =
+    marketOrderRouteKey && marketOrderRouteEntry?.key === marketOrderRouteKey
+      ? marketOrderRouteEntry.route
+      : null;
+
+  const activeEmployerApprovedWorkerRoutes = useMemo(() => {
+    if (!isEmployer || employerApprovedWorkers.length === 0) return {};
+    const validKeys = new Set(employerApprovedWorkers.map((t) => t.key));
+    const filtered: Record<string, RoadRouteResult> = {};
+    for (const [k, r] of Object.entries(employerApprovedWorkerRoutes)) {
+      if (validKeys.has(k)) filtered[k] = r;
+    }
+    return filtered;
+  }, [isEmployer, employerApprovedWorkers, employerApprovedWorkerRoutes]);
 
   const activeCourierRoadRoutes = useMemo(() => {
     if (!isDelivery) return {};
@@ -118,7 +406,12 @@ export function useRoadRoutes(params: {
 
   return {
     activeRoadRoute,
+    workerMarketRoadRoute,
+    jobToMarketRoadRoute,
+    employerApprovedWorkerRoutes: activeEmployerApprovedWorkerRoutes,
+    marketOrderRoadRoute,
     courierRoadRoutes: activeCourierRoadRoutes,
     deliveryOrderRoutes: activeDeliveryOrderRoutes,
+    refreshRoutes,
   };
 }

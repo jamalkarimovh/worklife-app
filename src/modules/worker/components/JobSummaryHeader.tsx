@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Lock, MapPin, Navigation } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { formatJobPrice, type JobListing } from '../../../services/worklifeStore.ts';
+import { JobPhotoLightboxModal } from '../../../shared/components/JobPhotoLightboxModal.tsx';
 
 interface JobSummaryHeaderProps {
   job: JobListing;
@@ -16,8 +18,15 @@ export function JobSummaryHeader({
   canSeeExactAddress,
 }: JobSummaryHeaderProps) {
   const { t } = useI18n();
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const methods =
     job.paymentMethods && job.paymentMethods.length > 0 ? job.paymentMethods : [job.paymentMethod];
+  const photos =
+    job.photoDataUrls && job.photoDataUrls.length > 0
+      ? job.photoDataUrls
+      : job.photoDataUrl
+        ? [job.photoDataUrl]
+        : [];
 
   return (
     <div className="space-y-3">
@@ -60,19 +69,59 @@ export function JobSummaryHeader({
         </div>
       </div>
 
-      {job.photoDataUrl && (
-        <img
-          src={job.photoDataUrl}
-          alt={job.title}
-          className="w-full h-28 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
+      {photos.length === 1 && (
+        <button
+          type="button"
+          data-testid={`worker-job-photo-btn-${job.id}-0`}
+          onClick={() => setLightboxIndex(0)}
+          aria-label="Elan şəklini tam ekranda aç"
+          className="block w-full rounded-xl overflow-hidden cursor-pointer"
+        >
+          <img
+            src={photos[0]}
+            alt={job.title}
+            className="w-full h-28 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
+          />
+        </button>
+      )}
+      {photos.length > 1 && (
+        <div className="grid grid-cols-2 gap-1.5">
+          {photos.map((src, idx) => (
+            <button
+              key={`${idx}-${src.slice(0, 16)}`}
+              type="button"
+              data-testid={`worker-job-photo-btn-${job.id}-${idx}`}
+              onClick={() => setLightboxIndex(idx)}
+              aria-label={`Elan şəkli ${idx + 1} tam ekranda aç`}
+              className="block w-full rounded-xl overflow-hidden cursor-pointer"
+            >
+              <img
+                src={src}
+                alt={`${job.title} ${idx + 1}`}
+                className="w-full h-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {lightboxIndex !== null && (
+        <JobPhotoLightboxModal
+          photos={photos}
+          initialIndex={lightboxIndex}
+          title={`#${job.jobNumber} · ${job.title}`}
+          onClose={() => setLightboxIndex(null)}
         />
       )}
 
       <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1">
         <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
-          <span className="inline-flex items-center gap-1">
+          <span
+            data-testid="worker-job-road-distance"
+            className="inline-flex items-center gap-1"
+          >
             <Navigation className="w-3.5 h-3.5 text-teal-600" />
-            <span>{distanceKm} km</span>
+            <span>{distanceKm} km (yol)</span>
           </span>
           <span>
             ~{etaMinutes} {t('map.etaMin')}

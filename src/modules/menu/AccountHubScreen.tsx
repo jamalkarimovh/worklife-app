@@ -1,17 +1,19 @@
 import {
   ChevronRight,
   CreditCard,
+  FileText,
   Headphones,
   Lock,
   LogOut,
-  MessageSquare,
+  Mail,
+  Phone,
   Settings,
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import type { PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
-import type { WalletState } from '../../services/worklifeStore.ts';
+import { type WalletState } from '../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../shared/components/AvatarBadge.tsx';
 import { useAuth } from '../auth/AuthModule.tsx';
 import { PaymentsWalletModule } from '../payments/PaymentsWalletModule.tsx';
@@ -26,6 +28,7 @@ export type AccountSubView =
   | 'profile'
   | 'personal_messages'
   | 'account_details'
+  | 'receipts'
   | 'support'
   | 'settings'
   | 'privacy';
@@ -36,6 +39,7 @@ interface AccountScreenProps {
   activePortal: PortalId;
   wallet: WalletState;
   onChangePortal: (portal: PortalId) => void;
+  onReturnToAdminPanel?: () => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -45,10 +49,20 @@ export function AccountScreen({
   activePortal,
   wallet,
   onChangePortal,
+  onReturnToAdminPanel,
   onShowToast,
 }: AccountScreenProps) {
-  const { t } = useI18n();
-  const { account, maskedPhone, signOut } = useAuth();
+  const { t, locale } = useI18n();
+  const { account, contactPhone, whatsappBusinessPhone, email, maskedPhone, signOut } = useAuth();
+  const rawPhone = (contactPhone || maskedPhone || '').trim();
+  const rawWaBiz = (whatsappBusinessPhone || '').trim();
+  const summaryPhone = rawPhone.includes('@') ? '' : rawPhone;
+  const summaryWaBiz = rawWaBiz.includes('@') ? '' : rawWaBiz;
+  const summaryEmail = (email || '').includes('@')
+    ? email
+    : rawPhone.includes('@')
+      ? rawPhone
+      : '';
 
   if (subView === 'profile') {
     return (
@@ -65,7 +79,7 @@ export function AccountScreen({
         <ProfileScreen
           activePortal={activePortal}
           onChangePortal={onChangePortal}
-          onOpenPersonalMessages={() => onChangeSubView('personal_messages')}
+          onReturnToAdminPanel={onReturnToAdminPanel}
           onShowToast={onShowToast}
         />
       </div>
@@ -91,6 +105,8 @@ export function AccountScreen({
         <PaymentsWalletModule
           wallet={wallet}
           userIdCode={account?.userIdCode}
+          userUid={account?.uid}
+          userName={account?.displayName}
           onShowToast={onShowToast}
         />
       </div>
@@ -109,11 +125,47 @@ export function AccountScreen({
     return <PrivacyScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />;
   }
 
+  const comingSoonLabel =
+    locale === 'en'
+      ? 'Available in the future'
+      : locale === 'ru'
+        ? 'Будет доступно в будущем'
+        : locale === 'tr'
+          ? 'Gelecekte mümkün olacak'
+          : 'Gələcəkdə mümkün olacaq';
+
+  if (subView === 'receipts') {
+    return (
+      <div className="space-y-3 p-4">
+        <button
+          type="button"
+          onClick={() => onChangeSubView('hub')}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          {t('acc.backToHub')}
+        </button>
+        <div
+          data-testid="account-receipts-locked-view"
+          className="rounded-2xl bg-white dark:bg-[#1E293B] border border-amber-300/70 dark:border-amber-700/60 p-6 text-center space-y-2"
+        >
+          <Lock className="w-6 h-6 text-amber-600 dark:text-amber-300 mx-auto" />
+          <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+            Çeklər və Qaimələr
+          </p>
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+            {comingSoonLabel}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const menuItems: Array<{
     id: Exclude<AccountSubView, 'hub'>;
     label: string;
     icon: typeof UserRound;
     tone: string;
+    locked?: boolean;
   }> = [
     {
       id: 'profile',
@@ -126,12 +178,6 @@ export function AccountScreen({
       label: t('acc.account'),
       icon: CreditCard,
       tone: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300',
-    },
-    {
-      id: 'personal_messages',
-      label: t('acc.personalMessages'),
-      icon: MessageSquare,
-      tone: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
     },
     {
       id: 'support',
@@ -151,10 +197,17 @@ export function AccountScreen({
       icon: Lock,
       tone: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
     },
+    {
+      id: 'receipts',
+      label: 'Çeklər və Qaimələr',
+      icon: FileText,
+      tone: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400',
+      locked: true,
+    },
   ];
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 lg:p-6 space-y-4">
       {account && (
         <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 flex items-center gap-3">
           <AvatarBadge
@@ -163,38 +216,88 @@ export function AccountScreen({
             verified={account.verified}
             sizeClassName="w-11 h-11 rounded-full"
           />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-1">
               <p className="font-display text-sm font-extrabold text-slate-900 dark:text-white truncate">
                 {account.displayName}
               </p>
               {account.verified && <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{maskedPhone}</p>
+            <div className="flex flex-col gap-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1 font-mono truncate">
+                <Phone className="w-3 h-3 shrink-0" />
+                <span>{summaryPhone || 'Mobil nömrə qeyd edilməyib'}</span>
+              </span>
+              {summaryWaBiz && (
+                <span
+                  data-testid="account-hub-whatsapp-business"
+                  className="inline-flex items-center gap-1 font-mono truncate text-teal-700 dark:text-teal-300"
+                >
+                  <span className="font-sans font-bold text-[10px]">WA Business:</span>
+                  <span>{summaryWaBiz}</span>
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 truncate">
+                <Mail className="w-3 h-3 shrink-0 text-teal-600 dark:text-teal-400" />
+                <span className="truncate">{summaryEmail || 'Gmail qeyd edilməyib'}</span>
+              </span>
+            </div>
           </div>
         </div>
       )}
 
-      <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+      <div
+        data-wl-zone="app:account_hub"
+        className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 overflow-hidden divide-y md:divide-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3 md:p-3 md:bg-transparent md:dark:bg-transparent md:border-0"
+      >
         {menuItems.map((item) => {
           const Icon = item.icon;
+          const isLocked = Boolean(item.locked);
           return (
             <button
               key={item.id}
               type="button"
               data-testid={`account-menu-${item.id}`}
-              onClick={() => onChangeSubView(item.id)}
-              className="w-full px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+              data-wl-item={`account-menu-${item.id}`}
+              data-locked={isLocked ? 'true' : undefined}
+              disabled={isLocked}
+              aria-disabled={isLocked ? 'true' : undefined}
+              onClick={() => {
+                if (isLocked) return;
+                onChangeSubView(item.id);
+              }}
+              className={`w-full px-3.5 py-3 flex items-center justify-between gap-3 transition-colors md:rounded-2xl md:border md:border-slate-200 md:dark:border-slate-800 md:bg-white md:dark:bg-[#1E293B] ${
+                isLocked
+                  ? 'opacity-75 cursor-not-allowed bg-slate-50/70 dark:bg-slate-900/40'
+                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer'
+              }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.tone}`}>
                   <Icon className="w-4.5 h-4.5" />
                 </div>
-                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">
-                  {item.label}
-                </span>
+                <div className="min-w-0 text-left">
+                  <span className="block text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">
+                    {item.label}
+                  </span>
+                  {isLocked && (
+                    <span
+                      data-testid="account-receipts-coming-soon"
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"
+                    >
+                      <Lock className="w-2.5 h-2.5 shrink-0" />
+                      <span>{comingSoonLabel}</span>
+                    </span>
+                  )}
+                </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isLocked ? (
+                  <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                )}
+              </div>
             </button>
           );
         })}

@@ -6,6 +6,7 @@ import { I18nProvider } from '../../core/locales/i18n.tsx';
 import { ThemeProvider } from '../../core/theme.tsx';
 import { AuthProvider } from '../../modules/auth/AuthModule.tsx';
 import { CreateJobWizard, EmployerControlSection } from '../../modules/employer/EmployerPanel.tsx';
+import { InProgressJobsModal } from '../../modules/employer/components/InProgressJobsModal.tsx';
 import { BAKU_MAP_PALETTE, OBSIDIAN_GOLD_PRO_PALETTE } from '../../modules/map/bakuFallbackTileLayer.ts';
 import { CompanyMapView } from '../../modules/map/components/CompanyMapView.tsx';
 import { DeliveryMapView } from '../../modules/map/components/DeliveryMapView.tsx';
@@ -52,7 +53,7 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
     clearRoadRouteCache();
   });
 
-  it('deactivates Şirkətlər module with coming-soon notice across Home, Menu & CompanyMapView, and shows Courier Company locked notice', async () => {
+  it('activates Şirkətlər module with Obyektlər/Marketlər/Servislər across Home, Menu & CompanyMapView, and keeps Courier Company notice', async () => {
     const user = userEvent.setup();
     const onSelectPortal = vi.fn();
 
@@ -91,10 +92,8 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
 
     const homeCompanyCard = screen.getByTestId('home-portal-card-company');
     expect(homeCompanyCard).toBeDisabled();
-    expect(screen.getByTestId('company-coming-soon-badge')).toHaveTextContent(
-      /Gələcəkdə mümkün olacaq/i
-    );
-    expect(screen.getAllByTestId('company-coming-soon-notice')).toHaveLength(2);
+    expect(homeCompanyCard).toHaveTextContent(/Gələcəkdə mümkün olacaq/i);
+    expect(screen.getAllByTestId('company-portal-active')).toHaveLength(2);
 
     // Courier Fərdi olaraq vs Şirkət olaraq
     await user.click(screen.getByTestId('courier-mode-company'));
@@ -249,7 +248,6 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
   });
 
   it('provides 4-color Bolt/Uber map palette and AZ Traffic-Law driving vs walking routes', async () => {
-    const user = userEvent.setup();
     expect(Object.keys(OBSIDIAN_GOLD_PRO_PALETTE)).toHaveLength(9);
     expect(BAKU_MAP_PALETTE.light.land).toBe('#111113');
     expect(BAKU_MAP_PALETTE.light.accent).toBe('#F59E0B');
@@ -321,15 +319,12 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
       </TestShell>
     );
 
-    const routePanel = screen.getByTestId('worker-az-route-panel');
-    expect(routePanel).toHaveTextContent(/AZ YHQ Marşrut/i);
-    await user.click(screen.getByTestId('route-mode-walking'));
-    expect(onChangeTravelMode).toHaveBeenCalledWith('walking');
+    // Item #18: Avto/Piyada panel below Worker map is removed
+    expect(screen.queryByTestId('worker-az-route-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('route-mode-walking')).not.toBeInTheDocument();
   });
 
   it('renders Employer inline "Elan yarat", removes professions & Komanda, and strictly isolates 3 concurrent in-progress jobs', async () => {
-    const user = userEvent.setup();
-
     const { unmount } = render(
       <TestShell>
         <EmployerMapView
@@ -428,11 +423,27 @@ describe('WorkLife v4 Complete Feature & Workflow Verification Suite', () => {
           onRateWorker={vi.fn()}
           onCreateCrewJob={vi.fn()}
         />
+        <InProgressJobsModal
+          inline
+          inProgressJobs={jobs}
+          ordersByJobId={loadMarketOrders().reduce<Record<string, ReturnType<typeof loadMarketOrders>>>(
+            (acc, o) => {
+              acc[o.jobId] = [...(acc[o.jobId] ?? []), o];
+              return acc;
+            },
+            {}
+          )}
+          selectedJobId={jobs[1].id}
+          onClose={vi.fn()}
+          onToggleShowMarkets={vi.fn()}
+          onCancelJob={vi.fn()}
+        />
       </TestShell>
     );
 
-    // Click ONLY Job 2 -> must show Job 2 worker, market & material and ZERO Job 1/3 data
-    await user.click(screen.getByTestId(`inprogress-job-btn-${jobs[1].id}`));
+    // Item #20: In-progress list is NOT under Employer map; Item #23: unified worker section inside Menyu -> InProgressJobsModal
+    expect(screen.queryByTestId(`inprogress-job-btn-${jobs[1].id}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`employer-unified-worker-section-${jobs[1].id}`)).toBeInTheDocument();
     expect(screen.getByTestId('inprog-section-worker')).toHaveTextContent('Usta Iso 2');
     expect(screen.getByTestId('inprog-section-markets')).toHaveTextContent('Market Iso 2');
     expect(screen.getByTestId('inprog-section-materials')).toHaveTextContent('Material Paketi 2');

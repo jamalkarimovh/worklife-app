@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import splashLeaderImg from '../../assets/splash-leader.jpg';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { WorkLifeLogo69 } from './WorkLifeLogo69.tsx';
 
@@ -7,24 +8,22 @@ interface SplashScreenProps {
 }
 
 /**
- * 03. Midnight Cobalt 2-second splash screen with Logo #69 (Negativ Məkan WL)
- * and a stepped ("dayana-dayana") 2s progress bar before opening the app.
+ * 5-second WorkLife Splash Screen featuring the uploaded portrait image
+ * and a stepped progress bar anchored at the very bottom of the screen.
  */
 export function SplashScreen({ onComplete }: SplashScreenProps) {
   const { t } = useI18n();
-  const [logoVisible, setLogoVisible] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const timers: number[] = [];
 
-    // Logo appears first, then stepped 2-second progress fill ("dayana-dayana")
-    timers.push(window.setTimeout(() => setLogoVisible(true), 60));
-    timers.push(window.setTimeout(() => setProgress(24), 320));
-    timers.push(window.setTimeout(() => setProgress(54), 760));
-    timers.push(window.setTimeout(() => setProgress(82), 1280));
-    timers.push(window.setTimeout(() => setProgress(100), 1750));
-    timers.push(window.setTimeout(() => onComplete(), 2000));
+    timers.push(window.setTimeout(() => setProgress(20), 900));
+    timers.push(window.setTimeout(() => setProgress(45), 1900));
+    timers.push(window.setTimeout(() => setProgress(70), 3000));
+    timers.push(window.setTimeout(() => setProgress(90), 4000));
+    timers.push(window.setTimeout(() => setProgress(100), 4750));
+    timers.push(window.setTimeout(() => onComplete(), 5000));
 
     return () => {
       for (const id of timers) {
@@ -33,50 +32,50 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
     };
   }, [onComplete]);
 
-  const subtitle = t('splash.subtitle');
   const loadingText = t('splash.loading');
 
   return (
     <div
       data-testid="worklife-splash-screen"
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-between bg-[#0B1120] px-6 py-12 text-[#F8FAFC] select-none"
+      className="fixed inset-0 z-[9999] flex flex-col justify-between overflow-hidden bg-[#08172B] text-[#F8FAFC] select-none"
     >
-      <div className="h-4" />
+      <img
+        data-testid="splash-leader-image"
+        src={splashLeaderImg}
+        alt="Heydər Əliyev — Ümummilli Lider"
+        className="absolute inset-0 h-full w-full object-contain object-center pointer-events-none"
+      />
 
-      <div
-        className={`flex flex-col items-center gap-4 transition-all duration-300 ease-out ${
-          logoVisible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-90 translate-y-2'
-        }`}
-      >
-        {/* Logo #69 — Negativ Məkan WL (Midnight Cobalt variant) */}
+      {/* Subtle top-left brand emblem so portrait & quote stay completely unobstructed */}
+      <div className="relative z-10 flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+10px)]">
         <WorkLifeLogo69
           dataTestId="splash-logo-69"
-          className="h-24 w-24 drop-shadow-[0_14px_30px_rgba(56,189,248,0.22)]"
+          className="h-8 w-8 rounded-lg drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
         />
-
-        <div className="text-center">
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#F8FAFC]">Worklife</h1>
-          <p className="mt-1 text-xs font-semibold tracking-wide text-[#94A3B8]">{subtitle}</p>
-        </div>
       </div>
 
-      {/* Stepped 2-second thin progress bar */}
-      <div className="flex w-full max-w-[220px] flex-col items-center gap-2.5">
-        <div
-          role="progressbar"
-          aria-valuenow={progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-white/15"
-        >
+      {/* Stepped 5-second loading percentage bar anchored at the very bottom */}
+      <div
+        data-testid="splash-bottom-progress"
+        className="relative z-10 mt-auto w-full bg-gradient-to-t from-[#050E1C]/95 via-[#050E1C]/65 to-transparent px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+14px)]"
+      >
+        <div className="mx-auto flex w-full max-w-[320px] flex-col items-center gap-2">
           <div
-            className="h-full rounded-full bg-[#38BDF8] transition-all duration-200 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-        <div className="flex w-full items-center justify-between text-[11px] font-semibold text-[#94A3B8]">
-          <span>{loadingText}</span>
-          <span className="tabular-nums text-[#38BDF8]">{progress}%</span>
+            role="progressbar"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full overflow-hidden rounded-full bg-white/20"
+          >
+            <div
+              className="h-full rounded-full bg-[#38BDF8] transition-all duration-300 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <div className="flex w-full items-center justify-between text-[11px] font-bold text-[#E2E8F0]">
+            <span>{loadingText}</span>
+            <span className="tabular-nums text-[#38BDF8]">{progress}%</span>
+          </div>
         </div>
       </div>
     </div>

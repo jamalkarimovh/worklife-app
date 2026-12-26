@@ -1,7 +1,6 @@
 import { CheckCircle2, Truck } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import type { MaterialOrder } from '../../../services/worklifeStore.ts';
-import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 
 interface WorkerMaterialOrdersListProps {
   jobOrders: MaterialOrder[];
@@ -62,20 +61,6 @@ export function WorkerMaterialOrdersList({
                     <span className="font-mono font-bold text-amber-700 dark:text-amber-300">
                       {ord.totalAmount} ₼
                     </span>
-                    <ShareReceiptButton
-                      receipt={{
-                        id: `w_ord_${ord.id}`,
-                        kind: 'order',
-                        title: `Material Çeki #${ord.jobNumber}`,
-                        subtitle: ord.storeName,
-                        lines: [
-                          { label: 'Mallar', value: ord.itemsSummary },
-                          { label: 'Məbləğ', value: `${ord.totalAmount} ₼` },
-                          { label: 'Kuryer', value: ord.courierName || 'Özüm götürürəm' },
-                        ],
-                        timestampIso: ord.createdAtIso,
-                      }}
-                    />
                   </div>
                 </div>
                 <p className="text-slate-600 dark:text-slate-300">{ord.itemsSummary}</p>

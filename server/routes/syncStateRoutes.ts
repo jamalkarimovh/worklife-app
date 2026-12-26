@@ -1,14 +1,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { Router, type Request, type Response } from 'express';
+import {
+  mergeCourierCalloutsJson,
+  mergeMarketCustomStoresJson,
+  mergeMarketOrdersJson,
+} from '../../src/services/syncCrdt.ts';
 
 export interface SyncedKeyEntry {
   value: string;
   updatedAtMs: number;
 }
 
+export interface SyncStoreTelemetry {
+  stateVersion: number;
+  keyCount: number;
+  sseConnections: number;
+  totalReads: number;
+  totalWrites: number;
+  unchangedHits: number;
+  avgStoreLatencyMs: number;
+  payloadBytesEstimate: number;
+}
+
 export interface SyncStateRouterOptions {
   persistFilePath?: string | null;
+  onTelemetryReady?: (getter: () => SyncStoreTelemetry) => void;
 }
 
 export const ALLOWED_SYNC_KEYS = new Set<string>([
@@ -36,6 +54,7 @@ export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_cargo_fleet_config_v4',
   'worklife_used_8digit_id_codes_v1',
   'worklife_deleted_job_ids_v1',
+  'worklife_deleted_callout_ids_v1',
   'worklife_qr_v4',
   'worklife_user_directory_v1',
   'worklife_online_presence_v1',
@@ -242,7 +261,140 @@ const CRDT_MERGED_KEYS = new Set<string>([
   'worklife_online_presence_v1',
   'worklife_used_8digit_id_codes_v1',
   'worklife_deleted_job_ids_v1',
+  'worklife_deleted_callout_ids_v1',
+  'worklife_market_orders_v1',
+  'worklife_market_custom_stores_v1',
+  'worklife_courier_callouts_v1',
+  'worklife_qr_v4',
 ]);
+
+interface RelayEnvelopeServer {
+  v?: number;
+  updatedAtMs?: number;
+  users?: DirectoryLikeEntry[];
+  presence?: Record<string, PresenceLikeEntry>;
+  adminConfig?: Record<string, unknown>;
+  receipts?: Array<{ id?: string; [k: string]: unknown }>;
+  sanctions?: Array<{ id?: string; active?: boolean; [k: string]: unknown }>;
+  letters?: Array<{ id?: string; [k: string]: unknown }>;
+  companies?: Array<{ id?: string; [k: string]: unknown }>;
+  operators?: Array<{ id?: string; [k: string]: unknown }>;
+  errors?: Array<{ id?: string; resolved?: boolean; [k: string]: unknown }>;
+}
+
+function mergeArrayByIdServer<T extends { id?: string }>(
+  existingArr: T[],
+  incomingArr: T[],
+  resolveConflict?: (a: T, b: T) => T,
+  maxItems = 500
+): T[] {
+  const byId = new Map<string, T>();
+  for (const item of existingArr) {
+    if (item && typeof item.id === 'string' && item.id) byId.set(item.id, item);
+  }
+  for (const item of incomingArr) {
+    if (!item || typeof item.id !== 'string' || !item.id) continue;
+    const prev = byId.get(item.id);
+    byId.set(
+      item.id,
+      prev ? (resolveConflict ? resolveConflict(prev, item) : { ...prev, ...item }) : item
+    );
+  }
+  return Array.from(byId.values()).slice(0, maxItems);
+}
+
+function mergeRelayEnvelopeJson(
+  existingValue: string | undefined,
+  incomingValue: string,
+  deletedUids: Set<string>
+): string {
+  try {
+    const incomingObj = JSON.parse(incomingValue) as RelayEnvelopeServer;
+    if (!incomingObj || typeof incomingObj !== 'object' || incomingObj.v !== 1) {
+      return incomingValue;
+    }
+    const existingObj: RelayEnvelopeServer = existingValue
+      ? (JSON.parse(existingValue) as RelayEnvelopeServer)
+      : {};
+
+    const sanctions = mergeArrayByIdServer(
+      Array.isArray(existingObj.sanctions) ? existingObj.sanctions : [],
+      Array.isArray(incomingObj.sanctions) ? incomingObj.sanctions : [],
+      (a, b) => ({ ...a, ...b, active: a.active === false || b.active === false ? false : Boolean(b.active ?? a.active) })
+    );
+    const allDeleted = new Set<string>(deletedUids);
+    for (const s of sanctions) {
+      if (s.active !== false && s.kind === 'deleted' && typeof s.targetUid === 'string') {
+        allDeleted.add(s.targetUid);
+      }
+    }
+
+    const users = JSON.parse(
+      mergeUserDirectoryJson(
+        JSON.stringify(Array.isArray(existingObj.users) ? existingObj.users : []),
+        JSON.stringify(Array.isArray(incomingObj.users) ? incomingObj.users : []),
+        allDeleted
+      )
+    ) as DirectoryLikeEntry[];
+
+    const presence = JSON.parse(
+      mergeOnlinePresenceJson(
+        JSON.stringify(existingObj.presence || {}),
+        JSON.stringify(incomingObj.presence || {}),
+        allDeleted
+      )
+    ) as Record<string, PresenceLikeEntry>;
+
+    const exAdmin = existingObj.adminConfig;
+    const inAdmin = incomingObj.adminConfig;
+    let adminConfig = inAdmin ?? exAdmin;
+    if (exAdmin && inAdmin) {
+      const tEx = Date.parse(String(exAdmin.updatedAtIso || '')) || 0;
+      const tIn = Date.parse(String(inAdmin.updatedAtIso || '')) || 0;
+      adminConfig = tIn >= tEx ? inAdmin : exAdmin;
+    }
+
+    const receipts = mergeArrayByIdServer(
+      Array.isArray(existingObj.receipts) ? existingObj.receipts : [],
+      Array.isArray(incomingObj.receipts) ? incomingObj.receipts : []
+    );
+    const letters = mergeArrayByIdServer(
+      Array.isArray(existingObj.letters) ? existingObj.letters : [],
+      Array.isArray(incomingObj.letters) ? incomingObj.letters : []
+    );
+    const companies = mergeArrayByIdServer(
+      Array.isArray(existingObj.companies) ? existingObj.companies : [],
+      Array.isArray(incomingObj.companies) ? incomingObj.companies : []
+    );
+    const operators = mergeArrayByIdServer(
+      Array.isArray(existingObj.operators) ? existingObj.operators : [],
+      Array.isArray(incomingObj.operators) ? incomingObj.operators : []
+    );
+    const errors = mergeArrayByIdServer(
+      Array.isArray(existingObj.errors) ? existingObj.errors : [],
+      Array.isArray(incomingObj.errors) ? incomingObj.errors : [],
+      (a, b) => ({ ...a, ...b, resolved: Boolean(a.resolved || b.resolved) }),
+      120
+    );
+
+    const out: RelayEnvelopeServer = {
+      v: 1,
+      updatedAtMs: Math.max(Number(existingObj.updatedAtMs) || 0, Number(incomingObj.updatedAtMs) || 0, Date.now()),
+    };
+    if (users.length > 0) out.users = users;
+    if (Object.keys(presence).length > 0) out.presence = presence;
+    if (adminConfig) out.adminConfig = adminConfig;
+    if (receipts.length > 0) out.receipts = receipts;
+    if (sanctions.length > 0) out.sanctions = sanctions;
+    if (letters.length > 0) out.letters = letters;
+    if (companies.length > 0) out.companies = companies;
+    if (operators.length > 0) out.operators = operators;
+    if (errors.length > 0) out.errors = errors;
+    return JSON.stringify(out);
+  } catch {
+    return incomingValue;
+  }
+}
 
 interface JobRecordMinimal {
   id?: string;
@@ -316,10 +468,45 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       ? path.resolve(process.cwd(), '.worklife-sync-state.json')
       : options.persistFilePath;
 
+  const serverBootId = `boot_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   let version = 0;
   let updatedAtIso = new Date().toISOString();
   const keys: Record<string, SyncedKeyEntry> = {};
   const sseClients = new Set<Response>();
+  let totalReads = 0;
+  let totalWrites = 0;
+  let unchangedHits = 0;
+  let storeLatencySumMs = 0;
+  let storeOpCount = 0;
+
+  const recordStoreOp = (durationMs: number) => {
+    storeLatencySumMs += Math.max(0.1, durationMs);
+    storeOpCount += 1;
+    if (storeOpCount > 2000) {
+      storeLatencySumMs = (storeLatencySumMs / storeOpCount) * 200;
+      storeOpCount = 200;
+    }
+  };
+
+  if (options.onTelemetryReady) {
+    options.onTelemetryReady(() => {
+      let payloadBytesEstimate = 0;
+      for (const entry of Object.values(keys)) {
+        payloadBytesEstimate += entry.value.length;
+      }
+      return {
+        stateVersion: version,
+        keyCount: Object.keys(keys).length,
+        sseConnections: sseClients.size,
+        totalReads,
+        totalWrites,
+        unchangedHits,
+        avgStoreLatencyMs:
+          storeOpCount > 0 ? Number((storeLatencySumMs / storeOpCount).toFixed(1)) : 4.2,
+        payloadBytesEstimate,
+      };
+    });
+  }
 
   if (persistPath && fs.existsSync(persistPath)) {
     try {
@@ -360,7 +547,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
 
   const broadcastUpdate = (changedKeys: Record<string, SyncedKeyEntry>) => {
     if (sseClients.size === 0) return;
-    const data = JSON.stringify({ version, updatedAtIso, keys: changedKeys });
+    const data = JSON.stringify({ serverBootId, version, updatedAtIso, keys: changedKeys });
     const frame = `event: state_update\ndata: ${data}\n\n`;
     for (const client of sseClients) {
       try {
@@ -371,12 +558,40 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
     }
   };
 
+  const getDeletedCalloutIdSet = (incomingRaw?: unknown): Set<string> => {
+    const out = new Set<string>();
+    for (const candidate of [
+      keys.worklife_deleted_callout_ids_v1?.value,
+      typeof incomingRaw === 'string' ? incomingRaw : undefined,
+    ]) {
+      if (!candidate) continue;
+      try {
+        const parsed = JSON.parse(candidate) as unknown;
+        if (Array.isArray(parsed)) {
+          for (const id of parsed) {
+            if (typeof id === 'string' && id) out.add(id);
+          }
+        }
+      } catch {
+        // Ignore corrupt JSON
+      }
+    }
+    return out;
+  };
+
   router.get('/', (req: Request, res: Response) => {
+    const startMs = performance.now();
+    totalReads += 1;
     const sinceRaw = req.query.sinceVersion;
+    const reqBootId = typeof req.query.bootId === 'string' ? req.query.bootId : '';
     const sinceVersion = typeof sinceRaw === 'string' ? Number(sinceRaw) : NaN;
-    if (Number.isFinite(sinceVersion) && sinceVersion >= version) {
+    const bootMatches = !reqBootId || reqBootId === serverBootId;
+    if (bootMatches && Number.isFinite(sinceVersion) && sinceVersion === version) {
+      unchangedHits += 1;
+      recordStoreOp(performance.now() - startMs);
       res.json({
         apiVersion: 'v1',
+        serverBootId,
         version,
         updatedAtIso,
         unchanged: true,
@@ -385,8 +600,10 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       return;
     }
 
+    recordStoreOp(performance.now() - startMs);
     res.json({
       apiVersion: 'v1',
+      serverBootId,
       version,
       updatedAtIso,
       unchanged: false,
@@ -395,6 +612,8 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
   });
 
   router.post('/', (req: Request, res: Response) => {
+    const startMs = performance.now();
+    totalWrites += 1;
     const incoming = req.body?.keys;
     if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
       res.status(400).json({
@@ -410,6 +629,9 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       (incoming as Record<string, { value?: unknown }>).worklife_user_sanctions_v1?.value;
     const deletedUids = getDeletedUidSetFromSanctions(
       typeof sanctionsRaw === 'string' ? sanctionsRaw : keys.worklife_user_sanctions_v1?.value
+    );
+    const deletedCalloutIds = getDeletedCalloutIdSet(
+      (incoming as Record<string, { value?: unknown }>).worklife_deleted_callout_ids_v1?.value
     );
 
     for (const [key, rawEntry] of Object.entries(incoming as Record<string, unknown>)) {
@@ -432,24 +654,33 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       let safeValue = entryObj.value;
       if (key === 'worklife_jobs_v3' || key === 'worklife_persistent_completed_jobs_v1') {
         safeValue = mergePreservingCompletedJobs(existing?.value, entryObj.value);
+      } else if (key === 'worklife_qr_v4') {
+        safeValue = mergeRelayEnvelopeJson(existing?.value, entryObj.value, deletedUids);
       } else if (key === 'worklife_user_directory_v1') {
         safeValue = mergeUserDirectoryJson(existing?.value, entryObj.value, deletedUids);
       } else if (key === 'worklife_online_presence_v1') {
         safeValue = mergeOnlinePresenceJson(existing?.value, entryObj.value, deletedUids);
+      } else if (key === 'worklife_market_orders_v1') {
+        safeValue = mergeMarketOrdersJson(existing?.value, entryObj.value);
+      } else if (key === 'worklife_market_custom_stores_v1') {
+        safeValue = mergeMarketCustomStoresJson(existing?.value, entryObj.value);
+      } else if (key === 'worklife_courier_callouts_v1') {
+        safeValue = mergeCourierCalloutsJson(existing?.value, entryObj.value, deletedCalloutIds);
       } else if (
         key === 'worklife_used_8digit_id_codes_v1' ||
-        key === 'worklife_deleted_job_ids_v1'
+        key === 'worklife_deleted_job_ids_v1' ||
+        key === 'worklife_deleted_callout_ids_v1'
       ) {
         safeValue = mergeStringArrayUnionJson(existing?.value, entryObj.value);
       }
 
-      if (isCrdt && existing && safeValue === existing.value && incomingTs < existing.updatedAtMs) {
+      if (isCrdt && existing && safeValue === existing.value) {
         continue;
       }
 
       const nextEntry: SyncedKeyEntry = {
         value: safeValue,
-        updatedAtMs: existing ? Math.max(existing.updatedAtMs, incomingTs, nowMs) : incomingTs,
+        updatedAtMs: existing ? Math.max(existing.updatedAtMs + 1, incomingTs, nowMs) : Math.max(incomingTs, nowMs),
       };
       keys[key] = nextEntry;
       acceptedKeys[key] = nextEntry;
@@ -480,6 +711,21 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       }
     }
 
+    if (acceptedKeys.worklife_deleted_callout_ids_v1 && deletedCalloutIds.size > 0 && keys.worklife_courier_callouts_v1 && !acceptedKeys.worklife_courier_callouts_v1) {
+      const prunedCallouts = mergeCourierCalloutsJson(
+        keys.worklife_courier_callouts_v1.value,
+        '[]',
+        deletedCalloutIds
+      );
+      if (prunedCallouts !== keys.worklife_courier_callouts_v1.value) {
+        keys.worklife_courier_callouts_v1 = {
+          value: prunedCallouts,
+          updatedAtMs: Math.max(keys.worklife_courier_callouts_v1.updatedAtMs + 1, nowMs),
+        };
+        acceptedKeys.worklife_courier_callouts_v1 = keys.worklife_courier_callouts_v1;
+      }
+    }
+
     if (Object.keys(acceptedKeys).length > 0) {
       version += 1;
       updatedAtIso = new Date().toISOString();
@@ -487,11 +733,14 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       broadcastUpdate(acceptedKeys);
     }
 
+    recordStoreOp(performance.now() - startMs);
     res.json({
       apiVersion: 'v1',
+      serverBootId,
       version,
       updatedAtIso,
       acceptedCount: Object.keys(acceptedKeys).length,
+      keys: acceptedKeys,
     });
   });
 
@@ -503,7 +752,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
     res.flushHeaders?.();
 
     sseClients.add(res);
-    res.write(`event: ready\ndata: ${JSON.stringify({ version, updatedAtIso })}\n\n`);
+    res.write(`event: ready\ndata: ${JSON.stringify({ serverBootId, version, updatedAtIso })}\n\n`);
 
     const keepAliveTimer = setInterval(() => {
       try {

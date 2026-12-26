@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellRing, BriefcaseBusiness, Lock, Plus } from 'lucide-react';
+import { BellRing, Lock, Plus, Search } from 'lucide-react';
 import type { Coordinates } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import {
-  formatJobPrice,
   loadMarketOrders,
   subscribeWorkLifeState,
   type JobListing,
   type MaterialOrder,
   type ProfessionId,
 } from '../../services/worklifeStore.ts';
-import { CompletedJobsRatingSection } from './components/CompletedJobsRatingSection.tsx';
 import { InProgressJobsModal } from './components/InProgressJobsModal.tsx';
 import { OpenJobCard } from './components/OpenJobCard.tsx';
 import { PendingReservationsSection } from './components/PendingReservationsSection.tsx';
@@ -27,6 +25,7 @@ interface EmployerPublishedSectionProps {
   onOpenInProgressInMenu?: (jobId: string) => void;
   onAcknowledgeWorkerArrival?: (jobId: string) => void;
   onCancelJob: (jobId: string) => void;
+  onEditJob?: (job: JobListing) => void;
   onApproveWorker: (jobId: string, workerId: string) => void;
   onRejectWorker: (jobId: string, workerId: string) => void;
   onReopenJob: (jobId: string) => void;
@@ -44,18 +43,21 @@ interface EmployerPublishedSectionProps {
 export function EmployerControlSection({
   myJobs,
   onCreateNewClick,
-  onOpenInProgressInMenu,
+  onOpenInProgressInMenu: _onOpenInProgressInMenu,
   onAcknowledgeWorkerArrival,
   onCancelJob,
+  onEditJob,
   onApproveWorker,
   onRejectWorker,
   onReopenJob,
   onToggleShowMarkets,
-  onRateWorker,
+  onRateWorker: _onRateWorker,
 }: EmployerPublishedSectionProps) {
   const { t } = useI18n();
   const [confirmCancelJobId, setConfirmCancelJobId] = useState<string | null>(null);
   const [selectedInProgressJobId, setSelectedInProgressJobId] = useState<string | null>(null);
+  const [openSearchQuery, setOpenSearchQuery] = useState('');
+  const [openUrgentOnly, setOpenUrgentOnly] = useState(false);
   const [inspectingRef, setInspectingRef] = useState<{ jobId: string; workerId: string } | null>(
     null
   );
@@ -67,14 +69,13 @@ export function EmployerControlSection({
     });
   }, []);
 
-  const { openJobs, inProgressJobs, completedJobs, jobsWithPendingReservations, arrivedUnackedJobs } =
+  const { openJobs, inProgressJobs, jobsWithPendingReservations, arrivedUnackedJobs } =
     useMemo(() => {
       const open = myJobs.filter((j) => j.status === 'open');
       const assigned = myJobs.filter((j) => j.status === 'assigned');
       return {
         openJobs: open,
         inProgressJobs: assigned,
-        completedJobs: myJobs.filter((j) => j.status === 'completed'),
         jobsWithPendingReservations: open.filter((j) =>
           j.reservations.some((r) => r.status === 'pending')
         ),
@@ -132,49 +133,7 @@ export function EmployerControlSection({
         onRejectWorker={onRejectWorker}
       />
 
-      {/* 2. Isolated 1..N In-Progress Job Buttons with "İş icra olunur" status */}
-      {inProgressJobs.length > 0 && (
-        <div data-testid="employer-inprogress-list" className="space-y-1.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {t('emp.inProgressJobs')} ({inProgressJobs.length})
-          </p>
-          {inProgressJobs.map((job, idx) => (
-            <button
-              key={job.id}
-              type="button"
-              data-testid={`inprogress-job-btn-${job.id}`}
-              onClick={() => {
-                if (onOpenInProgressInMenu) {
-                  onOpenInProgressInMenu(job.id);
-                } else {
-                  setSelectedInProgressJobId(job.id);
-                }
-              }}
-              className="w-full min-h-11 px-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-extrabold flex items-center justify-between gap-2 shadow-sm transition-colors cursor-pointer"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <BriefcaseBusiness className="w-4 h-4 text-slate-900 shrink-0" />
-                <span className="truncate">
-                  {t('emp.inProgressJobs')} · İş {idx + 1} (#{job.jobNumber} · {job.title})
-                </span>
-              </span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span
-                  data-testid={`job-in-progress-status-${job.id}`}
-                  className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black"
-                >
-                  {t('emp.jobInProgressBtn')}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-slate-950 text-amber-300 text-[10.5px] font-mono">
-                  {formatJobPrice(job, t('emp.priceNegotiable'))}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* 3. Primary Employer Action: Matte Green Sürətli yarat ("Komanda yığ" & profession buttons removed) */}
+      {/* Primary Employer Action: Yeni elan yarat (In-progress jobs live strictly in Menyu -> İcra olunan işlər) */}
       <button
         type="button"
         data-testid="employer-create-job-btn"
@@ -182,26 +141,73 @@ export function EmployerControlSection({
         className="w-full min-h-11 px-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-display text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-none transition-colors cursor-pointer"
       >
         <Plus className="w-4 h-4 shrink-0" />
-        <span>{openJobs.length === 0 ? t('emp.quickCreateBtn') : t('emp.newJobBtn')}</span>
+        <span>{t('emp.quickCreateBtn')}</span>
       </button>
 
-      {openJobs.length > 0 && (
-        <div className="space-y-2.5">
-          {openJobs.map((job) => (
-            <OpenJobCard
-              key={job.id}
-              job={job}
-              isConfirmingCancel={confirmCancelJobId === job.id}
-              onRequestCancel={() => setConfirmCancelJobId(job.id)}
-              onConfirmCancel={() => {
-                setConfirmCancelJobId(null);
-                onCancelJob(job.id);
-              }}
-              onAbortCancel={() => setConfirmCancelJobId(null)}
-            />
-          ))}
-        </div>
-      )}
+      {openJobs.length > 0 && (() => {
+        const q = openSearchQuery.trim().toLowerCase();
+        const filteredOpenJobs = openJobs.filter((job) => {
+          if (openUrgentOnly && !job.urgent) return false;
+          if (!q) return true;
+          return (
+            job.title.toLowerCase().includes(q) ||
+            job.exactAddressNote.toLowerCase().includes(q) ||
+            String(job.jobNumber).includes(q)
+          );
+        });
+        return (
+          <div className="space-y-2.5">
+            {openJobs.length > 1 && (
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    data-testid="employer-jobs-search-input"
+                    value={openSearchQuery}
+                    onChange={(e) => setOpenSearchQuery(e.target.value)}
+                    placeholder="Elanlarda axtar..."
+                    className="w-full min-h-9 pl-8 pr-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-testid="employer-urgent-filter-btn"
+                  aria-pressed={openUrgentOnly}
+                  onClick={() => setOpenUrgentOnly((v) => !v)}
+                  className={`min-h-9 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer shrink-0 ${
+                    openUrgentOnly
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  Təcili
+                </button>
+              </div>
+            )}
+            {filteredOpenJobs.length === 0 ? (
+              <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-2">
+                Axtarışa uyğun elan tapılmadı.
+              </p>
+            ) : (
+              filteredOpenJobs.map((job) => (
+                <OpenJobCard
+                  key={job.id}
+                  job={job}
+                  isConfirmingCancel={confirmCancelJobId === job.id}
+                  onEditJob={onEditJob}
+                  onRequestCancel={() => setConfirmCancelJobId(job.id)}
+                  onConfirmCancel={() => {
+                    setConfirmCancelJobId(null);
+                    onCancelJob(job.id);
+                  }}
+                  onAbortCancel={() => setConfirmCancelJobId(null)}
+                />
+              ))
+            )}
+          </div>
+        );
+      })()}
 
       {/* Future Notice replacing Profession buttons in Employer Portal */}
       <div
@@ -220,7 +226,7 @@ export function EmployerControlSection({
         </p>
       </div>
 
-      <CompletedJobsRatingSection completedJobs={completedJobs} onRateWorker={onRateWorker} />
+      {/* Item #9: Employer worker reviews & star ratings appear strictly in Menyu -> Rəylər, never on the Map */}
 
       {selectedInProgressJobId && (
         <InProgressJobsModal

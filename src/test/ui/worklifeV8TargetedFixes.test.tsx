@@ -180,28 +180,14 @@ describe('WorkLife v8: 5 Targeted Minimal Fixes', () => {
 
     render(<WorkerHarness />);
 
-    // Before arrival: "Ünvana get", GMap (after toggle), and Bolt/Uber/Waze are visible
-    const goToBtn = screen.getByTestId(`worker-go-to-address-btn-${job.id}`);
-    expect(goToBtn).toBeInTheDocument();
-    await user.click(goToBtn);
-    expect(screen.getByTestId(`worker-navigation-options-${job.id}`)).toBeInTheDocument();
-    expect(screen.getByText(/Google Maps/i)).toBeInTheDocument();
-    expect(screen.getByTestId('external-launch-bolt')).toBeInTheDocument();
-    expect(screen.getByTestId('external-launch-uber')).toBeInTheDocument();
-    expect(screen.getByTestId('external-launch-waze')).toBeInTheDocument();
+    // Item #17: "Ünvana get" / "Adresə get" button is removed
+    expect(screen.queryByTestId(`worker-go-to-address-btn-${job.id}`)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(`worker-navigation-options-${job.id}`)).not.toBeInTheDocument();
 
-    // Press "Çatdım" -> "Çatdım" disappears, as do navigation buttons
+    // Press "Çatdım" -> "Çatdım" disappears
     await user.click(screen.getByTestId(`job-bar-arrived-btn-${job.id}`));
     expect(screen.queryByTestId(`job-bar-arrived-btn-${job.id}`)).not.toBeInTheDocument();
     expect(screen.queryByTestId(`job-bar-arrived-done-${job.id}`)).not.toBeInTheDocument();
-
-    // After arrival: "Ünvana get", Google Maps, Bolt, Uber, Waze MUST be hidden
-    expect(screen.queryByTestId(`worker-go-to-address-btn-${job.id}`)).not.toBeInTheDocument();
-    expect(screen.queryByTestId(`worker-navigation-options-${job.id}`)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Google Maps/i)).not.toBeInTheDocument();
-    expect(screen.queryByTestId('external-launch-bolt')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('external-launch-uber')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('external-launch-waze')).not.toBeInTheDocument();
   });
 
   it('3. Market "Əlaqədən imtina et" button rejects contact and removes notification in both MarketMapView and MarketWorkerRequestsModal', async () => {

@@ -64,7 +64,11 @@ export interface JobListing {
   workerReviewComment?: string;
   ratedAtIso?: string;
   workerRatings?: Record<string, WorkerRatingEntry>;
+  employerRatingGiven?: number;
+  employerReviewComment?: string;
+  employerRatedAtIso?: string;
   photoDataUrl?: string;
+  photoDataUrls?: string[];
   reservations: WorkerReservation[];
   createdAtIso: string;
   completedAtIso?: string;
@@ -95,6 +99,10 @@ export interface MarketStoreItem {
   phone?: string;
   whatsapp?: string;
   workHours?: string;
+  ownerUid?: string;
+  isCustom?: boolean;
+  categories?: string[];
+  updatedAtIso?: string;
   products: MarketProduct[];
 }
 
@@ -113,6 +121,7 @@ export interface MaterialOrder {
   tenantId?: string;
   storeId: string;
   storeName: string;
+  workerId?: string;
   workerName: string;
   workerPhone?: string;
   workerAvatarUrl?: string;
@@ -122,11 +131,18 @@ export interface MaterialOrder {
   jobAddress?: string;
   jobCoords?: Coordinates;
   itemsSummary: string;
+  itemsList?: string[];
+  vehicleType?: CourierVehicleType;
   totalAmount: number;
   deliveryMethod: MaterialDeliveryMethod;
+  deliveryMethodSelectedByWorker?: boolean;
+  deliveryMethodUpdatedAtIso?: string;
+  workerOrderConfirmed?: boolean;
+  workerOrderConfirmedAtIso?: string;
   paymentMethod?: 'wallet' | 'm10' | 'gpay' | 'card' | 'cash';
   workerConfirmed?: boolean;
   courierQrCode?: string;
+  courierId?: string;
   courierName?: string;
   courierAvatarUrl?: string;
   courierPhone?: string;
@@ -138,6 +154,7 @@ export interface MaterialOrder {
   courierRating?: number;
   courierCoords?: Coordinates;
   qrScannedAtIso?: string;
+  approvedAtIso?: string;
   courierPickedUpAtIso?: string;
   courierDeliveredAtIso?: string;
   workerReceivedAtIso?: string;
@@ -151,6 +168,7 @@ export interface MaterialOrder {
   rejectionReason?: string;
   messages: MaterialOrderMessage[];
   createdAtIso: string;
+  updatedAtIso?: string;
 }
 
 export type CourierAccountMode = 'individual' | 'company';
@@ -191,6 +209,8 @@ export interface ShareReceiptPayload {
   footerNote?: string;
 }
 
+export type CourierVehicleType = 'moto' | 'sedan' | 'minivan' | 'pickup' | 'truck';
+
 export interface CourierCallout {
   id: string;
   callNumber?: number;
@@ -199,6 +219,7 @@ export interface CourierCallout {
   storeAddress: string;
   storeCoords: Coordinates;
   storePhone?: string;
+  vehicleType?: CourierVehicleType;
   courierName: string;
   courierPhone?: string;
   courierPlate: string;
@@ -215,6 +236,10 @@ export interface CourierCallout {
   handoverStage?: 'none' | 'ready_for_qr' | 'handed_over';
   handedOverAtIso?: string;
   linkedOrderId?: string;
+  linkedJobNumber?: number;
+  linkedWorkerName?: string;
+  deliveryAddress?: string;
+  deliveryCoords?: Coordinates;
   isPersonalCourier?: boolean;
 }
 
@@ -238,6 +263,13 @@ export interface WalletTransaction {
   amount: number;
   method: PaymentMethodId;
   type: 'escrow_lock' | 'payout_release' | 'cash_commission' | 'market_split';
+  actorUid?: string;
+  actorIdCode?: string;
+  actorName?: string;
+  bankName?: string;
+  cardLast4?: string;
+  receiptDocNumber?: string;
+  receiptStatus?: 'issued' | 'pending' | 'failed';
   createdAtIso: string;
 }
 
@@ -255,6 +287,7 @@ export interface MarketPromotion {
   title: string;
   badgeText: string;
   description: string;
+  photoDataUrl?: string;
   coords: Coordinates;
   address: string;
   active: boolean;
@@ -267,6 +300,9 @@ export interface CustomMarketProduct {
   nameAz: string;
   price: number;
   category: ProfessionId;
+  photoDataUrl?: string;
+  inStock?: boolean;
+  stockQty?: number;
 }
 
 export interface SupportChatMessage {
@@ -278,6 +314,7 @@ export interface SupportChatMessage {
   imageDataUrl?: string;
   audioDataUrl?: string;
   audioDurationSec?: number;
+  ticketId?: string;
 }
 
 export interface PersonalDirectMessage {
@@ -287,10 +324,19 @@ export interface PersonalDirectMessage {
   text: string;
   createdAtIso: string;
   time?: string;
+  imageDataUrl?: string;
+  audioDataUrl?: string;
+  audioDurationSec?: number;
+  editedAtIso?: string;
+  deleted?: boolean;
+  readBy?: string[];
 }
 
 export interface PersonalDirectThread {
   id: string;
+  ownerUid?: string;
+  ownerName?: string;
+  participantUids?: [string, string];
   peerId: string;
   peerName: string;
   peerRoleLabel?: string;

@@ -405,9 +405,12 @@ describe('WorkLife v7: Market–Courier 3-Step Handover, Şəxsi Kuryerlərim, X
     // Market must NOT see courier-calling notification
     expect(marketNotifs.some((n) => n.id === `notif-call-${c1.id}-calling`)).toBe(false);
     expect(marketNotifs.some((n) => n.id === `notif-call-${c2.id}-arrived`)).toBe(true);
-    // Courier sees calling + dispatched-courier notifications ONLY
+    // Courier sees dispatched-courier notification; calling c1 is locked while Courier has an active dispatched order (v49 Item #7)
     expect(courierNotifs.every((n) => n.targetRole === 'delivery')).toBe(true);
-    expect(courierNotifs.some((n) => n.id === `notif-call-${c1.id}-calling`)).toBe(true);
+    expect(
+      courierNotifs.some((n) => n.id === `notif-ord-${afterReq3[0].id}-dispatched-courier`)
+    ).toBe(true);
+    expect(courierNotifs.some((n) => n.id === `notif-call-${c1.id}-calling`)).toBe(false);
     // Employer B must NOT see Employer A's job notification
     expect(otherEmployerNotifs.some((n) => n.id === `notif-job-${jobA.id}`)).toBe(false);
 
@@ -471,8 +474,9 @@ describe('WorkLife v7: Market–Courier 3-Step Handover, Şəxsi Kuryerlərim, X
 
     expect(screen.getByTestId('courier-menu-section')).toBeInTheDocument();
     expect(screen.getByTestId('courier-menu-active-list')).toBeInTheDocument();
-    expect(screen.getByTestId('courier-menu-history-list')).toBeInTheDocument();
-    expect(screen.getByTestId('courier-menu-notifications')).toBeInTheDocument();
+    expect(screen.getByTestId('menu-history-card')).toBeInTheDocument();
+    expect(screen.queryByTestId('courier-menu-history-list')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('courier-menu-notifications')).not.toBeInTheDocument();
 
     // Must NEVER render Market material lists or other roles' Menyu cards
     expect(screen.queryByText(/Aktiv Material Siyahıları/i)).not.toBeInTheDocument();

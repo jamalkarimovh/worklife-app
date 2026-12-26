@@ -1,0 +1,162 @@
+import {
+  Activity,
+  ArrowUpDown,
+  Cpu,
+  Database,
+  Layers,
+  Link2,
+  RefreshCw,
+} from 'lucide-react';
+import { formatTransferRate, type LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
+import {
+  LOAD_ZONES,
+  MiniMatteSpeedometerSvg,
+  SPEED_ZONES,
+  type MetricDetailId,
+} from './MatteSpeedometerPrimitives.tsx';
+
+interface AdminLiveMetricsGridProps {
+  telemetry: LiveTelemetrySnapshot;
+  onSelectMetric?: (metric: MetricDetailId) => void;
+}
+
+export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMetricsGridProps) {
+  const cpuRatio = Math.min(0.98, Math.max(0.05, telemetry.cpuPercent / 100));
+  const ramRatio = Math.min(0.98, Math.max(0.05, telemetry.ramPercent / 100));
+  const dbRatio = Math.min(0.98, Math.max(0.08, telemetry.dbQueriesPerSec / 220));
+  const wsRatio = Math.min(0.98, Math.max(0.08, (telemetry.wsActiveConnections + 8) / 220));
+  const apiRatio = Math.min(0.98, Math.max(0.05, telemetry.apiAvgMs / 340));
+  const netRatio = Math.min(0.98, Math.max(0.06, telemetry.totalNetKbps / 95));
+
+  const cards = [
+    {
+      metricId: 'cpu' as MetricDetailId,
+      testId: 'admin-metric-cpu',
+      title: 'CPU Yükü',
+      fullTitle: 'CPU Yüklənməsi',
+      valueText: `${telemetry.cpuPercent}%`,
+      ratio: cpuRatio,
+      zones: LOAD_ZONES,
+      borderHex: '#38BDF8',
+      badgeBg: '#10233D',
+      titleColor: 'text-sky-200',
+      icon: <Cpu className="w-2.5 h-2.5 text-sky-400" />,
+    },
+    {
+      metricId: 'ram' as MetricDetailId,
+      testId: 'admin-metric-ram',
+      title: 'RAM Yaddaş',
+      fullTitle: 'RAM İstifadəsi',
+      valueText: `${telemetry.ramPercent}%`,
+      ratio: ramRatio,
+      zones: LOAD_ZONES,
+      borderHex: '#10B981',
+      badgeBg: '#0E2A2F',
+      titleColor: 'text-emerald-200',
+      icon: <Layers className="w-2.5 h-2.5 text-emerald-400" />,
+    },
+    {
+      metricId: 'db' as MetricDetailId,
+      testId: 'admin-metric-db',
+      title: 'Baza (DB)',
+      fullTitle: 'Verilənlər Bazası',
+      valueText: `${telemetry.dbQueriesPerSec}/s`,
+      ratio: dbRatio,
+      zones: SPEED_ZONES,
+      borderHex: '#A855F7',
+      badgeBg: '#24143A',
+      titleColor: 'text-purple-200',
+      icon: <Database className="w-2.5 h-2.5 text-purple-400" />,
+    },
+    {
+      metricId: 'ws' as MetricDetailId,
+      testId: 'admin-metric-ws',
+      title: 'WebSocket',
+      fullTitle: 'WebSocket',
+      valueText: `${telemetry.wsActiveConnections} aktiv`,
+      ratio: wsRatio,
+      zones: SPEED_ZONES,
+      borderHex: '#FACC15',
+      badgeBg: '#2A220B',
+      titleColor: 'text-yellow-200',
+      icon: <Link2 className="w-2.5 h-2.5 text-yellow-400" />,
+    },
+    {
+      metricId: 'api' as MetricDetailId,
+      testId: 'admin-metric-api',
+      title: 'API Cavab',
+      fullTitle: 'API Cavab',
+      valueText: `${telemetry.apiAvgMs} ms`,
+      ratio: apiRatio,
+      zones: LOAD_ZONES,
+      borderHex: '#F97316',
+      badgeBg: '#2C160A',
+      titleColor: 'text-orange-200',
+      icon: <Activity className="w-2.5 h-2.5 text-orange-400" />,
+    },
+    {
+      metricId: 'network' as MetricDetailId,
+      testId: 'admin-metric-network',
+      title: 'Şəbəkə',
+      fullTitle: 'Şəbəkə',
+      valueText: formatTransferRate(telemetry.totalNetKbps).replace('/s', ''),
+      ratio: netRatio,
+      zones: SPEED_ZONES,
+      borderHex: '#EF4444',
+      badgeBg: '#2A121B',
+      titleColor: 'text-rose-200',
+      icon: <ArrowUpDown className="w-2.5 h-2.5 text-rose-400" />,
+    },
+  ];
+
+  return (
+    <div data-testid="admin-live-metrics-grid" className="rounded-2xl bg-[#111B2E] border border-[#293A57] p-2 space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <h3 className="font-display text-[9.5px] font-black uppercase tracking-wider text-white truncate">
+            Canlı Metriklər (Real-Zamanlı)
+          </h3>
+        </div>
+        <span className="inline-flex items-center gap-1 text-[8px] font-bold text-slate-300 shrink-0">
+          <RefreshCw className="w-2.5 h-2.5 text-emerald-400" />
+          Soldan-Sağa
+        </span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        {cards.map((card) => (
+          <button
+            key={card.testId}
+            type="button"
+            data-testid={card.testId}
+            onClick={() => onSelectMetric?.(card.metricId)}
+            className="!min-w-0 w-full rounded-xl bg-[#0E1729] border px-1.5 py-1 flex flex-col items-center justify-between transition-transform active:scale-[0.98] cursor-pointer overflow-hidden"
+            style={{ borderColor: card.borderHex }}
+            title={`${card.fullTitle}: ${card.valueText}`}
+          >
+            <div className="w-full flex items-center justify-between gap-1">
+              <span className={`text-[7.6px] font-bold truncate ${card.titleColor}`}>
+                {card.title}
+                <span className="sr-only"> {card.fullTitle}</span>
+              </span>
+              <span
+                className="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0"
+                style={{ backgroundColor: card.badgeBg, borderColor: card.borderHex }}
+              >
+                {card.icon}
+              </span>
+            </div>
+
+            <MiniMatteSpeedometerSvg
+              ratio={card.ratio}
+              valueText={card.valueText}
+              zones={card.zones}
+              ariaLabel={`${card.fullTitle} ${card.valueText}`}
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

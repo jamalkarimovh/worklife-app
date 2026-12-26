@@ -2,17 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   ArrowRight,
-  Bell,
   BriefcaseBusiness,
   Building2,
   CheckCircle2,
+  Flag,
   History,
   Lock,
   MapPin,
   MessageCircle,
+  MessageSquare,
+  MessageSquareQuote,
+  Navigation,
   Package,
   PhoneCall,
-  PlusCircle,
   QrCode,
   Star,
   Store,
@@ -27,7 +29,12 @@ import { QrScannerModal } from '../../components/ui/QrTools.tsx';
 import { getActiveCountry, type Coordinates, type PortalId } from '../../core/countryConfig.ts';
 import { usePersistedState } from '../../core/draftPersistence.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
-import { calculateDistanceKm } from '../../services/mobilityService.ts';
+import {
+  estimateRideMinutes,
+  estimateRoadDistanceKm,
+  fetchRoadRoute,
+  type RoadRouteResult,
+} from '../../services/mobilityService.ts';
 import {
   MARKET_STORES,
   addPersonalCourier,
@@ -39,10 +46,12 @@ import {
   formatJobPrice,
   getAvailableCourierCatalog,
   initiateCalloutHandover,
+  isWorkerBlockedByMarket,
+  loadAllMarketStores,
+  loadAllWorkerReviews,
   loadCourierCallouts,
   loadMarketOrders,
   loadPersonalCouriers,
-  loadWallet,
   removePersonalCourier,
   subscribeWorkLifeState,
   type CourierCallout,
@@ -53,6 +62,8 @@ import {
   type ProfessionId,
 } from '../../services/worklifeStore.ts';
 import { EmptyState } from '../../shared/components/EmptyState.tsx';
+import { JobChatModal } from '../../shared/components/JobChatModal.tsx';
+import { MarketOrderChatModal } from '../../shared/components/MarketOrderChatModal.tsx';
 import { useAuth } from '../auth/AuthModule.tsx';
 import { CreateJobWizard, type DraftJobPayload } from '../employer/components/CreateJobWizard.tsx';
 import { InProgressJobsModal } from '../employer/components/InProgressJobsModal.tsx';
@@ -61,10 +72,14 @@ import { CourierTrackingModal } from '../market/components/CourierTrackingModal.
 import { MarketArchiveView } from '../market/components/MarketArchiveView.tsx';
 import { MarketWorkerRequestsModal } from '../market/components/MarketWorkerRequestsModal.tsx';
 import { MarketModule } from '../market/MarketModule.tsx';
-import { buildWorkLifeNotifications } from '../notifications/notificationBuilder.ts';
 import { ProfessionsModule } from '../professions/ProfessionsModule.tsx';
 import { WorkerMaterialOrderPicker } from '../worker/components/WorkerMaterialOrderPicker.tsx';
 import { WorkerMaterialOrdersList } from '../worker/components/WorkerMaterialOrdersList.tsx';
+import { WorkerHandoverPinForm } from '../worker/components/WorkerHandoverPinForm.tsx';
+import { CompanyMapView } from '../map/components/CompanyMapView.tsx';
+import { WorkerReviewsSection } from './WorkerReviewsSection.tsx';
+import { FileText } from 'lucide-react';
+import { CourierVehicleBadge } from '../../shared/components/CourierVehicleIcon.tsx';
 
 export type MenuSubView =
   | 'hub'
@@ -78,7 +93,10 @@ export type MenuSubView =
   | 'create_job'
   | 'worker_materials'
   | 'market_requests'
-  | 'courier_tracking';
+  | 'courier_tracking'
+  | 'reviews'
+  | 'receipts_invoices'
+  | 'history';
 
 interface MenuScreenProps {
   subView: MenuSubView;
@@ -98,6 +116,7 @@ interface MenuScreenProps {
   onCalloutsChanged?: (next: CourierCallout[]) => void;
   onStartBoltMapPick?: (draft: DraftJobPayload) => void;
   onConfirmAndPublishJob?: (draft: DraftJobPayload, coords: Coordinates) => void;
+  onUpdateJob?: (jobId: string, draft: DraftJobPayload, coords: Coordinates) => void;
   onCancelJob?: (jobId: string) => void;
   onToggleShowMarkets?: (jobId: string, show: boolean) => void;
   onAcknowledgeWorkerArrival?: (jobId: string) => void;
@@ -110,8 +129,34 @@ interface MenuScreenProps {
     deliveryMethod: MaterialDeliveryMethod,
     paymentMethod: 'wallet' | 'm10' | 'gpay' | 'card' | 'cash'
   ) => void;
+  unreadChatCount?: number;
+  onOpenMessages?: () => void;
+  onRateWorker?: (jobId: string, stars: number, comment: string, workerId?: string) => void;
+  onFocusJobOnMap?: (jobId: string) => void;
+  onMarkWorkerArrived?: (jobId: string) => void;
+  onVerifyJobPin?: (jobId: string, pin: string) => boolean;
+  onCompleteJobWithPin?: (jobId: string, pin: string) => boolean;
   onProceedToMap: () => void;
+  onOpenOperations?: (opts?: { focusOrderId?: string; focusCalloutId?: string }) => void;
   onShowToast: (msg: string) => void;
+}
+
+function formatCalloutStatusAz(status: string): string {
+  if (status === 'calling') return 'Kuryer axtarılır';
+  if (status === 'accepted_viewing') return 'Kuryer qəbul etdi';
+  if (status === 'en_route') return 'Kuryer yoldadır';
+  if (status === 'arrived') return 'Marketə çatdı';
+  return status;
+}
+
+function formatOrderStatusAz(status: string): string {
+  if (status === 'requested') return 'Gözləyir';
+  if (status === 'employer_approved') return 'Qəbul edildi';
+  if (status === 'dispatched') return 'Yoldadır';
+  if (status === 'courier_delivered') return 'Çatdırıldı';
+  if (status === 'delivered') return 'Təhvil verildi';
+  if (status === 'rejected') return 'İmtina';
+  return status;
 }
 
 export function MenuScreen({
@@ -132,14 +177,57 @@ export function MenuScreen({
   onCalloutsChanged,
   onStartBoltMapPick,
   onConfirmAndPublishJob,
+  onUpdateJob,
   onCancelJob,
   onToggleShowMarkets,
   onAcknowledgeWorkerArrival,
   onSendWorkerMaterialOrder,
+  unreadChatCount: _unreadChatCount = 0,
+  onOpenMessages: _onOpenMessages,
+  onRateWorker,
+  onFocusJobOnMap,
+  onMarkWorkerArrived,
+  onVerifyJobPin,
+  onCompleteJobWithPin,
   onProceedToMap,
+  onOpenOperations,
   onShowToast,
 }: MenuScreenProps) {
-  const { t } = useI18n();
+  void _unreadChatCount;
+  void _onOpenMessages;
+  const { t, locale } = useI18n();
+  const comingSoonText =
+    locale === 'en'
+      ? 'Available in the future'
+      : locale === 'ru'
+        ? 'Будет доступно в будущем'
+        : locale === 'tr'
+          ? 'Gelecekte mümkün olacak'
+          : 'Gələcəkdə mümkün olacaq';
+  const receiptsLockedDesc =
+    locale === 'en'
+      ? 'Invoices, receipts, and PDF export are currently disabled.'
+      : locale === 'ru'
+        ? 'Чеки, накладные и выгрузка в PDF сейчас отключены.'
+        : locale === 'tr'
+          ? 'Fatura, fiş ve PDF indirme şu an devre dışıdır.'
+          : 'Təhvil qaimələri, ödəniş çekləri və PDF yükləmə hazırda deaktivdir.';
+  const inProgressLabel =
+    locale === 'en'
+      ? 'In Progress'
+      : locale === 'ru'
+        ? 'В работе'
+        : locale === 'tr'
+          ? 'Devam eden işler'
+          : 'İcra olunan işlər';
+  const publishedAdsLabel =
+    locale === 'en'
+      ? 'Published Listings'
+      : locale === 'ru'
+        ? 'Опубликованные объявления'
+        : locale === 'tr'
+          ? 'Paylaşılan ilanlar'
+          : 'Paylaşılan elanlar';
   const { account, contactPhone } = useAuth();
   const currentUid = account?.uid ?? 'demo_worker_01';
   const currentName = account?.displayName ?? 'Usta';
@@ -152,6 +240,7 @@ export function MenuScreen({
     loadPersonalCouriers(marketOwnerUid)
   );
   const [qrScannerCallout, setQrScannerCallout] = useState<CourierCallout | null>(null);
+  const [activeMarketChatOrder, setActiveMarketChatOrder] = useState<MaterialOrder | null>(null);
   const [storeVersion, setStoreVersion] = useState(0);
   const [dismissedAcceptedOrderIds, setDismissedAcceptedOrderIds] = usePersistedState<string[]>(
     'market_menu_dismissed_accepted_order_ids',
@@ -160,6 +249,12 @@ export function MenuScreen({
   const [dismissedMenuArrivedCalloutIds, setDismissedMenuArrivedCalloutIds] = usePersistedState<
     string[]
   >('market_menu_dismissed_arrived_callout_ids', []);
+  const [dismissedHistoryIds, setDismissedHistoryIds] = usePersistedState<string[]>(
+    'worklife_dismissed_history_ids_v1',
+    []
+  );
+  const dismissHistoryItem = (itemKey: string) =>
+    setDismissedHistoryIds((prev) => (prev.includes(itemKey) ? prev : [...prev, itemKey]));
 
   useEffect(() => {
     return subscribeWorkLifeState(() => {
@@ -171,7 +266,72 @@ export function MenuScreen({
 
   const effectiveCallouts = callouts ?? storeCallouts;
   const courierCatalog = useMemo(() => getAvailableCourierCatalog(), []);
-  const managedStore = MARKET_STORES[0];
+  const allMarketStores = useMemo(() => {
+    void storeVersion;
+    return loadAllMarketStores();
+  }, [storeVersion]);
+  const managedStore = allMarketStores[0] ?? MARKET_STORES[0];
+  const [nearbyMarketRoadRoutes, setNearbyMarketRoadRoutes] = useState<
+    Record<string, RoadRouteResult>
+  >({});
+
+  const approvedMarketJobForRoute = useMemo(
+    () =>
+      activePortal === 'worker'
+        ? jobs.find(
+            (j) =>
+              j.status === 'assigned' &&
+              j.showMarketsToWorker !== false &&
+              (j.selectedWorkerId === currentUid ||
+                j.approvedWorkerIds?.includes(currentUid) ||
+                j.reservations.some((r) => r.workerId === currentUid && r.status === 'approved'))
+          )
+        : undefined,
+    [activePortal, currentUid, jobs]
+  );
+
+  const routeOriginCoords =
+    approvedMarketJobForRoute?.exactCoords ?? userCoords ?? getActiveCountry().defaultCenter;
+  const routeOriginLat = routeOriginCoords.lat;
+  const routeOriginLng = routeOriginCoords.lng;
+
+  const nearbyMarketsRouteKey = useMemo(() => {
+    if (activePortal !== 'worker' || !approvedMarketJobForRoute || allMarketStores.length === 0) {
+      return '';
+    }
+    return `${approvedMarketJobForRoute.id}|${routeOriginLat.toFixed(4)},${routeOriginLng.toFixed(4)}|${allMarketStores
+      .map((s) => `${s.id}:${s.coords.lat.toFixed(4)},${s.coords.lng.toFixed(4)}`)
+      .join(';')}`;
+  }, [activePortal, allMarketStores, approvedMarketJobForRoute, routeOriginLat, routeOriginLng]);
+
+  useEffect(() => {
+    if (!nearbyMarketsRouteKey) return;
+    const [, originPart, storesPart] = nearbyMarketsRouteKey.split('|');
+    if (!originPart || !storesPart) return;
+    const [oLat, oLng] = originPart.split(',').map(Number);
+    if (!Number.isFinite(oLat) || !Number.isFinite(oLng)) return;
+    const controller = new AbortController();
+    storesPart.split(';').forEach((entry) => {
+      const colonIdx = entry.indexOf(':');
+      if (colonIdx === -1) return;
+      const storeId = entry.slice(0, colonIdx);
+      const [sLat, sLng] = entry.slice(colonIdx + 1).split(',').map(Number);
+      if (!Number.isFinite(sLat) || !Number.isFinite(sLng)) return;
+      void fetchRoadRoute(
+        { lat: oLat, lng: oLng },
+        { lat: sLat, lng: sLng },
+        controller.signal,
+        'driving'
+      ).then((route) => {
+        if (!controller.signal.aborted) {
+          setNearbyMarketRoadRoutes((prev) =>
+            prev[storeId] === route ? prev : { ...prev, [storeId]: route }
+          );
+        }
+      });
+    });
+    return () => controller.abort();
+  }, [nearbyMarketsRouteKey]);
 
   const syncCallouts = (next: CourierCallout[]) => {
     setStoreCallouts(next);
@@ -181,8 +341,8 @@ export function MenuScreen({
   const isSavedAsPersonalCourier = (name: string, plate?: string) =>
     personalCouriers.some(
       (pc) =>
-        pc.courierName.trim().toLowerCase() === name.trim().toLowerCase() &&
-        (!plate || pc.courierPlate.trim().toUpperCase() === plate.trim().toUpperCase())
+        (pc.courierName || '').trim().toLowerCase() === (name || '').trim().toLowerCase() &&
+        (!plate || (pc.courierPlate || '').trim().toUpperCase() === plate.trim().toUpperCase())
     );
 
   const handleSavePersonalCourier = (params: {
@@ -226,6 +386,9 @@ export function MenuScreen({
   };
 
   const [confirmCancelPublishedId, setConfirmCancelPublishedId] = useState<string | null>(null);
+  const [editingPublishedJob, setEditingPublishedJob] = useState<JobListing | null>(null);
+  const [expandedWorkerJobId, setExpandedWorkerJobId] = useState<string | null>(null);
+  const [workerChatJob, setWorkerChatJob] = useState<JobListing | null>(null);
 
   const accountUid = account?.uid;
   const employerOpenJobs = useMemo(
@@ -246,6 +409,71 @@ export function MenuScreen({
       ),
     [jobs, accountUid]
   );
+  const workerOpenJobs = useMemo(
+    () => jobs.filter((j) => j.status === 'open'),
+    [jobs]
+  );
+  const workerInProgressJobs = useMemo(
+    () =>
+      jobs.filter(
+        (j) =>
+          j.status === 'assigned' &&
+          (!accountUid ||
+            !j.selectedWorkerId ||
+            j.selectedWorkerId === accountUid ||
+            Boolean(j.approvedWorkerIds?.includes(accountUid)) ||
+            (j.reservations ?? []).some(
+              (r) => r.workerId === accountUid && r.status === 'approved'
+            ))
+      ),
+    [jobs, accountUid]
+  );
+  const workerPendingReservations = useMemo(
+    () =>
+      jobs.filter(
+        (j) =>
+          j.status === 'open' &&
+          Boolean(accountUid) &&
+          (j.reservations ?? []).some(
+            (r) => r.workerId === accountUid && r.status === 'pending'
+          )
+      ),
+    [jobs, accountUid]
+  );
+  const workerTotalActiveCount = workerInProgressJobs.length + workerPendingReservations.length;
+  const marketInProgressOrders = useMemo(
+    () => orders.filter((o) => o.status !== 'delivered' && o.status !== 'rejected'),
+    [orders]
+  );
+  const marketInProgressCallouts = useMemo(
+    () =>
+      effectiveCallouts.filter(
+        (c) => c.status !== 'arrived' || c.handoverStage !== 'handed_over'
+      ),
+    [effectiveCallouts]
+  );
+  const marketInProgressCount = marketInProgressOrders.length + marketInProgressCallouts.length;
+  const courierActiveCallouts = useMemo(
+    () =>
+      effectiveCallouts.filter(
+        (c) =>
+          c.status === 'calling' ||
+          c.status === 'accepted_viewing' ||
+          c.status === 'en_route' ||
+          (c.status === 'arrived' && c.handoverStage !== 'handed_over')
+      ),
+    [effectiveCallouts]
+  );
+  const courierActiveDeliveries = useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          o.deliveryMethod !== 'pickup' &&
+          (o.status === 'dispatched' || o.status === 'courier_delivered')
+      ),
+    [orders]
+  );
+  const courierInProgressCount = courierActiveCallouts.length + courierActiveDeliveries.length;
 
   const ordersByJobId = useMemo(() => {
     const grouped: Record<string, MaterialOrder[]> = {};
@@ -256,12 +484,422 @@ export function MenuScreen({
     return grouped;
   }, [orders]);
 
+  const totalReviewsCount = useMemo(() => {
+    void storeVersion;
+    void jobs;
+    return loadAllWorkerReviews().length;
+  }, [storeVersion, jobs]);
+
   const backToHub = () => {
     onClearFocusedJobId?.();
     onChangeSubView('hub');
   };
 
+  const completedDeliveryCallouts = useMemo(
+    () => effectiveCallouts.filter((c) => c.status === 'arrived' && c.handoverStage === 'handed_over'),
+    [effectiveCallouts]
+  );
+  const completedDeliveryOrders = useMemo(
+    () => orders.filter((o) => o.deliveryMethod !== 'pickup' && o.status === 'delivered'),
+    [orders]
+  );
+  const completedWorkerJobs = useMemo(
+    () =>
+      jobs.filter(
+        (j) =>
+          j.status === 'completed' &&
+          (!accountUid ||
+            j.selectedWorkerId === accountUid ||
+            j.approvedWorkerIds?.includes(accountUid) ||
+            (j.reservations ?? []).some((r) => r.workerId === accountUid && r.status === 'approved'))
+      ),
+    [jobs, accountUid]
+  );
+  const completedWorkerOrders = useMemo(
+    () =>
+      orders.filter(
+        (o) => o.status === 'delivered' && (!accountUid || !o.workerId || o.workerId === accountUid)
+      ),
+    [orders, accountUid]
+  );
+  const completedEmployerJobs = useMemo(
+    () =>
+      jobs.filter(
+        (j) => j.status === 'completed' && (!accountUid || j.employerId === accountUid)
+      ),
+    [jobs, accountUid]
+  );
+
+  const portalHistoryCount =
+    activePortal === 'delivery'
+      ? completedDeliveryCallouts.length + completedDeliveryOrders.length
+      : activePortal === 'employer'
+        ? completedEmployerJobs.length
+        : activePortal === 'worker'
+          ? completedWorkerJobs.length + completedWorkerOrders.length
+          : orders.filter((o) => o.status === 'delivered').length;
+
+  if (subView === 'history') {
+    if (activePortal === 'market') {
+      return (
+        <div data-testid="menu-history-view" className="p-4 space-y-3">
+          <button
+            type="button"
+            onClick={backToHub}
+            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          >
+            ← {t('nav.menu')}
+          </button>
+          <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white">
+            Market Tarixçə / Arxiv
+          </h1>
+          <MarketArchiveView inline orders={orders} onShowToast={onShowToast} />
+        </div>
+      );
+    }
+
+    return (
+      <div data-testid="menu-history-view" className="p-4 space-y-3">
+        <button
+          type="button"
+          onClick={backToHub}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <History className="w-4 h-4 text-emerald-600" />
+            <span>Tarixçə</span>
+          </h1>
+          <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
+            {portalHistoryCount}
+          </span>
+        </div>
+
+        {activePortal === 'delivery' && (
+          <div className="space-y-2" data-testid="history-delivery-list">
+            {(() => {
+              const visCalls = completedDeliveryCallouts.filter(
+                (c) => !dismissedHistoryIds.includes(`hist-call-${c.id}`)
+              );
+              const visOrders = completedDeliveryOrders.filter(
+                (o) => !dismissedHistoryIds.includes(`hist-ord-${o.id}`)
+              );
+              if (visCalls.length === 0 && visOrders.length === 0) {
+                return (
+                  <EmptyState icon={<History className="w-5 h-5" />} title={t('courier.menuNoHistory')} />
+                );
+              }
+              return (
+                <>
+                  {visCalls.map((c) => {
+                    const key = `hist-call-${c.id}`;
+                    return (
+                      <div
+                        key={key}
+                        className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-extrabold text-emerald-900 dark:text-emerald-200">
+                            {c.storeName} · QR təhvil təsdiqləndi ({c.courierQrCode})
+                          </p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">{c.storeAddress}</p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`dismiss-history-item-${key}`}
+                          aria-label="Tarixçədən sil"
+                          onClick={() => dismissHistoryItem(key)}
+                          className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {visOrders.map((ord) => {
+                    const key = `hist-ord-${ord.id}`;
+                    return (
+                      <div
+                        key={key}
+                        className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-extrabold text-emerald-900 dark:text-emerald-200">
+                            #{ord.jobNumber} · {ord.storeName} → {ord.workerName}
+                          </p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                            {ord.itemsSummary} · {ord.totalAmount} ₼
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`dismiss-history-item-${key}`}
+                          aria-label="Tarixçədən sil"
+                          onClick={() => dismissHistoryItem(key)}
+                          className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {activePortal === 'worker' && (
+          <div className="space-y-2" data-testid="history-worker-list">
+            {(() => {
+              const visJobs = completedWorkerJobs.filter(
+                (j) => !dismissedHistoryIds.includes(`hist-wjob-${j.id}`)
+              );
+              const visOrders = completedWorkerOrders.filter(
+                (o) => !dismissedHistoryIds.includes(`hist-word-${o.id}`)
+              );
+              if (visJobs.length === 0 && visOrders.length === 0) {
+                return (
+                  <EmptyState
+                    icon={<History className="w-5 h-5" />}
+                    title="Tamamlanmış iş və ya sifariş tarixçəsi yoxdur"
+                  />
+                );
+              }
+              return (
+                <>
+                  {visJobs.map((job) => {
+                    const key = `hist-wjob-${job.id}`;
+                    return (
+                      <div
+                        key={key}
+                        className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-extrabold text-emerald-900 dark:text-emerald-200">
+                            #{job.jobNumber} · {job.title}
+                          </p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                            {job.exactAddressNote} · {formatJobPrice(job, t('emp.priceNegotiable'))}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`dismiss-history-item-${key}`}
+                          aria-label="Tarixçədən sil"
+                          onClick={() => dismissHistoryItem(key)}
+                          className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {visOrders.map((ord) => {
+                    const key = `hist-word-${ord.id}`;
+                    return (
+                      <div
+                        key={key}
+                        className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-extrabold text-amber-900 dark:text-amber-200">
+                            Market Sifarişi #{ord.jobNumber} · {ord.storeName}
+                          </p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                            {ord.itemsSummary} · {ord.totalAmount} ₼
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`dismiss-history-item-${key}`}
+                          aria-label="Tarixçədən sil"
+                          onClick={() => dismissHistoryItem(key)}
+                          className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {activePortal === 'employer' && (
+          <div className="space-y-2" data-testid="history-employer-list">
+            {(() => {
+              const visJobs = completedEmployerJobs.filter(
+                (j) => !dismissedHistoryIds.includes(`hist-ejob-${j.id}`)
+              );
+              if (visJobs.length === 0) {
+                return (
+                  <EmptyState
+                    icon={<History className="w-5 h-5" />}
+                    title="Tamamlanmış elan tarixçəsi yoxdur"
+                  />
+                );
+              }
+              return visJobs.map((job) => {
+                const key = `hist-ejob-${job.id}`;
+                return (
+                  <div
+                    key={key}
+                    className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-extrabold text-emerald-900 dark:text-emerald-200">
+                        #{job.jobNumber} · {job.title}
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        {job.exactAddressNote} · {formatJobPrice(job, t('emp.priceNegotiable'))}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid={`dismiss-history-item-${key}`}
+                      aria-label="Tarixçədən sil"
+                      onClick={() => dismissHistoryItem(key)}
+                      className="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (subView === 'receipts_invoices') {
+    return (
+      <div
+        data-testid="menu-receipts-invoices-view"
+        data-locked="true"
+        className="p-4 space-y-3"
+      >
+        <button
+          type="button"
+          onClick={backToHub}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <div className="p-5 rounded-2xl bg-slate-100/90 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-center">
+          <div className="w-11 h-11 mx-auto rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 flex items-center justify-center">
+            <Lock className="w-5 h-5" />
+          </div>
+          <h1 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+            Qaimə və Çeklər
+          </h1>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-700/70 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-200">
+            <Lock className="w-3 h-3" />
+            <span>{comingSoonText}</span>
+          </span>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+            {receiptsLockedDesc}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (subView === 'reviews') {
+    return (
+      <div data-testid="menu-reviews-view" className="p-4 space-y-3">
+        <button
+          type="button"
+          onClick={backToHub}
+          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+        >
+          ← {t('nav.menu')}
+        </button>
+        <WorkerReviewsSection
+          activePortal={activePortal}
+          currentUid={account?.uid}
+          completedJobs={jobs.filter((j) => j.status === 'completed')}
+          onRateWorker={onRateWorker}
+          onShowToast={onShowToast}
+        />
+      </div>
+    );
+  }
+
   if (subView === 'published_jobs') {
+    if (activePortal === 'worker') {
+      return (
+        <div data-testid="menu-published-jobs-view" className="p-4 space-y-3">
+          <button
+            type="button"
+            onClick={backToHub}
+            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline shadow-none cursor-pointer"
+          >
+            ← {t('nav.menu')}
+          </button>
+          <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <BriefcaseBusiness className="w-4 h-4 text-emerald-700" />
+            <span>
+              {publishedAdsLabel} ({workerOpenJobs.length})
+            </span>
+          </h1>
+          {workerOpenJobs.length === 0 ? (
+            <EmptyState
+              icon={<BriefcaseBusiness className="w-5 h-5" />}
+              title="Hazırda paylaşılan açıq elan yoxdur"
+              description="Yeni elanlar paylaşıldıqda burada görünəcək."
+            />
+          ) : (
+            <div className="space-y-2.5" data-testid="menu-worker-published-jobs-list">
+              {workerOpenJobs.map((job) => (
+                <div
+                  key={job.id}
+                  data-testid={`worker-published-job-${job.id}`}
+                  className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-emerald-200 dark:border-emerald-800 space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                        #{job.jobNumber} · {job.title}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {job.employerName}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
+                      {formatJobPrice(job)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
+                      <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span className="truncate">{job.exactAddressNote}</span>
+                    </p>
+                    <button
+                      type="button"
+                      data-testid={`worker-published-job-map-btn-${job.id}`}
+                      onClick={() => (onFocusJobOnMap ? onFocusJobOnMap(job.id) : onProceedToMap())}
+                      className="min-h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <Navigation className="w-3 h-3" />
+                      <span>Xəritədə bax</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div data-testid="menu-published-jobs-view" className="p-4 space-y-3">
         <button
@@ -277,7 +915,24 @@ export function MenuScreen({
             {t('menu.publishedJobsCard')} ({employerOpenJobs.length})
           </span>
         </h1>
-        {employerOpenJobs.length === 0 ? (
+        {editingPublishedJob ? (
+          <CreateJobWizard
+            inline
+            editingJob={editingPublishedJob}
+            draftKey={`edit_menu_job_${editingPublishedJob.id}`}
+            currentCoords={editingPublishedJob.exactCoords}
+            defaultProfession={editingPublishedJob.professionId}
+            onClose={() => setEditingPublishedJob(null)}
+            onStartBoltMapPick={(draft) => {
+              setEditingPublishedJob(null);
+              onStartBoltMapPick?.(draft);
+            }}
+            onConfirmAndPublish={(draft, coords) => {
+              onUpdateJob?.(editingPublishedJob.id, draft, coords);
+              setEditingPublishedJob(null);
+            }}
+          />
+        ) : employerOpenJobs.length === 0 ? (
           <EmptyState
             icon={<BriefcaseBusiness className="w-5 h-5" />}
             title="Hazırda paylaşılan açıq elan yoxdur"
@@ -290,6 +945,7 @@ export function MenuScreen({
                 key={job.id}
                 job={job}
                 isConfirmingCancel={confirmCancelPublishedId === job.id}
+                onEditJob={onUpdateJob ? (target) => setEditingPublishedJob(target) : undefined}
                 onRequestCancel={() => setConfirmCancelPublishedId(job.id)}
                 onConfirmCancel={() => {
                   setConfirmCancelPublishedId(null);
@@ -305,6 +961,433 @@ export function MenuScreen({
   }
 
   if (subView === 'in_progress_jobs') {
+    if (activePortal === 'worker') {
+      const effectiveExpandedId =
+        expandedWorkerJobId ?? focusedJobId ?? workerInProgressJobs[0]?.id ?? null;
+
+      return (
+        <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
+          <button
+            type="button"
+            onClick={backToHub}
+            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          >
+            ← {t('nav.menu')}
+          </button>
+          <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <Wrench className="w-4 h-4 text-amber-600" />
+            <span>
+              {inProgressLabel} ({workerTotalActiveCount})
+            </span>
+          </h1>
+          {workerInProgressJobs.length === 0 && workerPendingReservations.length === 0 ? (
+            <EmptyState
+              icon={<BriefcaseBusiness className="w-5 h-5" />}
+              title="Hazırda icra etdiyiniz iş yoxdur"
+              description="Qəbul etdiyiniz və ya təyin olunduğunuz işlər burada görünəcək."
+            />
+          ) : (
+            <div className="space-y-3">
+              {workerInProgressJobs.length > 0 && (
+                <div className="space-y-2.5" data-testid="menu-worker-inprogress-list">
+                  {workerInProgressJobs.map((job) => {
+                    const jobOrders = ordersByJobId[job.id] ?? [];
+                    const isExpanded = effectiveExpandedId === job.id;
+                    return (
+                      <div
+                        key={job.id}
+                        data-testid={`worker-inprogress-job-${job.id}`}
+                        className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedWorkerJobId(isExpanded ? null : job.id)
+                          }
+                          className="w-full text-left p-3.5 space-y-1.5 cursor-pointer"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                #{job.jobNumber} · {job.title}
+                              </p>
+                              <p className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300 truncate">
+                                {t(`prof.${job.professionId}`)} · {formatJobPrice(job, t('emp.priceNegotiable'))}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                                job.workerArrivedAtIso
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-amber-500 text-slate-950'
+                              }`}
+                            >
+                              {job.workerArrivedAtIso ? 'Çatdınız' : 'İcradadır'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
+                            <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span className="truncate">{job.exactAddressNote}</span>
+                          </p>
+                        </button>
+
+                        {isExpanded && (
+                          <div
+                            data-testid={`worker-inprogress-details-${job.id}`}
+                            className="px-3.5 pb-3.5 pt-2.5 border-t border-amber-200 dark:border-amber-800 bg-white/90 dark:bg-[#0F172A]/80 space-y-2.5 text-xs"
+                          >
+                            <div className="grid grid-cols-1 gap-1.5 text-[11px]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-500 dark:text-slate-400">
+                                  İşsahibi:
+                                </span>
+                                <span className="font-extrabold text-slate-900 dark:text-white truncate">
+                                  {job.employerName}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-500 dark:text-slate-400">
+                                  Əlaqə kodu:
+                                </span>
+                                <span className="font-mono font-bold text-teal-700 dark:text-teal-300">
+                                  {job.employerMaskedProxy}
+                                </span>
+                              </div>
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                                  Dəqiq ünvan:
+                                </span>
+                                <span className="font-bold text-slate-800 dark:text-slate-100 text-right">
+                                  {job.exactAddressNote}
+                                </span>
+                              </div>
+                            </div>
+
+                            {jobOrders.length > 0 && (
+                              <div className="space-y-1.5">
+                                <p className="text-[10.5px] font-extrabold text-teal-700 dark:text-teal-300">
+                                  Material sifarişləri ({jobOrders.length}):
+                                </p>
+                                {jobOrders.map((ord) => (
+                                  <div
+                                    key={ord.id}
+                                    className="p-2 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-2 text-[10.5px]"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="font-extrabold text-slate-900 dark:text-white truncate">
+                                        {ord.storeName}
+                                      </p>
+                                      <p className="text-slate-600 dark:text-slate-300 truncate">
+                                        {ord.itemsSummary}
+                                      </p>
+                                    </div>
+                                    <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[9.5px] font-extrabold shrink-0">
+                                      {ord.status}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                data-testid={`worker-inprogress-map-btn-${job.id}`}
+                                onClick={() =>
+                                  onFocusJobOnMap ? onFocusJobOnMap(job.id) : onProceedToMap()
+                                }
+                                className="min-h-9 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <Navigation className="w-3.5 h-3.5 shrink-0" />
+                                <span>Xəritədə göstər</span>
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`worker-inprogress-chat-btn-${job.id}`}
+                                onClick={() => setWorkerChatJob(job)}
+                                className="min-h-9 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                                <span>İşsahibi ilə mesaj</span>
+                              </button>
+                              {onMarkWorkerArrived && !job.workerArrivedAtIso && (
+                                <button
+                                  type="button"
+                                  data-testid={`worker-inprogress-arrived-btn-${job.id}`}
+                                  onClick={() => onMarkWorkerArrived(job.id)}
+                                  className="min-h-9 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                                >
+                                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{t('worker.arrivedBtn')}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                data-testid={`worker-inprogress-materials-btn-${job.id}`}
+                                onClick={() => onChangeSubView('worker_materials')}
+                                className="min-h-9 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <Package className="w-3.5 h-3.5 shrink-0" />
+                                <span>Material sifariş et</span>
+                              </button>
+                            </div>
+
+                            {onCompleteJobWithPin && (
+                              <WorkerHandoverPinForm
+                                key={job.id}
+                                jobId={job.id}
+                                demoPinHint={job.handoverPin}
+                                onVerifyPin={onVerifyJobPin}
+                                onCompleteWithPin={onCompleteJobWithPin}
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {workerPendingReservations.length > 0 && (
+                <div className="space-y-2" data-testid="menu-worker-pending-reservations">
+                  <h2 className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
+                    Təsdiq gözləyən rezervasiyalar ({workerPendingReservations.length})
+                  </h2>
+                  {workerPendingReservations.map((job) => (
+                    <button
+                      key={job.id}
+                      type="button"
+                      data-testid={`worker-pending-job-${job.id}`}
+                      onClick={() =>
+                        onFocusJobOnMap ? onFocusJobOnMap(job.id) : onProceedToMap()
+                      }
+                      className="w-full text-left p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 hover:border-indigo-400 flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                          #{job.jobNumber} · {job.title}
+                        </p>
+                        <p className="text-[10.5px] text-slate-600 dark:text-slate-300 truncate">
+                          {job.employerName} · {formatJobPrice(job, t('emp.priceNegotiable'))}
+                        </p>
+                      </div>
+                      <span className="min-h-8 px-2.5 rounded-lg bg-indigo-600 text-white text-[10.5px] font-extrabold inline-flex items-center shrink-0">
+                        Xəritədə göstər
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {workerChatJob && (
+            <JobChatModal
+              threadId={`job_chat_${workerChatJob.id}`}
+              title={`#${workerChatJob.jobNumber}`}
+              senderId={currentUid}
+              senderName={currentName}
+              senderRole="worker"
+              onClose={() => setWorkerChatJob(null)}
+            />
+          )}
+        </div>
+      );
+    }
+
+    if (activePortal === 'market') {
+      return (
+        <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
+          <button
+            type="button"
+            onClick={backToHub}
+            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          >
+            ← {t('nav.menu')}
+          </button>
+          <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <Store className="w-4 h-4 text-amber-600" />
+            <span>
+              {inProgressLabel} ({marketInProgressCount})
+            </span>
+          </h1>
+          {marketInProgressCount === 0 ? (
+            <EmptyState
+              icon={<Package className="w-5 h-5" />}
+              title="Hazırda icra olunan sifariş yoxdur"
+              description="Aktiv material sifarişləri və kuryer çağırışları burada görünəcək."
+            />
+          ) : (
+            <div className="space-y-2.5" data-testid="menu-market-inprogress-list">
+              {marketInProgressCallouts.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  data-testid={`market-inprogress-callout-${c.id}`}
+                  onClick={() =>
+                    onOpenOperations
+                      ? onOpenOperations({ focusCalloutId: c.id })
+                      : onChangeSubView('courier_tracking')
+                  }
+                  className="w-full text-left p-3 rounded-2xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hover:border-sky-500 space-y-1 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      {c.storeName} · {c.courierName || 'Kuryer'}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <CourierVehicleBadge
+                        type={c.vehicleType}
+                        locale={locale}
+                        testId={`market-inprogress-vehicle-${c.id}`}
+                        compact
+                      />
+                      <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[9.5px] font-bold">
+                        {formatCalloutStatusAz(c.status)}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                    {c.storeAddress}
+                  </p>
+                </button>
+              ))}
+              {marketInProgressOrders.map((ord) => (
+                <button
+                  key={ord.id}
+                  type="button"
+                  data-testid={`market-inprogress-order-${ord.id}`}
+                  onClick={() =>
+                    onOpenOperations
+                      ? onOpenOperations({ focusOrderId: ord.id })
+                      : onProceedToMap()
+                  }
+                  className="w-full text-left p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-amber-200 dark:border-amber-800 hover:border-amber-500 space-y-1 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      Sifariş #{ord.jobNumber} · {ord.workerName}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black shrink-0">
+                        {formatOrderStatusAz(ord.status)}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300" />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                    {ord.itemsSummary}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (activePortal === 'delivery') {
+      return (
+        <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
+          <button
+            type="button"
+            onClick={backToHub}
+            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          >
+            ← {t('nav.menu')}
+          </button>
+          <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <Truck className="w-4 h-4 text-sky-600" />
+            <span>
+              {inProgressLabel} ({courierInProgressCount})
+            </span>
+          </h1>
+          {courierInProgressCount === 0 ? (
+            <EmptyState
+              icon={<Truck className="w-5 h-5" />}
+              title={t('courier.menuNoActive')}
+            />
+          ) : (
+            <div className="space-y-2.5" data-testid="menu-courier-inprogress-list">
+              {courierActiveCallouts.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  data-testid={`courier-inprogress-callout-${c.id}`}
+                  onClick={() =>
+                    onOpenOperations
+                      ? onOpenOperations({ focusCalloutId: c.id })
+                      : onProceedToMap()
+                  }
+                  className="w-full text-left p-3 rounded-2xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hover:border-sky-500 space-y-1 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      {c.storeName}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <CourierVehicleBadge
+                        type={c.vehicleType}
+                        locale={locale}
+                        testId={`courier-inprogress-vehicle-${c.id}`}
+                        compact
+                      />
+                      <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold shrink-0">
+                        {formatCalloutStatusAz(c.status)}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                    {c.storeAddress}
+                  </p>
+                </button>
+              ))}
+              {courierActiveDeliveries.map((ord) => (
+                <button
+                  key={ord.id}
+                  type="button"
+                  data-testid={`courier-inprogress-order-${ord.id}`}
+                  onClick={() =>
+                    onOpenOperations
+                      ? onOpenOperations({ focusOrderId: ord.id })
+                      : onProceedToMap()
+                  }
+                  className="w-full text-left p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-amber-200 dark:border-amber-800 hover:border-amber-500 space-y-1 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      Sifariş #{ord.jobNumber} · {ord.storeName}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <CourierVehicleBadge
+                        type={
+                          ord.vehicleType ??
+                          effectiveCallouts.find((c) => c.storeId === ord.storeId)?.vehicleType
+                        }
+                        locale={locale}
+                        testId={`courier-inprogress-order-vehicle-${ord.id}`}
+                        compact
+                      />
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold shrink-0">
+                        {ord.status === 'courier_delivered' ? 'Təhvil verilib' : 'Yoldadır'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300" />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                    Usta: {ord.workerName} · {ord.jobAddress || ord.itemsSummary}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
         <button
@@ -365,7 +1448,7 @@ export function MenuScreen({
         j.status === 'assigned' &&
         (j.selectedWorkerId === currentUid ||
           j.approvedWorkerIds?.includes(currentUid) ||
-          j.reservations.some((r) => r.workerId === currentUid && r.status === 'approved'))
+          (j.reservations ?? []).some((r) => r.workerId === currentUid && r.status === 'approved'))
     );
     const targetJob =
       (focusedJobId ? jobs.find((j) => j.id === focusedJobId) : undefined) ??
@@ -634,7 +1717,10 @@ export function MenuScreen({
                       {pc.courierVehicleBrand || 'Avtomobil'} · {pc.courierPlate} ·{' '}
                       <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
                         <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                        {pc.courierRating.toFixed(1)}
+                        {(typeof pc.courierRating === 'number' && Number.isFinite(pc.courierRating)
+                          ? pc.courierRating
+                          : 4.9
+                        ).toFixed(1)}
                       </span>
                     </p>
                     <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
@@ -748,7 +1834,7 @@ export function MenuScreen({
     );
   }
 
-  if (subView === 'professions') {
+  if (subView === 'professions' && activePortal !== 'worker') {
     return (
       <div className="space-y-1">
         <div className="px-4 pt-3">
@@ -790,64 +1876,20 @@ export function MenuScreen({
 
   if (subView === 'company') {
     return (
-      <div className="space-y-3 p-4">
+      <div className="space-y-2 p-2">
         <button
           type="button"
           onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          className="px-2 pt-2 text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
         >
           ← {t('nav.menu')}
         </button>
-        <div
-          data-testid="company-coming-soon-notice"
-          className="p-5 rounded-2xl bg-slate-50 dark:bg-[#1E293B] border-2 border-dashed border-amber-300 dark:border-amber-700 text-center space-y-2"
-        >
-          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10.5px] font-extrabold">
-            <Lock className="w-3 h-3" />
-            <span>{t('company.comingSoonBadge')}</span>
-          </div>
-          <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
-            Şirkətlər Bölməsi Deaktivdir
-          </h2>
-          <p className="text-[11px] text-slate-600 dark:text-slate-400">
-            {t('company.comingSoonDesc')}
-          </p>
-        </div>
+        <CompanyMapView onShowToast={onShowToast} />
       </div>
     );
   }
 
   if (activePortal === 'delivery') {
-    const activeCourierCallouts = effectiveCallouts.filter(
-      (c) =>
-        c.status === 'calling' ||
-        c.status === 'accepted_viewing' ||
-        c.status === 'en_route' ||
-        (c.status === 'arrived' && c.handoverStage !== 'handed_over')
-    );
-    const completedCalloutHistory = effectiveCallouts.filter(
-      (c) => c.status === 'arrived' && c.handoverStage === 'handed_over'
-    );
-    const activeCourierDeliveries = orders.filter(
-      (o) =>
-        o.deliveryMethod !== 'pickup' &&
-        (o.status === 'dispatched' || o.status === 'courier_delivered')
-    );
-    const completedCourierDeliveries = orders.filter(
-      (o) => o.deliveryMethod !== 'pickup' && o.status === 'delivered'
-    );
-    const courierOnlyNotifications = (() => {
-      void storeVersion;
-      return buildWorkLifeNotifications({
-        jobs,
-        marketOrders: orders,
-        callouts: effectiveCallouts,
-        wallet: loadWallet(),
-        activePortal: 'delivery',
-        userUid: currentUid,
-      });
-    })();
-
     return (
       <div className="p-4 space-y-4" data-testid="courier-menu-section">
         <div className="space-y-1">
@@ -859,6 +1901,36 @@ export function MenuScreen({
           </p>
         </div>
 
+        <button
+          type="button"
+          data-testid="menu-courier-inprogress-card"
+          onClick={() => {
+            onClearFocusedJobId?.();
+            onChangeSubView('in_progress_jobs');
+          }}
+          className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+              <Truck className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                  {inProgressLabel}
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                  {courierInProgressCount}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                Aktiv çağırışlar və icra olunan çatdırılmalar
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+        </button>
+
         <div className="space-y-2" data-testid="courier-menu-active-list">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
@@ -866,18 +1938,18 @@ export function MenuScreen({
               <span>{t('courier.menuActiveTitle')}</span>
             </h2>
             <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black">
-              {activeCourierCallouts.length + activeCourierDeliveries.length}
+              {courierInProgressCount}
             </span>
           </div>
 
-          {activeCourierCallouts.length === 0 && activeCourierDeliveries.length === 0 ? (
+          {courierActiveCallouts.length === 0 && courierActiveDeliveries.length === 0 ? (
             <EmptyState
               icon={<Truck className="w-5 h-5" />}
               title={t('courier.menuNoActive')}
             />
           ) : (
             <div className="space-y-2">
-              {activeCourierCallouts.map((c) => (
+              {courierActiveCallouts.map((c) => (
                 <div
                   key={c.id}
                   data-testid={`courier-menu-callout-${c.id}`}
@@ -887,16 +1959,24 @@ export function MenuScreen({
                     <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                       {c.storeName}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold shrink-0">
-                      {c.status}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <CourierVehicleBadge
+                        type={c.vehicleType}
+                        locale={locale}
+                        testId={`courier-menu-callout-vehicle-${c.id}`}
+                        compact
+                      />
+                      <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold shrink-0">
+                        {c.status}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
                     {c.storeAddress}
                   </p>
                 </div>
               ))}
-              {activeCourierDeliveries.map((ord) => (
+              {courierActiveDeliveries.map((ord) => (
                 <div
                   key={ord.id}
                   data-testid={`courier-menu-order-${ord.id}`}
@@ -906,9 +1986,20 @@ export function MenuScreen({
                     <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                       Sifariş #{ord.jobNumber} · {ord.storeName}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold shrink-0">
-                      {ord.status === 'courier_delivered' ? 'Təhvil verilib' : 'Yoldadır'}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <CourierVehicleBadge
+                        type={
+                          ord.vehicleType ??
+                          effectiveCallouts.find((c) => c.storeId === ord.storeId)?.vehicleType
+                        }
+                        locale={locale}
+                        testId={`courier-inprogress-order-vehicle-${ord.id}`}
+                        compact
+                      />
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold shrink-0">
+                        {ord.status === 'courier_delivered' ? 'Təhvil verilib' : 'Yoldadır'}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
                     Usta: {ord.workerName} · {ord.jobAddress || ord.itemsSummary}
@@ -919,60 +2010,91 @@ export function MenuScreen({
           )}
         </div>
 
-        <div className="space-y-2" data-testid="courier-menu-history-list">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-            <History className="w-3.5 h-3.5" />
-            <span>{t('courier.menuHistoryTitle')}</span>
-          </h2>
-          {completedCourierDeliveries.length === 0 && completedCalloutHistory.length === 0 ? (
-            <EmptyState
-              icon={<History className="w-5 h-5" />}
-              title={t('courier.menuNoHistory')}
-            />
-          ) : (
-            <div className="space-y-2">
-              {completedCalloutHistory.map((c) => (
-                <div
-                  key={`hist-call-${c.id}`}
-                  className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px]"
-                >
-                  <p className="font-extrabold text-emerald-900 dark:text-emerald-200">
-                    {c.storeName} · QR təhvil təsdiqləndi ({c.courierQrCode})
-                  </p>
-                </div>
-              ))}
-              {completedCourierDeliveries.map((ord) => (
-                <div
-                  key={`hist-ord-${ord.id}`}
-                  className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px]"
-                >
-                  <p className="font-extrabold text-emerald-900 dark:text-emerald-200">
-                    #{ord.jobNumber} · {ord.storeName} → {ord.workerName}
-                  </p>
-                </div>
-              ))}
+        {/* Dedicated History Section Card (completed deliveries & QR handovers moved cleanly out of main Menu) */}
+        <button
+          type="button"
+          data-testid="menu-history-card"
+          onClick={() => onChangeSubView('history')}
+          className="w-full text-left p-4 rounded-2xl bg-teal-50/90 dark:bg-teal-950/30 border-2 border-teal-300 dark:border-teal-700 hover:border-teal-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border bg-teal-600 text-white border-teal-500 flex items-center justify-center shrink-0">
+              <History className="w-5 h-5" />
             </div>
-          )}
-        </div>
-
-        <div className="space-y-2" data-testid="courier-menu-notifications">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <Bell className="w-3.5 h-3.5 text-teal-600" />
-            <span>{t('courier.menuNotifsTitle')}</span>
-          </h2>
-          <div className="space-y-1.5">
-            {courierOnlyNotifications.map((n) => (
-              <div
-                key={n.id}
-                data-testid={`courier-menu-notif-${n.id}`}
-                className="p-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-xs"
-              >
-                <p className="font-extrabold text-slate-900 dark:text-white">{n.title}</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{n.summary}</p>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                  Tarixçə
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">
+                  {portalHistoryCount}
+                </span>
               </div>
-            ))}
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                Tamamlanmış çatdırılmalar və QR təhvil tarixçəsi
+              </p>
+            </div>
           </div>
-        </div>
+          <ArrowRight className="w-4 h-4 text-teal-700 dark:text-teal-300 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="menu-reviews-card"
+          onClick={() => onChangeSubView('reviews')}
+          className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+              <MessageSquareQuote className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                  Rəylər
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                  {totalReviewsCount}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                Bütün ustalar haqqında yazılmış rəylər və qiymətləndirmələr
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+        </button>
+
+        {/* Locked Receipts & Invoices card at bottom for delivery role */}
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          data-locked="true"
+          data-testid="menu-receipts-invoices-card"
+          className="w-full text-left p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 opacity-80 flex items-center justify-between gap-3 cursor-not-allowed"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Qaimə və Çeklər
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
+                  <Lock className="w-2.5 h-2.5" />
+                  <span>{comingSoonText}</span>
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                {receiptsLockedDesc}
+              </p>
+            </div>
+          </div>
+          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+        </button>
       </div>
     );
   }
@@ -1041,10 +2163,21 @@ export function MenuScreen({
   );
   const originCoords =
     approvedMarketJob?.exactCoords ?? userCoords ?? getActiveCountry().defaultCenter;
-  const nearbyMarkets = MARKET_STORES.map((store) => ({
-    store,
-    distKm: calculateDistanceKm(originCoords, store.coords),
-  })).sort((a, b) => a.distKm - b.distKm);
+  const nearbyMarkets = allMarketStores.filter((store) => {
+    if (!approvedMarketJob) return true;
+    return !isWorkerBlockedByMarket(approvedMarketJob.id, store.id, currentUid);
+  })
+    .map((store) => {
+      const road = nearbyMarketRoadRoutes[store.id];
+      const distKm = road?.distanceKm ?? estimateRoadDistanceKm(originCoords, store.coords, 'driving');
+      const etaMin = road?.durationMinutes ?? estimateRideMinutes(distKm);
+      return {
+        store,
+        distKm,
+        etaMin,
+      };
+    })
+    .sort((a, b) => a.distKm - b.distKm);
 
   return (
     <div className="p-4 space-y-4">
@@ -1055,7 +2188,7 @@ export function MenuScreen({
         <p className="text-xs text-slate-600 dark:text-slate-400">{t('menu.subheading')}</p>
       </div>
 
-      {activePortal === 'worker' && approvedMarketJob && (
+      {activePortal === 'worker' && approvedMarketJob && nearbyMarkets.length > 0 && (
         <div
           data-testid="menu-nearby-markets"
           className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 space-y-2.5"
@@ -1073,7 +2206,7 @@ export function MenuScreen({
           </div>
 
           <div className="space-y-2">
-            {nearbyMarkets.map(({ store, distKm }) => {
+            {nearbyMarkets.map(({ store, distKm, etaMin }) => {
               const formattedDist =
                 distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`;
               const existingOrder = orders.find(
@@ -1096,15 +2229,38 @@ export function MenuScreen({
                       <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
                       <span className="truncate">{store.address}</span>
                     </p>
-                    <p className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">
-                      Məsafə: {formattedDist} · ~{store.deliveryMinutes} dəq
+                    <p
+                      data-testid={`menu-market-road-dist-${store.id}`}
+                      className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 mt-0.5"
+                    >
+                      Yol: 🚗 {formattedDist} · ~{etaMin} dəq
                     </p>
                   </div>
 
                   {existingOrder ? (
-                    <span className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-bold shrink-0">
-                      {existingOrder.status === 'requested' ? 'Göndərildi' : 'Təsdiqləndi'}
-                    </span>
+                    existingOrder.status === 'requested' ? (
+                      <span className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold shrink-0">
+                        Gözlənilir
+                      </span>
+                    ) : (
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span
+                          data-testid={`menu-worker-market-approved-badge-${existingOrder.id}`}
+                          className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-[9.5px] font-extrabold"
+                        >
+                          ✓ Əlaqə təsdiqləndi
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`menu-worker-market-chat-${existingOrder.id}`}
+                          onClick={() => setActiveMarketChatOrder(existingOrder)}
+                          className="min-h-8 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Marketlə chat</span>
+                        </button>
+                      </div>
+                    )
                   ) : (
                     <button
                       type="button"
@@ -1146,7 +2302,7 @@ export function MenuScreen({
         </div>
       )}
 
-      <div className="space-y-2.5">
+      <div data-wl-zone={`app:menu_hub_${activePortal}`} className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:gap-4">
         {activePortal === 'employer' && (
           <>
             <button
@@ -1207,57 +2363,100 @@ export function MenuScreen({
               </div>
               <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
             </button>
+          </>
+        )}
 
+        {activePortal === 'worker' && (
+          <>
             <button
               type="button"
-              data-testid="menu-employer-create-job-card"
-              onClick={() => onChangeSubView('create_job')}
-              className="w-full text-left p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-200 dark:border-teal-800 hover:border-teal-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
+              data-testid="menu-worker-published-jobs-card"
+              onClick={() => onChangeSubView('published_jobs')}
+              className="w-full text-left p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/30 border-2 border-emerald-300 dark:border-emerald-700 hover:border-emerald-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
             >
               <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800 flex items-center justify-center shrink-0">
-                  <PlusCircle className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl border bg-emerald-700 text-white border-emerald-600 flex items-center justify-center shrink-0">
+                  <BriefcaseBusiness className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 space-y-0.5">
-                  <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                    {t('menu.createJobTitle')}
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {t('emp.professionsComingSoonTitle')}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                      {publishedAdsLabel}
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black">
+                      {workerOpenJobs.length}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Paylaşılan açıq iş elanlarına baxın
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              <ArrowRight className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
             </button>
 
             <button
               type="button"
-              disabled
-              data-testid="menu-employer-professions-disabled"
-              className="w-full text-left p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 opacity-80 flex items-center justify-between gap-3 shadow-none cursor-not-allowed"
+              data-testid="menu-worker-inprogress-card"
+              onClick={() => {
+                onClearFocusedJobId?.();
+                onChangeSubView('in_progress_jobs');
+              }}
+              className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
             >
               <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
                   <Wrench className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
-                      {t('menu.professionsCard')}
+                    <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                      {inProgressLabel}
                     </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
-                      <Lock className="w-2.5 h-2.5" />
-                      <span>{t('company.comingSoonBadge')}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                      {workerTotalActiveCount}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {t('emp.professionsComingSoonDesc')}
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Hazırda icra etdiyiniz işlər və sifarişlər
                   </p>
                 </div>
               </div>
-              <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+              <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
             </button>
           </>
+        )}
+
+        {activePortal === 'market' && (
+          <button
+            type="button"
+            data-testid="menu-market-inprogress-card"
+            onClick={() => {
+              onClearFocusedJobId?.();
+              onChangeSubView('in_progress_jobs');
+            }}
+            className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    {inProgressLabel}
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                    {marketInProgressCount}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Aktiv sifarişlər və kuryer çağırışları
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+          </button>
         )}
 
         {activePortal === 'market' && marketAcceptedContacts.length > 0 && (
@@ -1322,6 +2521,15 @@ export function MenuScreen({
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    data-testid={`menu-market-open-chat-${ord.id}`}
+                    onClick={() => setActiveMarketChatOrder(ord)}
+                    className="w-full min-h-8 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Usta ilə chat</span>
+                  </button>
                 </div>
               ))}
             </div>
@@ -1486,23 +2694,47 @@ export function MenuScreen({
             data-testid="market-menu-inflight-callouts"
             className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-sky-200 dark:border-sky-800 space-y-2"
           >
-            <p className="text-[11px] font-extrabold text-sky-800 dark:text-sky-200">
-              Aktiv Kuryer Çağırışları ({marketInFlightCallouts.length})
-            </p>
-            {marketInFlightCallouts.map((call) => (
-              <div
-                key={`inflight-${call.id}`}
-                className="p-2 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-[11px] flex items-center justify-between gap-2"
-              >
-                <span className="font-bold text-slate-900 dark:text-white truncate">
-                  {call.courierName} ({call.courierPlate})
-                  {call.isPersonalCourier ? ' · Şəxsi kuryer' : ''}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-bold shrink-0">
-                  {call.status}
-                </span>
-              </div>
-            ))}
+            <button
+              type="button"
+              data-testid="market-menu-inflight-header-btn"
+              onClick={() =>
+                onOpenOperations
+                  ? onOpenOperations({ focusCalloutId: marketInFlightCallouts[0]?.id })
+                  : onChangeSubView('courier_tracking')
+              }
+              className="w-full flex items-center justify-between gap-2 text-[11px] font-extrabold text-sky-800 dark:text-sky-200 cursor-pointer"
+            >
+              <span>Aktiv Kuryer Çağırışları ({marketInFlightCallouts.length})</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
+            {marketInFlightCallouts.map((call) => {
+              const courierDisplay = `${call.courierName || 'Kuryer'}${
+                call.courierPlate ? ` (${call.courierPlate})` : ''
+              }${call.isPersonalCourier ? ' · Şəxsi kuryer' : ''}`;
+              return (
+                <button
+                  key={`inflight-${call.id}`}
+                  type="button"
+                  data-testid={`market-menu-inflight-callout-btn-${call.id}`}
+                  onClick={() =>
+                    onOpenOperations
+                      ? onOpenOperations({ focusCalloutId: call.id })
+                      : onChangeSubView('courier_tracking')
+                  }
+                  className="w-full text-left p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hover:border-sky-500 text-[11px] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="font-bold text-slate-900 dark:text-white truncate">
+                    {courierDisplay}
+                  </span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-bold">
+                      {formatCalloutStatusAz(call.status)}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -1593,9 +2825,106 @@ export function MenuScreen({
           />
         )}
 
+        {/* Dedicated Reviews Section Card visible to ALL portals (Item #25) */}
+        <button
+          type="button"
+          data-testid="menu-reviews-card"
+          onClick={() => onChangeSubView('reviews')}
+          className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+              <MessageSquareQuote className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                  Rəylər
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                  {totalReviewsCount}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                Bütün ustalar haqqında iş sahiblərinin yazdığı rəylərə baxın
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+        </button>
+
+        {/* Dedicated History Section Card for Worker & Employer (Market has Tarixçə / Arxiv above) */}
+        {(activePortal === 'worker' || activePortal === 'employer') && (
+          <button
+            type="button"
+            data-testid="menu-history-card"
+            onClick={() => onChangeSubView('history')}
+            className="w-full text-left p-4 rounded-2xl bg-teal-50/90 dark:bg-teal-950/30 border-2 border-teal-300 dark:border-teal-700 hover:border-teal-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl border bg-teal-600 text-white border-teal-500 flex items-center justify-center shrink-0">
+                <History className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    Tarixçə
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">
+                    {portalHistoryCount}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {activePortal === 'worker'
+                    ? 'Tamamlanmış işlər və təhvil alınmış material sifarişləri'
+                    : 'Tamamlanmış iş elanlarınızın tarixçəsi'}
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-teal-700 dark:text-teal-300 shrink-0" />
+          </button>
+        )}
+
         {cards.map((c) => {
           const Icon = c.icon;
           const isCompanyDeactivated = c.id === 'company';
+          const isWorkerProfessionsDeactivated =
+            activePortal === 'worker' && c.id === 'professions';
+
+          // Item #17: Worker Menu -> Peşə və Xidmət Kateqoriyaları deactivated (planned for future)
+          if (isWorkerProfessionsDeactivated) {
+            return (
+              <button
+                key={c.id}
+                type="button"
+                disabled
+                data-testid="menu-worker-professions-disabled"
+                className="w-full text-left p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 opacity-80 flex items-center justify-between gap-3 shadow-none cursor-not-allowed"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
+                    <Wrench className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
+                        {c.title}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
+                        <Lock className="w-2.5 h-2.5" />
+                        <span>Tezliklə</span>
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Gələcəkdə açılması planlanır.
+                    </p>
+                  </div>
+                </div>
+                <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+              </button>
+            );
+          }
+
           return (
             <button
               key={c.id}
@@ -1652,7 +2981,77 @@ export function MenuScreen({
             </button>
           );
         })}
+
+        {activePortal === 'employer' && (
+          <button
+            type="button"
+            disabled
+            data-testid="menu-employer-professions-disabled"
+            className="w-full text-left p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 opacity-80 flex items-center justify-between gap-3 shadow-none cursor-not-allowed"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
+                <Wrench className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
+                    {t('menu.professionsCard')}
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
+                    <Lock className="w-2.5 h-2.5" />
+                    <span>{t('company.comingSoonBadge')}</span>
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('emp.professionsComingSoonDesc')}
+                </p>
+              </div>
+            </div>
+            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+          </button>
+        )}
+
+        {/* Locked Receipts & Invoices card placed at the very bottom for every role */}
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          data-locked="true"
+          data-testid="menu-receipts-invoices-card"
+          className="w-full text-left p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 opacity-80 flex items-center justify-between gap-3 cursor-not-allowed"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Qaimə və Çeklər
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
+                  <Lock className="w-2.5 h-2.5" />
+                  <span>{comingSoonText}</span>
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                {receiptsLockedDesc}
+              </p>
+            </div>
+          </div>
+          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+        </button>
       </div>
+
+      {activeMarketChatOrder && (
+        <MarketOrderChatModal
+          order={activeMarketChatOrder}
+          senderRole={activePortal === 'market' ? 'market' : 'worker'}
+          onOrdersUpdated={onOrdersChanged}
+          onClose={() => setActiveMarketChatOrder(null)}
+        />
+      )}
     </div>
   );
 }

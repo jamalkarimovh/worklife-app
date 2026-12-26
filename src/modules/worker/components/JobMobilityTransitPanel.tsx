@@ -17,6 +17,7 @@ interface JobMobilityTransitPanelProps {
   jobCoords: Coordinates;
   jobNumber: number;
   jobTitle: string;
+  jobAddress?: string;
   distanceKm: number;
 }
 
@@ -25,6 +26,7 @@ export function JobMobilityTransitPanel({
   jobCoords,
   jobNumber,
   jobTitle,
+  jobAddress,
   distanceKm,
 }: JobMobilityTransitPanelProps) {
   const { locale, t } = useI18n();
@@ -37,16 +39,27 @@ export function JobMobilityTransitPanel({
     };
   }, []);
 
-  const boltPayload = buildExternalAppLaunchPayload('bolt', workerOrigin, jobCoords, jobTitle);
-  const uberPayload = buildExternalAppLaunchPayload('uber', workerOrigin, jobCoords, jobTitle);
-  const wazePayload = buildExternalAppLaunchPayload('waze', workerOrigin, jobCoords, jobTitle);
+  const destinationLabel = jobAddress?.trim() || jobTitle;
+  const boltPayload = buildExternalAppLaunchPayload('bolt', workerOrigin, jobCoords, destinationLabel);
+  const uberPayload = buildExternalAppLaunchPayload('uber', workerOrigin, jobCoords, destinationLabel);
+  const wazePayload = buildExternalAppLaunchPayload('waze', workerOrigin, jobCoords, destinationLabel);
   const transitRoutes = useMemo(
-    () => getTransitRoutesForDestination(jobNumber, distanceKm, locale, 'AZ'),
-    [distanceKm, jobNumber, locale]
+    () =>
+      getTransitRoutesForDestination(
+        jobNumber,
+        distanceKm,
+        locale,
+        'AZ',
+        workerOrigin,
+        jobCoords
+      ),
+    [distanceKm, jobCoords, jobNumber, locale, workerOrigin]
   );
 
   const handleBoltClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
-    const coordStr = `${jobCoords.lat.toFixed(5)}, ${jobCoords.lng.toFixed(5)}`;
+    const coordStr = jobAddress?.trim()
+      ? `${jobAddress.trim()} (${jobCoords.lat.toFixed(5)}, ${jobCoords.lng.toFixed(5)})`
+      : `${jobCoords.lat.toFixed(5)}, ${jobCoords.lng.toFixed(5)}`;
     const ok = await copyTextToClipboard(coordStr);
     if (ok) {
       setCopiedBolt(true);

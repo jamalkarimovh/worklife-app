@@ -4,50 +4,118 @@ import { sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import { buildLocalAvatarSvgDataUri, buildLocalVehicleSvgDataUri } from '../../shared/utils/avatarFallback.ts';
 import { COURIER_CALLOUTS_KEY, COURIER_QR_KEY, notifyStateChange } from './eventBus.ts';
+import { loadMarketOrders } from './marketStore.ts';
+import { issueCourierHandoverWaybill } from './receiptsStore.ts';
 import type {
   CargoCompanyFleetConfig,
   CourierCallout,
   CourierQrSession,
+  CourierVehicleType,
   MaterialOrder,
   PersonalCourierItem,
 } from './types.ts';
 
-export const EXTRA_COURIER_POOL = [
-  {
-    name: 'Elvin Kuryer',
-    phone: '+994 55 312 45 80',
-    plate: '90-WL-712',
-    brand: 'Kia Rio (Pikap)',
-    color: 'Gümüşü',
-    avatar: buildLocalAvatarSvgDataUri('Elvin Kuryer'),
-    vehiclePhoto: buildLocalVehicleSvgDataUri('90-WL-712'),
-    rating: 4.8,
-  },
-  {
-    name: 'Tural Kuryer',
-    phone: '+994 70 615 22 90',
-    plate: '10-WL-518',
-    brand: 'Toyota Prius',
-    color: 'Ağ',
-    avatar: buildLocalAvatarSvgDataUri('Tural Kuryer'),
-    vehiclePhoto: buildLocalVehicleSvgDataUri('10-WL-518'),
-    rating: 4.9,
-  },
-  {
-    name: 'Nihad Kuryer',
-    phone: '+994 51 820 14 60',
-    plate: '99-WL-305',
-    brand: 'Chevrolet Aveo',
-    color: 'Göy',
-    avatar: buildLocalAvatarSvgDataUri('Nihad Kuryer'),
-    vehiclePhoto: buildLocalVehicleSvgDataUri('99-WL-305'),
-    rating: 4.7,
-  },
-] as const;
+export const EXTRA_COURIER_POOL: ReadonlyArray<{
+  name: string;
+  phone: string;
+  plate: string;
+  brand: string;
+  color: string;
+  avatar: string;
+  vehiclePhoto: string;
+  rating: number;
+}> = [];
 
 const COURIER_QR_REGISTRY_KEY = 'worklife_courier_qr_registry_v4';
 const COURIER_FLEET_FUTURE_KEY = 'worklife_cargo_fleet_config_v4';
 const PERSONAL_COURIERS_KEY = 'worklife_personal_couriers_v1';
+export const DELETED_CALLOUT_IDS_KEY = 'worklife_deleted_callout_ids_v1';
+export const COURIER_BUSY_LOCK_KEY = 'worklife_courier_lock_v1';
+
+export interface CourierBusyLockState {
+  busySinceIso: string | null;
+  lastCompletedAtIso: string | null;
+}
+
+export function loadCourierBusyLock(): CourierBusyLockState {
+  const saved = storageGet<Partial<CourierBusyLockState> | null>(COURIER_BUSY_LOCK_KEY, null);
+  return {
+    busySinceIso: typeof saved?.busySinceIso === 'string' ? saved.busySinceIso : null,
+    lastCompletedAtIso:
+      typeof saved?.lastCompletedAtIso === 'string' ? saved.lastCompletedAtIso : null,
+  };
+}
+
+export function markCourierBusyStart(nowIso = new Date().toISOString()): CourierBusyLockState {
+  const prev = loadCourierBusyLock();
+  const next: CourierBusyLockState = {
+    busySinceIso: prev.busySinceIso ?? nowIso,
+    lastCompletedAtIso: prev.lastCompletedAtIso,
+  };
+  storageSet(COURIER_BUSY_LOCK_KEY, next);
+  return next;
+}
+
+export function markCourierDeliveryCompleted(
+  nowIso = new Date().toISOString()
+): CourierBusyLockState {
+  const next: CourierBusyLockState = {
+    busySinceIso: null,
+    lastCompletedAtIso: nowIso,
+  };
+  storageSet(COURIER_BUSY_LOCK_KEY, next);
+  return next;
+}
+
+export function resetCourierBusyLock(): void {
+  storageSet(COURIER_BUSY_LOCK_KEY, { busySinceIso: null, lastCompletedAtIso: null });
+}
+
+/**
+ * True while the courier holds an active callout (accepted/en-route/arrived pending handover)
+ * or an active dispatched delivery order awaiting handover.
+ */
+export function isCourierCurrentlyBusy(
+  callouts: CourierCallout[],
+  orders: MaterialOrder[]
+): boolean {
+  const hasActiveCallout = callouts.some(
+    (c) =>
+      c.status === 'accepted_viewing' ||
+      c.status === 'en_route' ||
+      (c.status === 'arrived' && c.handoverStage !== 'handed_over')
+  );
+  if (hasActiveCallout) return true;
+  return orders.some((o) => o.deliveryMethod !== 'pickup' && o.status === 'dispatched');
+}
+
+/**
+ * Enforces WorkLife v49 Item #7:
+ * - While busy, hide ALL incoming 'calling' callouts (only active non-calling callouts stay visible).
+ * - After delivery completion (lastCompletedAtIso), hide 'calling' callouts created at or before
+ *   lastCompletedAtIso so ONLY strictly NEW callouts created after completion appear.
+ */
+export function filterVisibleCalloutsForCourier(
+  callouts: CourierCallout[],
+  orders: MaterialOrder[],
+  lockState?: CourierBusyLockState
+): CourierCallout[] {
+  const busy = isCourierCurrentlyBusy(callouts, orders);
+  const lock = lockState ?? loadCourierBusyLock();
+  const completedMs = lock.lastCompletedAtIso ? Date.parse(lock.lastCompletedAtIso) : NaN;
+
+  return callouts.filter((c) => {
+    if (c.status !== 'calling') return true;
+    if (busy) return false;
+    if (Number.isFinite(completedMs)) {
+      const createdMs = Date.parse(c.createdAtIso);
+      if (Number.isFinite(createdMs) && createdMs <= completedMs) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
 
 export function getDeterministicCourierQr(courierName: string, plate?: string): string {
   const session = getOrCreateCourierQrSession();
@@ -102,11 +170,56 @@ export function getAvailableCourierCatalog(): Array<{
   return combined;
 }
 
+function isValidCoords(value: unknown): value is Coordinates {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Partial<Coordinates>;
+  return (
+    typeof c.lat === 'number' &&
+    Number.isFinite(c.lat) &&
+    typeof c.lng === 'number' &&
+    Number.isFinite(c.lng)
+  );
+}
+
 export function loadPersonalCouriers(ownerUid?: string): PersonalCourierItem[] {
   const list = storageGet<unknown>(PERSONAL_COURIERS_KEY, []);
-  const typed = Array.isArray(list) ? (list as PersonalCourierItem[]) : [];
-  if (!ownerUid) return typed;
-  return typed.filter((item) => item.ownerUid === ownerUid);
+  if (!Array.isArray(list)) return [];
+  const normalized: PersonalCourierItem[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<PersonalCourierItem>;
+    if (!item.id || typeof item.id !== 'string') continue;
+    const safeName =
+      typeof item.courierName === 'string' && item.courierName.trim()
+        ? item.courierName
+        : 'Kuryer';
+    normalized.push({
+      id: item.id,
+      ownerUid: typeof item.ownerUid === 'string' ? item.ownerUid : '',
+      courierName: safeName,
+      courierPhone: typeof item.courierPhone === 'string' ? item.courierPhone : undefined,
+      courierPlate: typeof item.courierPlate === 'string' ? item.courierPlate : '',
+      courierVehicleBrand:
+        typeof item.courierVehicleBrand === 'string' ? item.courierVehicleBrand : undefined,
+      courierVehicleColor:
+        typeof item.courierVehicleColor === 'string' ? item.courierVehicleColor : undefined,
+      courierAvatarUrl:
+        typeof item.courierAvatarUrl === 'string' && item.courierAvatarUrl
+          ? item.courierAvatarUrl
+          : buildLocalAvatarSvgDataUri(safeName),
+      courierRating:
+        typeof item.courierRating === 'number' && Number.isFinite(item.courierRating)
+          ? item.courierRating
+          : 4.9,
+      courierQrCode: typeof item.courierQrCode === 'string' ? item.courierQrCode : '',
+      addedAtIso:
+        typeof item.addedAtIso === 'string' && item.addedAtIso
+          ? item.addedAtIso
+          : new Date().toISOString(),
+    });
+  }
+  if (!ownerUid) return normalized;
+  return normalized.filter((item) => item.ownerUid === ownerUid);
 }
 
 export function addPersonalCourier(params: {
@@ -218,7 +331,7 @@ export function getFutureCargoCompanyFleetSkeleton(companyId = 'fleet_pending'):
 }
 
 function buildDefaultCourierQrSession(
-  courierName = 'Rəşad Kuryer',
+  courierName = 'Kuryer',
   courierCoords: Coordinates = { lat: 40.3794, lng: 49.8481 },
   courierUid = 'courier_primary'
 ): CourierQrSession {
@@ -229,13 +342,13 @@ function buildDefaultCourierQrSession(
     courierAccountMode: 'individual',
     courierName,
     courierAvatarUrl: buildLocalAvatarSvgDataUri(courierName),
-    courierPhone: '+994 50 777 45 12',
-    courierVehicle: 'Toyota Prius (Ağ) · 99-WL-206',
-    courierVehicleBrand: 'Toyota Prius',
-    courierVehicleColor: 'Ağ',
-    courierVehiclePlate: '99-WL-206',
-    courierVehiclePhotoUrl: buildLocalVehicleSvgDataUri('99-WL-206'),
-    courierRating: 4.9,
+    courierPhone: '',
+    courierVehicle: 'Nəqliyyat qeyd edilməyib',
+    courierVehicleBrand: '',
+    courierVehicleColor: '',
+    courierVehiclePlate: '',
+    courierVehiclePhotoUrl: buildLocalVehicleSvgDataUri('WL'),
+    courierRating: 0,
     courierCoords,
     updatedAtIso: new Date().toISOString(),
   };
@@ -245,18 +358,49 @@ function buildDefaultCourierQrSession(
  * Pure read of the active courier QR session with immutable system QR registry.
  */
 export function getOrCreateCourierQrSession(
-  courierName = 'Rəşad Kuryer',
+  courierName = 'Kuryer',
   courierCoords: Coordinates = { lat: 40.3794, lng: 49.8481 },
   courierUid = 'courier_primary'
 ): CourierQrSession {
   const defaultSession = buildDefaultCourierQrSession(courierName, courierCoords, courierUid);
   const parsed = storageGet<Partial<CourierQrSession> | null>(COURIER_QR_KEY, null);
   if (parsed?.qrCode && (!courierUid || parsed.immutableQrRegistryId === courierUid)) {
+    const safeName =
+      typeof parsed.courierName === 'string' && parsed.courierName.trim()
+        ? parsed.courierName
+        : defaultSession.courierName;
     return {
       ...defaultSession,
       ...parsed,
       qrCode: defaultSession.qrCode,
       immutableQrRegistryId: defaultSession.immutableQrRegistryId,
+      courierName: safeName,
+      courierAvatarUrl:
+        typeof parsed.courierAvatarUrl === 'string' && parsed.courierAvatarUrl
+          ? parsed.courierAvatarUrl
+          : defaultSession.courierAvatarUrl,
+      courierPhone: typeof parsed.courierPhone === 'string' ? parsed.courierPhone : '',
+      courierVehicle:
+        typeof parsed.courierVehicle === 'string' && parsed.courierVehicle
+          ? parsed.courierVehicle
+          : defaultSession.courierVehicle,
+      courierVehicleBrand:
+        typeof parsed.courierVehicleBrand === 'string' ? parsed.courierVehicleBrand : '',
+      courierVehicleColor:
+        typeof parsed.courierVehicleColor === 'string' ? parsed.courierVehicleColor : '',
+      courierVehiclePlate:
+        typeof parsed.courierVehiclePlate === 'string' ? parsed.courierVehiclePlate : '',
+      courierVehiclePhotoUrl:
+        typeof parsed.courierVehiclePhotoUrl === 'string' && parsed.courierVehiclePhotoUrl
+          ? parsed.courierVehiclePhotoUrl
+          : defaultSession.courierVehiclePhotoUrl,
+      courierRating:
+        typeof parsed.courierRating === 'number' && Number.isFinite(parsed.courierRating)
+          ? parsed.courierRating
+          : defaultSession.courierRating,
+      courierCoords: isValidCoords(parsed.courierCoords)
+        ? parsed.courierCoords
+        : defaultSession.courierCoords,
     };
   }
   return defaultSession;
@@ -361,7 +505,45 @@ export function resolveCourierProfileByName(courierName?: string): CourierQrSess
 
 export function loadCourierCallouts(): CourierCallout[] {
   const list = storageGet<unknown>(COURIER_CALLOUTS_KEY, []);
-  return Array.isArray(list) ? (list as CourierCallout[]) : [];
+  if (!Array.isArray(list)) return [];
+  const defaultCoords: Coordinates = { lat: 40.4028, lng: 49.8698 };
+  const normalized: CourierCallout[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const c = raw as Partial<CourierCallout>;
+    if (!c.id || typeof c.id !== 'string') continue;
+    const safeName =
+      typeof c.courierName === 'string' && c.courierName.trim() ? c.courierName : 'Kuryer';
+    normalized.push({
+      ...c,
+      id: c.id,
+      storeId: typeof c.storeId === 'string' && c.storeId ? c.storeId : 'mkt_elektrik_1',
+      storeName: typeof c.storeName === 'string' && c.storeName ? c.storeName : 'Market',
+      storeAddress: typeof c.storeAddress === 'string' ? c.storeAddress : '',
+      storeCoords: isValidCoords(c.storeCoords) ? c.storeCoords : defaultCoords,
+      vehicleType:
+        c.vehicleType === 'moto' ||
+        c.vehicleType === 'sedan' ||
+        c.vehicleType === 'minivan' ||
+        c.vehicleType === 'pickup' ||
+        c.vehicleType === 'truck'
+          ? c.vehicleType
+          : 'sedan',
+      courierName: safeName,
+      courierPlate: typeof c.courierPlate === 'string' ? c.courierPlate : '',
+      courierRating:
+        typeof c.courierRating === 'number' && Number.isFinite(c.courierRating)
+          ? c.courierRating
+          : 4.9,
+      courierCoords: isValidCoords(c.courierCoords) ? c.courierCoords : defaultCoords,
+      status: c.status ?? 'calling',
+      createdAtIso:
+        typeof c.createdAtIso === 'string' && c.createdAtIso
+          ? c.createdAtIso
+          : new Date().toISOString(),
+    });
+  }
+  return normalized;
 }
 
 export function createCourierCallout(params: {
@@ -370,6 +552,12 @@ export function createCourierCallout(params: {
   storeAddress: string;
   storeCoords: Coordinates;
   storePhone?: string;
+  vehicleType?: CourierVehicleType;
+  linkedOrderId?: string;
+  linkedJobNumber?: number;
+  linkedWorkerName?: string;
+  deliveryAddress?: string;
+  deliveryCoords?: Coordinates;
   targetCourier?: {
     name: string;
     phone?: string;
@@ -389,7 +577,7 @@ export function createCourierCallout(params: {
   ).length;
   const totalStoreCount = existing.filter((c) => c.storeId === params.storeId).length;
   const extraCourier =
-    !params.targetCourier && sameStoreActiveCount > 0
+    !params.targetCourier && sameStoreActiveCount > 0 && EXTRA_COURIER_POOL.length > 0
       ? EXTRA_COURIER_POOL[(sameStoreActiveCount - 1) % EXTRA_COURIER_POOL.length]
       : null;
 
@@ -414,6 +602,7 @@ export function createCourierCallout(params: {
     storeAddress: sanitizeText(params.storeAddress, 140),
     storeCoords: params.storeCoords,
     storePhone: params.storePhone,
+    vehicleType: params.vehicleType ?? 'sedan',
     courierName: chosenName,
     courierPhone: params.targetCourier
       ? params.targetCourier.phone || courierSession.courierPhone
@@ -444,6 +633,11 @@ export function createCourierCallout(params: {
     createdAtIso: new Date().toISOString(),
     courierQrCode: chosenQr,
     handoverStage: 'none',
+    linkedOrderId: params.linkedOrderId,
+    linkedJobNumber: params.linkedJobNumber,
+    linkedWorkerName: params.linkedWorkerName ? sanitizeText(params.linkedWorkerName, 80) : undefined,
+    deliveryAddress: params.deliveryAddress ? sanitizeText(params.deliveryAddress, 140) : undefined,
+    deliveryCoords: params.deliveryCoords,
     isPersonalCourier: Boolean(params.targetCourier?.isPersonalCourier),
   };
   const updated = [next, ...existing];
@@ -453,6 +647,13 @@ export function createCourierCallout(params: {
 }
 
 export function cancelCourierCallout(calloutId: string): CourierCallout[] {
+  const deletedRaw = storageGet<unknown>(DELETED_CALLOUT_IDS_KEY, []);
+  const deletedSet = new Set<string>(
+    Array.isArray(deletedRaw) ? deletedRaw.filter((x): x is string => typeof x === 'string') : []
+  );
+  deletedSet.add(calloutId);
+  storageSet(DELETED_CALLOUT_IDS_KEY, Array.from(deletedSet).slice(-500));
+
   const updated = loadCourierCallouts().filter((c) => c.id !== calloutId);
   storageSet(COURIER_CALLOUTS_KEY, updated);
   notifyStateChange();
@@ -494,6 +695,7 @@ export function openCourierCalloutDetails(calloutId: string): CourierCallout[] {
       : c
   );
   storageSet(COURIER_CALLOUTS_KEY, updated);
+  markCourierBusyStart(nowIso);
   notifyStateChange();
   return updated;
 }
@@ -517,6 +719,7 @@ export function startCourierEnRoute(calloutId: string): CourierCallout[] {
       : c
   );
   storageSet(COURIER_CALLOUTS_KEY, updated);
+  markCourierBusyStart(nowIso);
   notifyStateChange();
   return updated;
 }
@@ -593,6 +796,23 @@ export function completeCalloutQrHandover(
       : c
   );
   storageSet(COURIER_CALLOUTS_KEY, updated);
+  const handedCallout = updated.find((c) => c.id === calloutId);
+  if (handedCallout) {
+    const linkedOrder = handedCallout.linkedOrderId
+      ? loadMarketOrders().find((o) => o.id === handedCallout.linkedOrderId)
+      : undefined;
+    issueCourierHandoverWaybill({
+      refId: calloutId,
+      jobId: linkedOrder?.jobId,
+      jobNumber: linkedOrder?.jobNumber,
+      orderId: handedCallout.linkedOrderId,
+      calloutId: handedCallout.id,
+      storeName: handedCallout.storeName,
+      courierName: handedCallout.courierName,
+      workerName: linkedOrder?.workerName,
+      itemsSummary: linkedOrder?.itemsSummary || 'Kuryer QR təhvil bağlaması',
+    });
+  }
   recordAuditEvent({
     actorUid,
     action: 'CALLOUT_QR_HANDED_OVER',
@@ -629,4 +849,70 @@ export function getTodayCourierAcceptedCount(
     return dateStr === todayKey;
   }).length;
   return acceptedCalls + acceptedDeliveries;
+}
+
+/**
+ * Broadcasts live courier GPS coordinates into active callouts and dispatched delivery orders
+ * when movement exceeds ~15m so Workers and Markets see the courier moving live on the map.
+ */
+export function updateCourierLiveCoords(coords: Coordinates, courierName?: string): boolean {
+  if (!isValidCoords(coords)) return false;
+  const normalizedTarget = (courierName ?? '').trim().toLowerCase();
+  const nowIso = new Date().toISOString();
+  const movedEnough = (prev?: Coordinates) => {
+    if (!prev || !isValidCoords(prev)) return true;
+    return Math.abs(prev.lat - coords.lat) > 0.00015 || Math.abs(prev.lng - coords.lng) > 0.00015;
+  };
+
+  let calloutsChanged = false;
+  const calloutsRaw = storageGet<unknown>(COURIER_CALLOUTS_KEY, []);
+  if (Array.isArray(calloutsRaw)) {
+    const nextCallouts = (calloutsRaw as CourierCallout[]).map((c) => {
+      if (c.status !== 'accepted_viewing' && c.status !== 'en_route') return c;
+      if (
+        normalizedTarget &&
+        (c.courierName || '').trim().toLowerCase() !== normalizedTarget
+      ) {
+        return c;
+      }
+      if (!movedEnough(c.courierCoords)) return c;
+      calloutsChanged = true;
+      return { ...c, courierCoords: { lat: coords.lat, lng: coords.lng } };
+    });
+    if (calloutsChanged) {
+      storageSet(COURIER_CALLOUTS_KEY, nextCallouts);
+    }
+  }
+
+  let ordersChanged = false;
+  const ordersRaw = storageGet<unknown>('worklife_market_orders_v1', []);
+  if (Array.isArray(ordersRaw)) {
+    const nextOrders = (ordersRaw as MaterialOrder[]).map((o) => {
+      if (o.deliveryMethod === 'pickup') return o;
+      if (o.status !== 'dispatched' && o.status !== 'courier_delivered') return o;
+      if (
+        normalizedTarget &&
+        o.courierName &&
+        o.courierName.trim().toLowerCase() !== normalizedTarget
+      ) {
+        return o;
+      }
+      if (!movedEnough(o.courierCoords)) return o;
+      ordersChanged = true;
+      return {
+        ...o,
+        courierCoords: { lat: coords.lat, lng: coords.lng },
+        updatedAtIso: nowIso,
+      };
+    });
+    if (ordersChanged) {
+      storageSet('worklife_market_orders_v1', nextOrders);
+    }
+  }
+
+  if (calloutsChanged || ordersChanged) {
+    notifyStateChange();
+    return true;
+  }
+  return false;
 }

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Archive, Calendar, Package, RotateCcw, Search, Truck, UserCheck, Wrench } from 'lucide-react';
+import { Archive, Calendar, Package, RotateCcw, Search, Truck, UserCheck, Wrench, X } from 'lucide-react';
+import { usePersistedState } from '../../../core/draftPersistence.ts';
 import type { MaterialOrder } from '../../../services/worklifeStore.ts';
 import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
-import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 
 type ArchiveSectionTab = 'orders' | 'items' | 'couriers' | 'workers';
 
@@ -22,16 +22,21 @@ function formatDateTimeAz(iso: string): string {
 
 export function MarketArchiveView({
   orders,
-  onShowToast,
+  onShowToast: _onShowToast,
   onClose,
   inline = false,
 }: MarketArchiveViewProps) {
+  void _onShowToast;
   const [section, setSection] = useState<ArchiveSectionTab>('orders');
   const [searchQuery, setSearchQuery] = useState('');
   const [yearFilter, setYearFilter] = useState('all');
   const [monthFilter, setMonthFilter] = useState('all');
   const [dayFilter, setDayFilter] = useState('');
   const [hourFilter, setHourFilter] = useState('all');
+  const [dismissedIds, setDismissedIds] = usePersistedState<string[]>(
+    'market_dismissed_archive_ids_v1',
+    []
+  );
 
   const availableYears = useMemo(() => {
     const years = new Set<string>();
@@ -44,6 +49,9 @@ export function MarketArchiveView({
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return orders.filter((ord) => {
+      if ((ord.status === 'rejected' || ord.status === 'delivered') && dismissedIds.includes(ord.id)) {
+        return false;
+      }
       const iso = ord.qrScannedAtIso || ord.createdAtIso || '';
       const y = iso.slice(0, 4);
       const m = iso.slice(5, 7);
@@ -71,7 +79,7 @@ export function MarketArchiveView({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [orders, searchQuery, yearFilter, monthFilter, dayFilter, hourFilter]);
+  }, [dismissedIds, orders, searchQuery, yearFilter, monthFilter, dayFilter, hourFilter]);
 
   const courierOrders = useMemo(
     () => filteredOrders.filter((o) => Boolean(o.courierName) || o.deliveryMethod !== 'pickup'),
@@ -249,23 +257,21 @@ export function MarketArchiveView({
                       <span>{formatDateTimeAz(ord.qrScannedAtIso || ord.createdAtIso)}</span>
                     </p>
                   </div>
-                  <ShareReceiptButton
-                    receipt={{
-                      id: `arch_ord_${ord.id}`,
-                      kind: 'archive',
-                      title: `Arxiv Çeki #${ord.jobNumber}`,
-                      subtitle: ord.storeName,
-                      lines: [
-                        { label: 'Tarix', value: formatDateTimeAz(ord.qrScannedAtIso || ord.createdAtIso) },
-                        { label: 'Usta', value: ord.workerName },
-                        { label: 'Kuryer', value: ord.courierName || 'Özü götürdü' },
-                        { label: 'Mallar', value: ord.itemsSummary },
-                        { label: 'Məbləğ', value: `${ord.totalAmount} ₼` },
-                      ],
-                      timestampIso: ord.createdAtIso,
-                    }}
-                    onSent={onShowToast}
-                  />
+                  {(ord.status === 'rejected' || ord.status === 'delivered') && (
+                    <button
+                      type="button"
+                      data-testid={`dismiss-archive-order-${ord.id}`}
+                      aria-label={ord.status === 'rejected' ? 'Ləğv edilən sifarişi sil' : 'Arxiv qeydini təmizlə'}
+                      onClick={() =>
+                        setDismissedIds((prev) =>
+                          prev.includes(ord.id) ? prev : [...prev, ord.id]
+                        )
+                      }
+                      className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-700 dark:text-slate-300">{ord.itemsSummary}</p>
                 <div className="flex items-center justify-between text-[10.5px] font-bold pt-1 border-t border-slate-100 dark:border-slate-800">
@@ -296,21 +302,6 @@ export function MarketArchiveView({
                   {ord.totalAmount} ₼
                 </p>
               </div>
-              <ShareReceiptButton
-                receipt={{
-                  id: `arch_item_${ord.id}`,
-                  kind: 'archive',
-                  title: `Mal Siyahısı #${ord.jobNumber}`,
-                  subtitle: ord.storeName,
-                  lines: [
-                    { label: 'Mallar', value: ord.itemsSummary },
-                    { label: 'Məbləğ', value: `${ord.totalAmount} ₼` },
-                    { label: 'Tarix', value: formatDateTimeAz(ord.createdAtIso) },
-                  ],
-                  timestampIso: ord.createdAtIso,
-                }}
-                onSent={onShowToast}
-              />
             </div>
           ))}
 
@@ -332,21 +323,6 @@ export function MarketArchiveView({
                   #{ord.jobNumber} → {ord.workerName} · {formatDateTimeAz(ord.qrScannedAtIso || ord.createdAtIso)}
                 </p>
               </div>
-              <ShareReceiptButton
-                receipt={{
-                  id: `arch_cour_${ord.id}`,
-                  kind: 'courier',
-                  title: `Kuryer Arxivi #${ord.jobNumber}`,
-                  subtitle: ord.courierName || 'Kuryer',
-                  lines: [
-                    { label: 'Nəqliyyat', value: ord.courierVehicle || '-' },
-                    { label: 'QR', value: ord.courierQrCode || '-' },
-                    { label: 'Usta', value: ord.workerName },
-                  ],
-                  timestampIso: ord.qrScannedAtIso || ord.createdAtIso,
-                }}
-                onSent={onShowToast}
-              />
             </div>
           ))}
 
@@ -366,21 +342,6 @@ export function MarketArchiveView({
                   {w.phone || 'Telefon yoxdur'} · {w.orders.length} sifariş · Cəmi: {w.total} ₼
                 </p>
               </div>
-              <ShareReceiptButton
-                receipt={{
-                  id: `arch_wrk_${w.workerName}`,
-                  kind: 'worker',
-                  title: 'Market Usta Arxivi',
-                  subtitle: w.workerName,
-                  lines: [
-                    { label: 'Sifariş sayı', value: String(w.orders.length) },
-                    { label: 'Ümumi məbləğ', value: `${w.total} ₼` },
-                    { label: 'Telefon', value: w.phone || '-' },
-                  ],
-                  timestampIso: w.orders[0]?.createdAtIso || new Date().toISOString(),
-                }}
-                onSent={onShowToast}
-              />
             </div>
           ))}
       </div>

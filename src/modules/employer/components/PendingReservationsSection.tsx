@@ -11,9 +11,8 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import { formatJobPrice, type JobListing, type WorkerReservation } from '../../../services/worklifeStore.ts';
+import { type JobListing, type WorkerReservation } from '../../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../../shared/components/AvatarBadge.tsx';
-import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 
 interface PendingReservationsSectionProps {
   jobsWithPendingReservations: JobListing[];
@@ -91,21 +90,6 @@ export function PendingReservationsSection({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <ShareReceiptButton
-              receipt={{
-                id: `res_${job.id}_${res.workerId}`,
-                kind: 'worker',
-                title: `Usta Rezervi #${job.jobNumber}`,
-                subtitle: job.title,
-                lines: [
-                  { label: 'Usta', value: res.workerName },
-                  { label: 'Reytinq', value: `${res.rating.toFixed(1)} ⭐ (${res.completedJobs} iş)` },
-                  { label: 'ETA', value: `~${res.etaMinutes} dəq` },
-                  { label: 'Təklif', value: formatJobPrice(job, t('emp.priceNegotiable')) },
-                ],
-                timestampIso: res.reservedAtIso,
-              }}
-            />
             {isApproved ? (
               <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
                 Seçildi

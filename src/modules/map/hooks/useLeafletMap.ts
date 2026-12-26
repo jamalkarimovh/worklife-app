@@ -6,14 +6,14 @@ import { createBakuCanvasTileLayer, type MapColorTheme } from '../bakuFallbackTi
 
 export const ONLINE_TILE_PROVIDERS = [
   {
-    id: 'osm-standard',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    maxZoom: 19,
-    maxNativeZoom: 19,
+    id: 'google-maps',
+    url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=az',
+    maxZoom: 20,
+    maxNativeZoom: 20,
   },
   {
-    id: 'osm-de',
-    url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+    id: 'osm-standard',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     maxZoom: 19,
     maxNativeZoom: 19,
   },
@@ -39,10 +39,29 @@ interface SavedCameraState {
   zoom: number;
 }
 
+/**
+ * Converts a screen-space drag delta (dx, dy) into Leaflet map panBy([panX, panY])
+ * accounting for the stage's CSS rotation (-bearingDeg).
+ */
+export function rotateScreenDragToMapPan(
+  dx: number,
+  dy: number,
+  bearingDeg: number
+): [number, number] {
+  const rad = (bearingDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const negDx = -dx;
+  const negDy = -dy;
+  return [negDx * cos - negDy * sin, negDx * sin + negDy * cos];
+}
+
 export function useLeafletMap(params: {
   initialCenter: Coordinates;
   pickingBoltLocation: boolean;
   onPickedCenterChange: (coords: Coordinates) => void;
+  mapBearingRef?: { current: number };
+  onUserManualPan?: () => void;
   theme?: MapColorTheme;
   persistenceKey?: string;
   mountKey?: string;
@@ -51,11 +70,14 @@ export function useLeafletMap(params: {
     initialCenter,
     pickingBoltLocation,
     onPickedCenterChange,
+    mapBearingRef,
+    onUserManualPan,
     theme = 'light',
     persistenceKey,
     mountKey = 'default',
   } = params;
 
+  const viewportElRef = useRef<HTMLDivElement | null>(null);
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<MapLayerHandles | null>(null);
@@ -63,14 +85,16 @@ export function useLeafletMap(params: {
   const onlineTileRef = useRef<L.TileLayer | null>(null);
   const pickingRef = useRef(pickingBoltLocation);
   const onPickedRef = useRef(onPickedCenterChange);
+  const onManualPanRef = useRef(onUserManualPan);
   const persistKeyRef = useRef(persistenceKey);
   const [mapReadyVersion, setMapReadyVersion] = useState(0);
 
   useEffect(() => {
     pickingRef.current = pickingBoltLocation;
     onPickedRef.current = onPickedCenterChange;
+    onManualPanRef.current = onUserManualPan;
     persistKeyRef.current = persistenceKey;
-  }, [pickingBoltLocation, onPickedCenterChange, persistenceKey]);
+  }, [pickingBoltLocation, onPickedCenterChange, onUserManualPan, persistenceKey]);
 
   useEffect(() => {
     const container = mapElRef.current;
@@ -82,13 +106,27 @@ export function useLeafletMap(params: {
       ? loadPersistedDraft<SavedCameraState | null>(`map_cam:${persistenceKey}`, null)
       : null;
 
+    // Disable Leaflet's flaky WebView touch/drag handlers and drive panning & 2-finger pinch
+    // via our rotation-aware native touch/mouse controller below so 1-finger panning NEVER zooms.
     const map = L.map(container, {
       center: savedCam ? [savedCam.lat, savedCam.lng] : [initialCenter.lat, initialCenter.lng],
-      zoom: savedCam ? Math.min(19, Math.max(10, savedCam.zoom)) : 15,
+      zoom: savedCam ? Math.min(19, Math.max(10, savedCam.zoom)) : 13.5,
       minZoom: 4,
       maxZoom: 19,
+      zoomSnap: 0.5,
+      zoomDelta: 1,
       zoomControl: false,
       attributionControl: false,
+      preferCanvas: true,
+      fadeAnimation: false,
+      zoomAnimation: true,
+      markerZoomAnimation: true,
+      dragging: false,
+      touchZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      bounceAtZoomLimits: false,
+      scrollWheelZoom: true,
     });
 
     // Layer 1: Offline Obsidian Gold Pro vector canvas base (zIndex 1)
@@ -107,7 +145,8 @@ export function useLeafletMap(params: {
         zIndex: 2,
         className: 'wl-real-tile-layer',
         keepBuffer: 2,
-        updateWhenIdle: false,
+        updateWhenZooming: false,
+        updateWhenIdle: true,
       });
 
       tileLayer.on('tileload', () => {
@@ -149,17 +188,316 @@ export function useLeafletMap(params: {
       });
     };
 
-    map.on('moveend', () => {
-      saveCamera();
+    const emitPickedCenter = () => {
       if (!pickingRef.current) return;
       const c = map.getCenter();
       onPickedRef.current({
         lat: Number(c.lat.toFixed(5)),
         lng: Number(c.lng.toFixed(5)),
       });
+    };
+
+    map.on('moveend', () => {
+      if (isUserDragging) return;
+      saveCamera();
+      emitPickedCenter();
     });
 
-    map.on('zoomend', saveCamera);
+    map.on('zoomend', () => {
+      if (isUserDragging) return;
+      saveCamera();
+    });
+
+    // Bulletproof 1-finger pan + 2-finger pinch + mouse/pointer drag controller (rotation-aware, RAF-batched)
+    const gestureTarget = viewportElRef.current ?? container;
+    const isMapControlElement = (target: EventTarget | null): boolean => {
+      return target instanceof Element && Boolean(target.closest('[data-map-control="true"]'));
+    };
+
+    let isUserDragging = false;
+    let pendingDx = 0;
+    let pendingDy = 0;
+    let panRafId: number | null = null;
+    let touchMode: 'none' | 'pan' | 'pinch' = 'none';
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let lastMoveTime = 0;
+    let velocityX = 0;
+    let velocityY = 0;
+    let didPan = false;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 15;
+    let pendingPinchZoom: number | null = null;
+    let pinchRafId: number | null = null;
+    let mouseDragging = false;
+    let mouseStartX = 0;
+    let mouseStartY = 0;
+    let mouseLastX = 0;
+    let mouseLastY = 0;
+    let mouseDidPan = false;
+
+    const getBearing = () => mapBearingRef?.current ?? 0;
+
+    const flushPendingPan = () => {
+      if (panRafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(panRafId);
+        panRafId = null;
+      }
+      if (Math.abs(pendingDx) < 0.01 && Math.abs(pendingDy) < 0.01) {
+        pendingDx = 0;
+        pendingDy = 0;
+        return;
+      }
+      const dx = pendingDx;
+      const dy = pendingDy;
+      pendingDx = 0;
+      pendingDy = 0;
+      const [panX, panY] = rotateScreenDragToMapPan(dx, dy, getBearing());
+      map.panBy([panX, panY], { animate: false, noMoveStart: true });
+    };
+
+    const flushPendingPinchZoom = () => {
+      if (pinchRafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pinchRafId);
+        pinchRafId = null;
+      }
+      if (pendingPinchZoom === null) return;
+      const target = pendingPinchZoom;
+      pendingPinchZoom = null;
+      if (Math.abs(target - map.getZoom()) < 0.08) return;
+      map.setZoom(target, { animate: false });
+    };
+
+    const queuePinchZoom = (nextZoom: number) => {
+      pendingPinchZoom = nextZoom;
+      if (typeof requestAnimationFrame === 'function') {
+        if (pinchRafId === null) {
+          pinchRafId = requestAnimationFrame(() => {
+            pinchRafId = null;
+            flushPendingPinchZoom();
+          });
+        }
+      } else {
+        flushPendingPinchZoom();
+      }
+    };
+
+    const queuePanDelta = (dx: number, dy: number) => {
+      pendingDx += dx;
+      pendingDy += dy;
+      if (typeof requestAnimationFrame === 'function') {
+        if (panRafId === null) {
+          panRafId = requestAnimationFrame(() => {
+            panRafId = null;
+            flushPendingPan();
+          });
+        }
+      } else {
+        flushPendingPan();
+      }
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (isMapControlElement(e.target)) return;
+      if (e.touches.length === 1) {
+        e.stopPropagation();
+        map.stop();
+        const t = e.touches[0];
+        touchMode = 'pan';
+        startX = t.clientX;
+        startY = t.clientY;
+        lastX = t.clientX;
+        lastY = t.clientY;
+        lastMoveTime = Date.now();
+        velocityX = 0;
+        velocityY = 0;
+        didPan = false;
+      } else if (e.touches.length >= 2) {
+        e.preventDefault();
+        e.stopPropagation();
+        map.stop();
+        flushPendingPan();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        touchMode = 'pinch';
+        isUserDragging = true;
+        pinchStartDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        pinchStartZoom = map.getZoom();
+        didPan = true;
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (touchMode === 'none') return;
+      if (touchMode === 'pan' && e.touches.length === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        const t = e.touches[0];
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) return;
+
+        if (!didPan && Math.hypot(t.clientX - startX, t.clientY - startY) > 3) {
+          didPan = true;
+          isUserDragging = true;
+          onManualPanRef.current?.();
+        }
+
+        const now = Date.now();
+        const dt = Math.max(8, now - lastMoveTime);
+        velocityX = velocityX * 0.4 + (dx / dt) * 0.6;
+        velocityY = velocityY * 0.4 + (dy / dt) * 0.6;
+        lastMoveTime = now;
+        lastX = t.clientX;
+        lastY = t.clientY;
+
+        queuePanDelta(dx, dy);
+      } else if (e.touches.length >= 2) {
+        e.preventDefault();
+        e.stopPropagation();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        if (touchMode !== 'pinch' || pinchStartDist < 10) {
+          touchMode = 'pinch';
+          isUserDragging = true;
+          pinchStartDist = Math.max(10, dist);
+          pinchStartZoom = map.getZoom();
+          return;
+        }
+        const scale = dist / pinchStartDist;
+        const zoomDelta = Math.log2(Math.max(0.25, Math.min(4, scale)));
+        const nextZoom = Math.min(19, Math.max(4, pinchStartZoom + zoomDelta));
+        queuePinchZoom(nextZoom);
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (touchMode === 'pan' && e.touches.length === 0) {
+        flushPendingPan();
+        isUserDragging = false;
+        if (didPan) {
+          const speed = Math.hypot(velocityX, velocityY);
+          if (speed > 0.18) {
+            const glideDx = Math.max(-140, Math.min(140, velocityX * 140));
+            const glideDy = Math.max(-140, Math.min(140, velocityY * 140));
+            const [panX, panY] = rotateScreenDragToMapPan(glideDx, glideDy, getBearing());
+            map.panBy([panX, panY], { animate: true, duration: 0.22 });
+          } else {
+            saveCamera();
+            emitPickedCenter();
+          }
+        }
+        touchMode = 'none';
+      } else if (touchMode === 'pinch' && e.touches.length === 1) {
+        // Transition smoothly back to 1-finger pan if user lifts one finger after pinching
+        flushPendingPinchZoom();
+        flushPendingPan();
+        const t = e.touches[0];
+        touchMode = 'pan';
+        startX = t.clientX;
+        startY = t.clientY;
+        lastX = t.clientX;
+        lastY = t.clientY;
+        velocityX = 0;
+        velocityY = 0;
+        didPan = true;
+      } else if (e.touches.length === 0) {
+        flushPendingPinchZoom();
+        flushPendingPan();
+        isUserDragging = false;
+        saveCamera();
+        touchMode = 'none';
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0 || isMapControlElement(e.target)) return;
+      map.stop();
+      mouseDragging = true;
+      mouseStartX = e.clientX;
+      mouseStartY = e.clientY;
+      mouseLastX = e.clientX;
+      mouseLastY = e.clientY;
+      mouseDidPan = false;
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!mouseDragging) return;
+      const dx = e.clientX - mouseLastX;
+      const dy = e.clientY - mouseLastY;
+      if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) return;
+      if (!mouseDidPan && Math.hypot(e.clientX - mouseStartX, e.clientY - mouseStartY) > 3) {
+        mouseDidPan = true;
+        isUserDragging = true;
+        onManualPanRef.current?.();
+      }
+      mouseLastX = e.clientX;
+      mouseLastY = e.clientY;
+      queuePanDelta(dx, dy);
+    };
+
+    const handleMouseUp = () => {
+      if (!mouseDragging) return;
+      flushPendingPan();
+      mouseDragging = false;
+      isUserDragging = false;
+      if (mouseDidPan) {
+        saveCamera();
+        emitPickedCenter();
+      }
+    };
+
+    let penPointerId: number | null = null;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen' || touchMode !== 'none' || mouseDragging) return;
+      if (isMapControlElement(e.target)) return;
+      map.stop();
+      penPointerId = e.pointerId;
+      mouseStartX = e.clientX;
+      mouseStartY = e.clientY;
+      mouseLastX = e.clientX;
+      mouseLastY = e.clientY;
+      mouseDidPan = false;
+    };
+    const handlePointerMove = (e: PointerEvent) => {
+      if (penPointerId === null || e.pointerId !== penPointerId) return;
+      const dx = e.clientX - mouseLastX;
+      const dy = e.clientY - mouseLastY;
+      if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) return;
+      if (!mouseDidPan && Math.hypot(e.clientX - mouseStartX, e.clientY - mouseStartY) > 3) {
+        mouseDidPan = true;
+        isUserDragging = true;
+        onManualPanRef.current?.();
+      }
+      mouseLastX = e.clientX;
+      mouseLastY = e.clientY;
+      queuePanDelta(dx, dy);
+    };
+    const handlePointerUp = (e: PointerEvent) => {
+      if (penPointerId === null || e.pointerId !== penPointerId) return;
+      flushPendingPan();
+      penPointerId = null;
+      isUserDragging = false;
+      if (mouseDidPan) {
+        saveCamera();
+        emitPickedCenter();
+      }
+    };
+
+    gestureTarget.addEventListener('touchstart', handleTouchStart, { passive: false });
+    gestureTarget.addEventListener('touchmove', handleTouchMove, { passive: false });
+    gestureTarget.addEventListener('touchend', handleTouchEnd, { passive: true });
+    gestureTarget.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+    gestureTarget.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    gestureTarget.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
 
     mapRef.current = map;
     layersRef.current = {
@@ -200,8 +538,27 @@ export function useLeafletMap(params: {
 
     return () => {
       disposed = true;
+      if (panRafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(panRafId);
+        panRafId = null;
+      }
       window.clearTimeout(timer180);
       window.clearTimeout(timer500);
+      gestureTarget.removeEventListener('touchstart', handleTouchStart);
+      gestureTarget.removeEventListener('touchmove', handleTouchMove);
+      gestureTarget.removeEventListener('touchend', handleTouchEnd);
+      gestureTarget.removeEventListener('touchcancel', handleTouchEnd);
+      if (pinchRafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pinchRafId);
+        pinchRafId = null;
+      }
+      gestureTarget.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      gestureTarget.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
       resizeObserver?.disconnect();
       window.removeEventListener('resize', invalidateSafe);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -228,15 +585,51 @@ export function useLeafletMap(params: {
     mapRef.current?.flyTo([coords.lat, coords.lng], zoom, { duration: 0.45 });
   }, []);
 
-  const zoomIn = useCallback(() => mapRef.current?.zoomIn(), []);
-  const zoomOut = useCallback(() => mapRef.current?.zoomOut(), []);
+  /**
+   * Waze follow camera: centers Leaflet directly on the user's position while MapCanvas
+   * anchors the rotating stage pivot at 66% viewport height so rotating never triggers
+   * competing Leaflet pan animations or jitter.
+   */
+  const centerOnUserWithOffset = useCallback(
+    (
+      coords: Coordinates,
+      _bearingDeg = 0,
+      _verticalOffsetRatio = 0.16,
+      zoom?: number,
+      animate = true
+    ) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const targetZoom = zoom ?? map.getZoom();
+      map.setView([coords.lat, coords.lng], targetZoom, {
+        animate,
+        duration: animate ? 0.35 : 0,
+      });
+    },
+    []
+  );
+
+  const zoomIn = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.stop();
+    map.zoomIn(1, { animate: true });
+  }, []);
+  const zoomOut = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.stop();
+    map.zoomOut(1, { animate: true });
+  }, []);
 
   return {
+    viewportElRef,
     mapElRef,
     mapRef,
     layersRef,
     mapReadyVersion,
     flyTo,
+    centerOnUserWithOffset,
     zoomIn,
     zoomOut,
   };

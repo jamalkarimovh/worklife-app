@@ -14,11 +14,14 @@ import { isSafeImageUrl } from '../../../core/security.ts';
 import {
   addUserSuggestion,
   appendSupportMessage,
+  buildSmartSupportReply,
+  loadAdminConfig,
   loadSupportMessages,
   loadUserSuggestions,
   type SupportChatMessage,
   type UserSuggestion,
 } from '../../../services/worklifeStore.ts';
+import { buildSafeTelHref, buildSafeWhatsAppHref } from '../../../shared/utils/contactLinks.ts';
 
 function buildFallbackSilentWavDataUrl(): string {
   // Minimal valid 0.2s mono PCM WAV header for headless/mic-free environments
@@ -32,6 +35,9 @@ interface SupportScreenProps {
 
 export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
   const { locale, t } = useI18n();
+  const officePhone = loadAdminConfig().companyOfficePhone;
+  const officeTelHref = buildSafeTelHref(officePhone);
+  const officeWaHref = buildSafeWhatsAppHref(officePhone);
   const localeBcp =
     locale === 'tr' ? 'tr-TR' : locale === 'ru' ? 'ru-RU' : locale === 'en' ? 'en-US' : 'az-AZ';
 
@@ -63,10 +69,10 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
     };
   }, []);
 
-  const scheduleAgentReply = (replyText: string) => {
+  const scheduleAgentReply = (replyText: string, ticketId?: string) => {
     if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
     replyTimerRef.current = window.setTimeout(() => {
-      setSupportMessages(appendSupportMessage('agent', replyText, localeBcp));
+      setSupportMessages(appendSupportMessage('agent', replyText, localeBcp, { ticketId }));
     }, 500);
   };
 
@@ -76,7 +82,8 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
     if (!clean) return;
     setSupportMessages(appendSupportMessage('user', clean, localeBcp));
     setSupportDraft('');
-    scheduleAgentReply(t('support.autoReplyText'));
+    const smart = buildSmartSupportReply(clean, t('support.autoReplyText'));
+    scheduleAgentReply(smart.reply, smart.ticketId);
   };
 
   const handleAttachPhoto = (e: ChangeEvent<HTMLInputElement>) => {
@@ -180,8 +187,18 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
         };
         recorder.start();
       }
-    } catch {
-      // Headless or mic-denied device still supports clean fallback WAV send on stop
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setIsRecordingVoice(false);
+        if (recordIntervalRef.current) {
+          window.clearInterval(recordIntervalRef.current);
+          recordIntervalRef.current = null;
+        }
+        recordSecRef.current = 0;
+        setRecordSeconds(0);
+        onShowToast('Mikrofon icazəsi verilmədi. Zəhmət olmasa cihaz icazəsini aktiv edin.');
+      }
     }
   };
 
@@ -250,22 +267,52 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
               </p>
             </div>
             <div className="flex gap-1.5">
-              <a
-                href="tel:+994505551234"
-                aria-label={t('common.call')}
-                className="min-w-9 min-h-9 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 flex items-center justify-center"
-              >
-                <PhoneCall className="w-4 h-4" />
-              </a>
-              <a
-                href="https://wa.me/994505551234"
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t('common.whatsapp')}
-                className="min-w-9 min-h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center"
-              >
-                <MessageCircle className="w-4 h-4" />
-              </a>
+              {officeTelHref ? (
+                <a
+                  href={officeTelHref}
+                  aria-label={t('common.call')}
+                  className="min-w-9 min-h-9 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 flex items-center justify-center"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={t('common.call')}
+                  onClick={() =>
+                    onShowToast(
+                      'Rəsmi dəstək nömrəsi hələ təyin olunmayıb. Canlı çat vasitəsilə yazın.'
+                    )
+                  }
+                  className="min-w-9 min-h-9 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 flex items-center justify-center cursor-pointer"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                </button>
+              )}
+              {officeWaHref ? (
+                <a
+                  href={officeWaHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={t('common.whatsapp')}
+                  className="min-w-9 min-h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={t('common.whatsapp')}
+                  onClick={() =>
+                    onShowToast(
+                      'Rəsmi WhatsApp dəstək nömrəsi hələ təyin olunmayıb. Canlı çat vasitəsilə yazın.'
+                    )
+                  }
+                  className="min-w-9 min-h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center cursor-pointer"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -302,13 +349,21 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
                   </div>
                 )}
                 <p>{msg.text}</p>
-                <p
-                  className={`text-[9.5px] mt-0.5 ${
+                <div
+                  className={`flex items-center justify-between gap-2 text-[9.5px] mt-0.5 ${
                     msg.from === 'user' ? 'text-teal-100' : 'text-slate-400'
                   }`}
                 >
-                  {msg.time}
-                </p>
+                  <span>{msg.time}</span>
+                  {msg.ticketId && (
+                    <span
+                      data-testid={`support-ticket-badge-${msg.ticketId}`}
+                      className="font-mono font-bold text-teal-600 dark:text-teal-400"
+                    >
+                      #{msg.ticketId}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

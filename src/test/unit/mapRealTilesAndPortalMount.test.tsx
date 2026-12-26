@@ -33,9 +33,10 @@ describe('Real street map tiles, Obsidian/Daylight toggle, and portal switching 
     localStorage.clear();
   });
 
-  it('defines 3 HTTPS real-tile providers starting with OpenStreetMap standard', () => {
+  it('defines 3 HTTPS real-tile providers starting with Google Maps', () => {
     expect(ONLINE_TILE_PROVIDERS).toHaveLength(3);
-    expect(ONLINE_TILE_PROVIDERS[0].url).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    expect(ONLINE_TILE_PROVIDERS[0].id).toBe('google-maps');
+    expect(ONLINE_TILE_PROVIDERS[0].url).toContain('google.com');
     for (const provider of ONLINE_TILE_PROVIDERS) {
       expect(provider.url.startsWith('https://')).toBe(true);
     }

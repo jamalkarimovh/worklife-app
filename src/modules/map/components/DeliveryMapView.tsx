@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   BellRing,
   Building2,
@@ -10,12 +10,13 @@ import {
   PhoneCall,
   Send,
   ShieldCheck,
+  Star,
   Truck,
   UserRound,
   X,
 } from 'lucide-react';
 import { QrCodeSvg } from '../../../components/ui/QrTools.tsx';
-import { COURIER_SUBSCRIPTION_TIERS, type Coordinates } from '../../../core/countryConfig.ts';
+import type { Coordinates } from '../../../core/countryConfig.ts';
 import { usePersistedState } from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
@@ -23,14 +24,20 @@ import {
   buildExternalAppLaunchPayload,
   launchExternalTransportApp,
 } from '../../../services/externalAppLauncher.ts';
-import { calculateDistanceKm, type RoadRouteResult } from '../../../services/mobilityService.ts';
+import {
+  estimateRideMinutes,
+  estimateRoadDistanceKm,
+  type RoadRouteResult,
+} from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
   completeMaterialDelivery,
   courierConfirmPickupFromMarket,
+  filterVisibleCalloutsForCourier,
   getFutureCargoCompanyFleetSkeleton,
   getOrCreateCourierQrSession,
-  getTodayCourierAcceptedCount,
+  isCourierCurrentlyBusy,
+  loadAllMarketStores,
   markCourierArrived,
   openCourierCalloutDetails,
   revertCourierCalloutStep,
@@ -41,12 +48,12 @@ import {
   type MaterialOrder,
 } from '../../../services/worklifeStore.ts';
 import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
-import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 import {
   buildLocalAvatarSvgDataUri,
   buildLocalVehicleSvgDataUri,
 } from '../../../shared/utils/avatarFallback.ts';
 import { buildSafeTelHref } from '../../../shared/utils/contactLinks.ts';
+import { CourierVehicleBadge } from '../../../shared/components/CourierVehicleIcon.tsx';
 
 interface DeliveryMapViewProps {
   courierTier: 'standart' | 'pro' | 'ultra';
@@ -58,12 +65,18 @@ interface DeliveryMapViewProps {
   courierDispatchedOrders: MaterialOrder[];
   onOrdersUpdated: (next: MaterialOrder[]) => void;
   courierRoadRoutes: Record<string, RoadRouteResult>;
+  onFocusDeliveryRoute?: (order: MaterialOrder) => void;
+  showMap?: boolean;
+  showOperations?: boolean;
+  isDesktopSplit?: boolean;
+  onOpenMapTab?: () => void;
+  onOpenOperationsTab?: () => void;
   onShowToast: (msg: string) => void;
   renderMapCanvas: () => React.ReactNode;
 }
 
 export function DeliveryMapView({
-  courierTier,
+  courierTier: _courierTier,
   userPos,
   courierCallouts,
   onCalloutsUpdated,
@@ -72,30 +85,82 @@ export function DeliveryMapView({
   courierDispatchedOrders,
   onOrdersUpdated,
   courierRoadRoutes,
+  onFocusDeliveryRoute,
+  showMap = true,
+  showOperations = true,
+  isDesktopSplit = false,
+  onOpenMapTab,
+  onOpenOperationsTab,
   onShowToast,
   renderMapCanvas,
 }: DeliveryMapViewProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [courierMode, setCourierMode] = usePersistedState<CourierAccountMode>(
     'courier_account_mode',
     'individual'
   );
   const [showEnlargedQr, setShowEnlargedQr] = useState(false);
+  const qrScanSignatureAtOpenRef = useRef<string>('');
   const [dismissedOrderIds, setDismissedOrderIds] = usePersistedState<string[]>(
     'delivery_dismissed_order_ids',
     []
   );
+  const [dismissedCalloutIds, setDismissedCalloutIds] = usePersistedState<string[]>(
+    'delivery_dismissed_callout_ids_v1',
+    []
+  );
+  const [calloutSwipe, setCalloutSwipe] = useState<{ id: string; offsetX: number } | null>(null);
+  const calloutSwipeRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    lockedAxis: 'none' | 'x' | 'y';
+    currentX: number;
+  } | null>(null);
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const courierSession = getOrCreateCourierQrSession();
   const companyFleetSkeleton = getFutureCargoCompanyFleetSkeleton();
-  const courierTierConfig =
-    COURIER_SUBSCRIPTION_TIERS[courierTier] ?? COURIER_SUBSCRIPTION_TIERS.standart;
-  const todayCourierCount = getTodayCourierAcceptedCount(courierCallouts, courierDispatchedOrders);
-  const courierLimitReached =
-    courierTierConfig.dailyOrderLimit !== null &&
-    todayCourierCount >= courierTierConfig.dailyOrderLimit;
+  // Item #1: Subscriptions & daily courier caps are disabled ("Gələcəkdə aktiv olacaq")
+  const courierLimitReached = false;
 
-  const activeCallouts = courierCallouts.filter((c) => c.status !== 'arrived');
+  // Item #28: Auto-close enlarged QR modal as soon as market scans courier's QR code
+  const currentQrScanSignature = [
+    ...courierCallouts
+      .filter((c) => Boolean(c.handedOverAtIso))
+      .map((c) => `${c.id}:${c.handedOverAtIso}`),
+    ...courierDispatchedOrders
+      .filter((o) => Boolean(o.qrScannedAtIso))
+      .map((o) => `${o.id}:${o.qrScannedAtIso}`),
+  ]
+    .sort()
+    .join('|');
+
+  useEffect(() => {
+    if (!showEnlargedQr) return;
+    if (
+      qrScanSignatureAtOpenRef.current !== '' &&
+      currentQrScanSignature !== qrScanSignatureAtOpenRef.current &&
+      currentQrScanSignature.length > 0
+    ) {
+      setShowEnlargedQr(false);
+      onShowToast('QR skan edildi — mal sizə təhvil verildi!');
+    } else if (
+      qrScanSignatureAtOpenRef.current === '' &&
+      currentQrScanSignature.length > 0
+    ) {
+      setShowEnlargedQr(false);
+      onShowToast('QR skan edildi — mal sizə təhvil verildi!');
+    }
+  }, [currentQrScanSignature, onShowToast, showEnlargedQr]);
+
+  const courierVisibleCallouts = filterVisibleCalloutsForCourier(
+    courierCallouts,
+    courierDispatchedOrders
+  );
+  const isCourierBusy = isCourierCurrentlyBusy(courierCallouts, courierDispatchedOrders);
+  const activeCallouts = courierVisibleCallouts.filter(
+    (c) => c.status !== 'arrived' && !(c.status === 'calling' && dismissedCalloutIds.includes(c.id))
+  );
   const hasActiveCalloutOrder = activeCallouts.some(
     (c) => c.status === 'accepted_viewing' || c.status === 'en_route'
   );
@@ -106,6 +171,25 @@ export function DeliveryMapView({
       c.storeId === selectedCourierCalloutStoreId
   );
 
+  const dismissSingleCallout = (calloutId: string) => {
+    setDismissedCalloutIds((prev) => (prev.includes(calloutId) ? prev : [...prev, calloutId]));
+  };
+
+  const clearAllPendingCallouts = () => {
+    const callingIds = activeCallouts.filter((c) => c.status === 'calling').map((c) => c.id);
+    if (callingIds.length === 0) return;
+    setDismissedCalloutIds((prev) => Array.from(new Set([...prev, ...callingIds])));
+    if (
+      selectedCourierCalloutStoreId &&
+      activeCallouts.some(
+        (c) => c.storeId === selectedCourierCalloutStoreId && c.status === 'calling'
+      )
+    ) {
+      onSelectCalloutStoreId(null);
+    }
+    onShowToast(`${callingIds.length} çağırış bildirişi təmizləndi`);
+  };
+
   const safeAvatar = isSafeImageUrl(courierSession.courierAvatarUrl)
     ? courierSession.courierAvatarUrl
     : buildLocalAvatarSvgDataUri(courierSession.courierName);
@@ -114,53 +198,65 @@ export function DeliveryMapView({
     : buildLocalVehicleSvgDataUri(courierSession.courierVehiclePlate);
 
   return (
-    <div className="space-y-3 pb-4">
-      <div className="mx-3 p-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-600 text-white flex items-center justify-between gap-2 shadow-sm">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-sky-100">
-            Çatdırılma (Kuryer) Portalı
-          </p>
-          <p className="font-display text-sm font-extrabold truncate">
-            Aktiv Sifarişlər ({courierDispatchedOrders.length})
-          </p>
+    <div
+      data-testid={isDesktopSplit ? 'desktop-map-split-view' : undefined}
+      className={
+        isDesktopSplit
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,1fr)] gap-4 p-4 lg:h-[calc(100dvh-4.25rem)] lg:overflow-hidden'
+          : 'space-y-3 pb-4'
+      }
+    >
+      <div className={isDesktopSplit ? 'flex flex-col gap-2.5 lg:h-full lg:min-h-0' : 'space-y-3'}>
+      {(showMap || !onOpenMapTab) && (
+        <div className="mx-3 p-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-600 text-white flex items-center justify-between gap-2 shadow-sm">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-sky-100">
+              Çatdırılma (Kuryer) Portalı
+            </p>
+            <p className="font-display text-sm font-extrabold truncate">
+              Aktiv Sifarişlər ({courierDispatchedOrders.length})
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-xl bg-white/20 font-mono text-[11px] font-extrabold shrink-0">
+            {courierSession.courierVehiclePlate}
+          </span>
         </div>
-        <span className="px-2.5 py-1 rounded-xl bg-white/20 font-mono text-[11px] font-extrabold shrink-0">
-          {courierSession.courierVehiclePlate}
-        </span>
-      </div>
+      )}
 
-      <div className="mx-3 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          data-testid="courier-mode-individual"
-          onClick={() => setCourierMode('individual')}
-          className={`min-h-10 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-            courierMode === 'individual'
-              ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
-              : 'bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-          }`}
-        >
-          <UserRound className="w-3.5 h-3.5" />
-          <span>Fərdi olaraq</span>
-        </button>
+      {showMap && showOperations && (
+        <div className="mx-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            data-testid="courier-mode-individual"
+            onClick={() => setCourierMode('individual')}
+            className={`min-h-10 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              courierMode === 'individual'
+                ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                : 'bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <UserRound className="w-3.5 h-3.5" />
+            <span>Fərdi olaraq</span>
+          </button>
 
-        <button
-          type="button"
-          data-testid="courier-mode-company"
-          onClick={() => setCourierMode('company')}
-          className={`min-h-10 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-            courierMode === 'company'
-              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-700'
-              : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-          }`}
-        >
-          <Building2 className="w-3.5 h-3.5" />
-          <span>Şirkət olaraq</span>
-          <Lock className="w-3 h-3 text-amber-600" />
-        </button>
-      </div>
+          <button
+            type="button"
+            data-testid="courier-mode-company"
+            onClick={() => setCourierMode('company')}
+            className={`min-h-10 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              courierMode === 'company'
+                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-700'
+                : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>Şirkət olaraq</span>
+            <Lock className="w-3 h-3 text-amber-600" />
+          </button>
+        </div>
+      )}
 
-      {courierMode === 'company' && (
+      {showOperations && showMap && courierMode === 'company' && (
         <div
           data-testid="courier-company-coming-soon"
           className="mx-3 p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-dashed border-amber-400 dark:border-amber-700 space-y-2"
@@ -184,45 +280,228 @@ export function DeliveryMapView({
         </div>
       )}
 
-      {renderMapCanvas()}
+      <div className={showMap ? (isDesktopSplit ? 'flex-1 min-h-[480px] lg:min-h-0' : 'block') : 'hidden'}>{renderMapCanvas()}</div>
+      </div>
 
-      <div className="px-3 space-y-2.5">
-        {/* Daily Acceptance Limit Banner */}
-        <div
-          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
-            courierLimitReached
-              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800'
-              : 'bg-sky-50/70 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800'
-          }`}
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-extrabold text-slate-900 dark:text-white">
-              {courierTierConfig.title} · {t('deliv.dailyLimit')}:{' '}
-              {courierTierConfig.dailyOrderLimit === null
-                ? 'Limitsiz'
-                : `${todayCourierCount} / ${courierTierConfig.dailyOrderLimit}`}
-            </p>
-            {courierLimitReached && (
-              <p className="text-[10px] font-semibold text-rose-700 dark:text-rose-300">
-                Günlük sifariş qəbulu limitinə çatdınız. Profil → Kuryer PRO/ULTRA seçin.
-              </p>
-            )}
-          </div>
-          <span className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-700 font-mono text-[10px] font-extrabold text-sky-800 dark:text-sky-300 shrink-0">
-            {courierTierConfig.dailyOrderLimit === null
-              ? '∞'
-              : `${todayCourierCount}/${courierTierConfig.dailyOrderLimit}`}
-          </span>
-        </div>
+      <div className={isDesktopSplit ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto wl-desktop-scroll pr-1 space-y-3' : 'space-y-3'}>
 
-        {/* Hint Banner when callouts exist on map */}
-        {activeCallouts.length > 0 && visibleCallouts.length === 0 && (
-          <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[11px] font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
-            <BellRing className="w-4 h-4 text-amber-600 shrink-0 animate-bounce" />
-            <span>
-              Xəritədə {activeCallouts.length} market kuryeri çağırır. Detalları görmək üçün
-              xəritədəki market işarəsinə toxunun.
+      {!showOperations && onOpenOperationsTab && (
+        <div className="px-3">
+          <button
+            type="button"
+            data-testid="delivery-open-operations-btn"
+            onClick={onOpenOperationsTab}
+            className="w-full min-h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-between px-3 cursor-pointer"
+          >
+            <span>Əməliyyatlar</span>
+            <span className="px-2 py-0.5 rounded-full bg-white/25 text-white text-[10px] font-black">
+              {activeCallouts.length + courierDispatchedOrders.length}
             </span>
+          </button>
+        </div>
+      )}
+
+      {showOperations && (
+        <div className="px-3 space-y-2.5">
+          {!showMap && onOpenMapTab && (
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                Əməliyyatlar · Kuryer
+              </span>
+              <button
+                type="button"
+                data-testid="operations-open-map-btn"
+                onClick={onOpenMapTab}
+                className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <MapPin className="w-3.5 h-3.5 text-sky-600" />
+                <span>Xəritəyə bax</span>
+              </button>
+            </div>
+          )}
+        {/* Subscription Status Banner (Item #1) — hidden on clean Operations-only tab */}
+        {showMap && (
+          <div
+            data-testid="courier-subscription-future-banner"
+            className="p-2.5 rounded-xl border flex items-center justify-between gap-2 bg-sky-50/70 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800"
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold text-slate-900 dark:text-white">
+                Abunəlik: Gələcəkdə aktiv olacaq · Limitsiz
+              </p>
+            </div>
+            <span className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-700 font-mono text-[10px] font-extrabold text-sky-800 dark:text-sky-300 shrink-0">
+              ∞
+            </span>
+          </div>
+        )}
+
+        {!showMap &&
+          activeCallouts.length === 0 &&
+          courierDispatchedOrders.length === 0 && (
+            <div
+              data-testid="delivery-operations-empty"
+              className="p-6 rounded-2xl bg-white dark:bg-[#1E293B] border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-1"
+            >
+              <p className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                Hazırda aktiv kuryer əməliyyatı yoxdur
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Kuryer çağırışı və ya çatdırılma başladıqda burada görünəcək.
+              </p>
+            </div>
+          )}
+
+        {isCourierBusy && (
+          <div
+            data-testid="courier-busy-lock-banner"
+            className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-700 text-[11px] font-bold text-sky-900 dark:text-sky-200 flex items-center gap-2"
+          >
+            <ShieldCheck className="w-4 h-4 text-sky-600 shrink-0" />
+            <span>
+              Aktiv sifariş icra olunur — təhvil tamamlanana qədər yeni çağırış bildirişləri gizlədilib.
+            </span>
+          </div>
+        )}
+
+        {/* Hint Banner + Pending Callout Preview Cards so Courier immediately sees requested Vehicle Type */}
+        {activeCallouts.length > 0 && visibleCallouts.length === 0 && (
+          <div className="space-y-2">
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[11px] font-bold text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <BellRing className="w-4 h-4 text-amber-600 shrink-0 animate-bounce" />
+                <span>
+                  Xəritədə {activeCallouts.length} market kuryeri çağırır. Sağa sürüşdürün və ya X ilə tək-tək silin.
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="delivery-clear-all-callouts-btn"
+                onClick={clearAllPendingCallouts}
+                className="min-h-7 px-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-[10px] font-extrabold shrink-0 cursor-pointer"
+              >
+                Hamısını təmizlə
+              </button>
+            </div>
+            {activeCallouts.map((call) => {
+              const offsetX = calloutSwipe?.id === call.id ? calloutSwipe.offsetX : 0;
+              const startCalloutSwipe = (clientX: number, clientY: number) => {
+                calloutSwipeRef.current = {
+                  id: call.id,
+                  startX: clientX,
+                  startY: clientY,
+                  lockedAxis: 'none',
+                  currentX: 0,
+                };
+              };
+              const moveCalloutSwipe = (clientX: number, clientY: number) => {
+                const g = calloutSwipeRef.current;
+                if (!g || g.id !== call.id) return;
+                const dx = clientX - g.startX;
+                const dy = clientY - g.startY;
+                if (g.lockedAxis === 'none') {
+                  if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                  g.lockedAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+                }
+                if (g.lockedAxis !== 'x' || dx < 0) return;
+                g.currentX = dx;
+                setCalloutSwipe({ id: call.id, offsetX: dx });
+              };
+              const endCalloutSwipe = () => {
+                const g = calloutSwipeRef.current;
+                calloutSwipeRef.current = null;
+                if (g && g.id === call.id && g.lockedAxis === 'x' && g.currentX >= 60) {
+                  setCalloutSwipe(null);
+                  dismissSingleCallout(call.id);
+                  return;
+                }
+                setCalloutSwipe(null);
+              };
+
+              return (
+                <div
+                  key={`preview-${call.id}`}
+                  className="relative rounded-2xl overflow-hidden"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-rose-500/90 text-white flex items-center pl-4 text-xs font-extrabold pointer-events-none"
+                    style={{ opacity: Math.min(1, Math.max(0, offsetX) / 80) }}
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    <span>Sil</span>
+                  </div>
+                  <div
+                    data-testid={`courier-pending-callout-card-${call.id}`}
+                    onTouchStart={(e) => {
+                      const touch = e.touches[0];
+                      if (touch) startCalloutSwipe(touch.clientX, touch.clientY);
+                    }}
+                    onTouchMove={(e) => {
+                      const touch = e.touches[0];
+                      if (touch) moveCalloutSwipe(touch.clientX, touch.clientY);
+                    }}
+                    onTouchEnd={endCalloutSwipe}
+                    onTouchCancel={() => {
+                      calloutSwipeRef.current = null;
+                      setCalloutSwipe(null);
+                    }}
+                    onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
+                      if (e.pointerType !== 'touch') startCalloutSwipe(e.clientX, e.clientY);
+                    }}
+                    onPointerMove={(e) => {
+                      if (e.pointerType !== 'touch') moveCalloutSwipe(e.clientX, e.clientY);
+                    }}
+                    onPointerUp={(e) => {
+                      if (e.pointerType !== 'touch') endCalloutSwipe();
+                    }}
+                    onPointerCancel={() => {
+                      calloutSwipeRef.current = null;
+                      setCalloutSwipe(null);
+                    }}
+                    style={{
+                      transform: offsetX > 0 ? `translateX(${offsetX}px)` : undefined,
+                      opacity: offsetX > 0 ? Math.max(0.35, 1 - offsetX / 160) : undefined,
+                      touchAction: 'pan-y',
+                    }}
+                    className="relative w-full p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700 hover:border-amber-500 flex items-center justify-between gap-2 transition-transform"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectCalloutStoreId(call.storeId)}
+                      className="flex-1 min-w-0 text-left flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                          {call.storeName}
+                        </p>
+                        <p className="text-[10.5px] text-slate-600 dark:text-slate-300 truncate">
+                          {call.storeAddress}
+                        </p>
+                      </div>
+                      <CourierVehicleBadge
+                        type={call.vehicleType}
+                        locale={locale}
+                        testId={`courier-callout-vehicle-icon-${call.id}`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`dismiss-courier-callout-${call.id}`}
+                      aria-label={`${call.storeName} çağırışını sil`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dismissSingleCallout(call.id);
+                      }}
+                      className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-500 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -231,10 +510,10 @@ export function DeliveryMapView({
           const roadInfo = courierRoadRoutes[call.id];
           const callDistKm = roadInfo
             ? roadInfo.distanceKm
-            : calculateDistanceKm(userPos, call.storeCoords);
+            : estimateRoadDistanceKm(userPos, call.storeCoords, 'driving');
           const callEtaMin = roadInfo
             ? roadInfo.durationMinutes
-            : Math.max(4, Math.round(callDistKm * 2.5 + 2));
+            : estimateRideMinutes(callDistKm);
           const blockedByOtherActiveOrder = hasActiveCalloutOrder && call.status === 'calling';
           const storeTel = buildSafeTelHref(call.storePhone);
 
@@ -255,7 +534,12 @@ export function DeliveryMapView({
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                  <CourierVehicleBadge
+                    type={call.vehicleType}
+                    locale={locale}
+                    testId={`courier-callout-vehicle-icon-${call.id}`}
+                  />
                   <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-mono text-[10px] font-extrabold">
                     {callDistKm} km
                   </span>
@@ -264,7 +548,10 @@ export function DeliveryMapView({
                       type="button"
                       data-testid="close-courier-callout-card"
                       aria-label={t('common.close')}
-                      onClick={() => onSelectCalloutStoreId(null)}
+                      onClick={() => {
+                        dismissSingleCallout(call.id);
+                        onSelectCalloutStoreId(null);
+                      }}
                       className="min-w-7 min-h-7 rounded-full bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -425,7 +712,10 @@ export function DeliveryMapView({
           <button
             type="button"
             data-testid="courier-qr-enlarge-btn"
-            onClick={() => setShowEnlargedQr(true)}
+            onClick={() => {
+              qrScanSignatureAtOpenRef.current = currentQrScanSignature;
+              setShowEnlargedQr(true);
+            }}
             aria-label="QR kodu böyüt"
             className="relative group shrink-0 rounded-xl overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
           >
@@ -487,8 +777,11 @@ export function DeliveryMapView({
           courierDispatchedOrders
             .filter((o) => !dismissedOrderIds.includes(o.id))
             .map((ord) => {
-            const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? MARKET_STORES[0];
-            const distKm = ord.jobCoords ? calculateDistanceKm(store.coords, ord.jobCoords) : 0;
+            const allStores = loadAllMarketStores();
+            const store = allStores.find((s) => s.id === ord.storeId) ?? allStores[0] ?? MARKET_STORES[0];
+            const distKm = ord.jobCoords
+              ? estimateRoadDistanceKm(store.coords, ord.jobCoords, 'driving')
+              : 0;
             const wazePayload = ord.jobCoords
               ? buildExternalAppLaunchPayload('waze', store.coords, ord.jobCoords, ord.jobAddress || ord.storeName)
               : null;
@@ -498,36 +791,34 @@ export function DeliveryMapView({
                 key={ord.id}
                 className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-sky-400 dark:border-sky-700 space-y-2.5 shadow-sm"
               >
+                {ord.status === 'dispatched' && (
+                  <div
+                    data-testid={`courier-handover-notice-${ord.id}`}
+                    className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 flex items-center gap-2 text-emerald-900 dark:text-emerald-200 text-[11px] font-extrabold"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Mal sizə təhvil verildi — ustanın ünvanına çatdırın</span>
+                  </div>
+                )}
+
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 text-[10px] font-extrabold">
                       Sifariş #{ord.jobNumber} · {ord.storeName}
                     </span>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white mt-1">
-                      Usta: {ord.workerName}
-                      {ord.workerProfession ? ` · ${t(`prof.${ord.workerProfession}`)}` : ''}
-                    </p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                    <CourierVehicleBadge
+                      type={
+                        ord.vehicleType ??
+                        courierCallouts.find((c) => c.storeId === ord.storeId)?.vehicleType
+                      }
+                      locale={locale}
+                      testId={`courier-order-vehicle-icon-${ord.id}`}
+                    />
                     <span className="font-mono text-xs font-extrabold text-teal-600 dark:text-teal-400">
                       {distKm} km
                     </span>
-                    <ShareReceiptButton
-                      receipt={{
-                        id: `cour_deliv_${ord.id}`,
-                        kind: 'courier',
-                        title: `Kuryer Çeki #${ord.jobNumber}`,
-                        subtitle: ord.storeName,
-                        lines: [
-                          { label: 'Kuryer', value: courierSession.courierName },
-                          { label: 'Usta', value: ord.workerName },
-                          { label: 'Ünvan', value: ord.jobAddress || '-' },
-                          { label: 'Məhsul', value: ord.itemsSummary },
-                        ],
-                        timestampIso: ord.qrScannedAtIso || ord.createdAtIso,
-                      }}
-                      onSent={onShowToast}
-                    />
                     {ord.status !== 'dispatched' && (
                       <button
                         type="button"
@@ -546,18 +837,59 @@ export function DeliveryMapView({
                   </div>
                 </div>
 
-                {ord.workerPhone && (
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                    Usta əlaqəsi: {ord.workerPhone}
-                  </p>
-                )}
-
-                {ord.jobAddress && (
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                    <span>{ord.jobAddress}</span>
-                  </p>
-                )}
+                {/* Item #29: Worker Info Card */}
+                <div
+                  data-testid={`courier-worker-info-card-${ord.id}`}
+                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={
+                        isSafeImageUrl(ord.workerAvatarUrl)
+                          ? ord.workerAvatarUrl
+                          : buildLocalAvatarSvgDataUri(ord.workerName)
+                      }
+                      alt={ord.workerName}
+                      className="w-10 h-10 rounded-full object-cover border border-sky-300 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                        Usta: {ord.workerName}
+                      </p>
+                      <div className="flex items-center gap-2 text-[10.5px] text-slate-600 dark:text-slate-300 flex-wrap">
+                        {ord.workerProfession && (
+                          <span className="font-semibold">{t(`prof.${ord.workerProfession}`)}</span>
+                        )}
+                        {typeof ord.workerRating === 'number' && (
+                          <span className="inline-flex items-center gap-0.5 font-bold text-amber-600 dark:text-amber-400">
+                            <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                            <span>{ord.workerRating.toFixed(1)}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {buildSafeTelHref(ord.workerPhone) && (
+                      <a
+                        href={buildSafeTelHref(ord.workerPhone)!}
+                        className="min-h-8 px-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <PhoneCall className="w-3 h-3" />
+                        <span>Zəng</span>
+                      </a>
+                    )}
+                  </div>
+                  {ord.workerPhone && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Usta əlaqəsi: <strong>{ord.workerPhone}</strong>
+                    </p>
+                  )}
+                  {ord.jobAddress && (
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                      <span>{ord.jobAddress}</span>
+                    </p>
+                  )}
+                </div>
 
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   Məhsullar: <strong>{ord.itemsSummary}</strong>
@@ -614,18 +946,35 @@ export function DeliveryMapView({
                   </button>
                 </form>
 
-                {ord.jobCoords && wazePayload && (
-                  <a
-                    href={wazePayload.webUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-testid={`courier-waze-${ord.id}`}
-                    onClick={(e) => launchExternalTransportApp(e, wazePayload, courierSession.courierName)}
-                    className="w-full min-h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Navigation className="w-4 h-4" />
-                    <span>Waze</span>
-                  </a>
+                {ord.jobCoords && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid={`courier-go-to-delivery-route-btn-${ord.id}`}
+                      onClick={() => {
+                        onFocusDeliveryRoute?.(ord);
+                      }}
+                      className="min-h-10 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <MapPin className="w-4 h-4 shrink-0" />
+                      <span>Təhvil ünvanına get</span>
+                    </button>
+                    {wazePayload && (
+                      <a
+                        href={wazePayload.webUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-testid={`courier-waze-${ord.id}`}
+                        onClick={(e) =>
+                          launchExternalTransportApp(e, wazePayload, courierSession.courierName)
+                        }
+                        className="min-h-10 px-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Navigation className="w-4 h-4 shrink-0" />
+                        <span>Waze ilə get</span>
+                      </a>
+                    )}
+                  </div>
                 )}
 
                 {ord.status === 'dispatched' ? (
@@ -683,6 +1032,7 @@ export function DeliveryMapView({
           })
         )}
       </div>
+      )}
 
       {showEnlargedQr && (
         <ModalSheet
@@ -709,6 +1059,7 @@ export function DeliveryMapView({
           </div>
         </ModalSheet>
       )}
+      </div>
     </div>
   );
 }

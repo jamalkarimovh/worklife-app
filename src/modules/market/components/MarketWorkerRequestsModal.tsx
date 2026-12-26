@@ -1,6 +1,12 @@
+import { useEffect, useState } from 'react';
 import { CheckCircle2, MapPin, PhoneCall, Star, Store, Wrench, XCircle } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import { calculateDistanceKm } from '../../../services/mobilityService.ts';
+import {
+  estimateRideMinutes,
+  estimateRoadDistanceKm,
+  fetchRoadRoute,
+  type RoadRouteResult,
+} from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
   advanceMaterialOrderStatus,
@@ -9,7 +15,6 @@ import {
 } from '../../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../../shared/components/AvatarBadge.tsx';
 import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
-import { ShareReceiptButton } from '../../../shared/components/ShareReceiptButton.tsx';
 
 interface MarketWorkerRequestsModalProps {
   requestedOrders: MaterialOrder[];
@@ -31,6 +36,40 @@ export function MarketWorkerRequestsModal({
   const { t } = useI18n();
   const activeStore =
     MARKET_STORES.find((s) => s.id === selectedStoreId) ?? MARKET_STORES[0];
+  const [roadRoutes, setRoadRoutes] = useState<Record<string, RoadRouteResult>>({});
+
+  const requestRouteTargetsKey = requestedOrders
+    .filter((ord) => Boolean(ord.jobCoords))
+    .map((ord) => {
+      const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? activeStore;
+      return `${ord.id}:${store.coords.lat.toFixed(4)},${store.coords.lng.toFixed(4)}->${ord.jobCoords!.lat.toFixed(4)},${ord.jobCoords!.lng.toFixed(4)}`;
+    })
+    .join('|');
+
+  useEffect(() => {
+    if (!requestRouteTargetsKey) return;
+    const controller = new AbortController();
+    requestRouteTargetsKey.split('|').forEach((entry) => {
+      const colonIdx = entry.indexOf(':');
+      const ordId = entry.slice(0, colonIdx);
+      const [fromPart, toPart] = entry.slice(colonIdx + 1).split('->');
+      const [sLat, sLng] = fromPart.split(',').map(Number);
+      const [jLat, jLng] = toPart.split(',').map(Number);
+      void fetchRoadRoute(
+        { lat: sLat, lng: sLng },
+        { lat: jLat, lng: jLng },
+        controller.signal,
+        'driving'
+      ).then((route) => {
+        if (!controller.signal.aborted) {
+          setRoadRoutes((prev) =>
+            prev[ordId] === route ? prev : { ...prev, [ordId]: route }
+          );
+        }
+      });
+    });
+    return () => controller.abort();
+  }, [requestRouteTargetsKey]);
 
   const body = (
       <div data-testid="market-worker-requests-modal" className="space-y-2.5 max-h-[65dvh] overflow-y-auto pr-0.5">
@@ -41,7 +80,12 @@ export function MarketWorkerRequestsModal({
         ) : (
           requestedOrders.map((ord) => {
             const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? activeStore;
-            const distKm = ord.jobCoords ? calculateDistanceKm(store.coords, ord.jobCoords) : null;
+            const route = roadRoutes[ord.id];
+            const distKm = ord.jobCoords
+              ? (route?.distanceKm ?? estimateRoadDistanceKm(store.coords, ord.jobCoords, 'driving'))
+              : null;
+            const etaMin =
+              distKm !== null ? (route?.durationMinutes ?? estimateRideMinutes(distKm)) : null;
 
             return (
               <div
@@ -75,31 +119,18 @@ export function MarketWorkerRequestsModal({
                           </span>
                         )}
                         {distKm !== null && (
-                          <span className="font-mono font-bold text-teal-600">
+                          <span
+                            data-testid={`market-request-road-dist-${ord.id}`}
+                            className="font-mono font-bold text-teal-600"
+                          >
+                            🚗{' '}
                             {distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1)} km`}
+                            {etaMin !== null ? ` · ~${etaMin} dəq` : ''}
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
-
-                  {/* Top-right Send Receipt button */}
-                  <ShareReceiptButton
-                    receipt={{
-                      id: `req_${ord.id}`,
-                      kind: 'worker',
-                      title: `Usta Müraciəti #${ord.jobNumber}`,
-                      subtitle: ord.storeName,
-                      lines: [
-                        { label: 'Usta', value: ord.workerName },
-                        { label: 'Telefon', value: ord.workerPhone || '-' },
-                        { label: 'Ünvan', value: ord.jobAddress || '-' },
-                        { label: 'Tələb', value: ord.itemsSummary },
-                      ],
-                      timestampIso: ord.createdAtIso,
-                    }}
-                    onSent={onShowToast}
-                  />
                 </div>
 
                 {ord.jobAddress && (

@@ -1,4 +1,5 @@
-import { CheckCircle2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, MapPin, X } from 'lucide-react';
 import type { Coordinates } from '../../../core/countryConfig.ts';
 import type { JobListing, ProfessionId } from '../../../services/worklifeStore.ts';
 import {
@@ -6,6 +7,10 @@ import {
   EmployerControlSection,
   type DraftJobPayload,
 } from '../../employer/EmployerPanel.tsx';
+import {
+  resolveFallbackAzAddress,
+  reverseGeocodeCoords,
+} from '../../employer/hooks/useGeolocationAddress.ts';
 
 interface EmployerMapViewProps {
   employerMyJobs: JobListing[];
@@ -17,14 +22,17 @@ interface EmployerMapViewProps {
   pickedCenter: Coordinates;
   pendingDraft: DraftJobPayload | null;
   showCreateWizard: boolean;
+  editingJob?: JobListing | null;
   onOpenCreateWizard: () => void;
+  onEditJob?: (job: JobListing) => void;
+  onSaveEditedJob?: (jobId: string, draft: DraftJobPayload, coords: Coordinates) => void;
   onOpenCreateJobInMenu?: () => void;
   onOpenInProgressInMenu?: (jobId: string) => void;
   onAcknowledgeWorkerArrival?: (jobId: string) => void;
   onCloseCreateWizard: () => void;
   onStartBoltMapPick: (draft: DraftJobPayload) => void;
   onCancelBoltMapPick: () => void;
-  onConfirmBoltLocation: () => void;
+  onConfirmBoltLocation: (resolvedAddress?: string) => void;
   onConfirmAndPublish: (draft: DraftJobPayload, coords: Coordinates) => void;
   onCancelJob: (jobId: string) => void;
   onApproveWorker: (jobId: string, workerId: string) => void;
@@ -39,6 +47,11 @@ interface EmployerMapViewProps {
     price: number;
     requiredWorkers: number;
   }) => void;
+  showMap?: boolean;
+  showOperations?: boolean;
+  isDesktopSplit?: boolean;
+  onOpenMapTab?: () => void;
+  onOpenOperationsTab?: () => void;
   renderMapCanvas: () => React.ReactNode;
 }
 
@@ -52,7 +65,10 @@ export function EmployerMapView({
   pickedCenter,
   pendingDraft,
   showCreateWizard,
+  editingJob = null,
   onOpenCreateWizard,
+  onEditJob,
+  onSaveEditedJob,
   onOpenCreateJobInMenu,
   onOpenInProgressInMenu,
   onAcknowledgeWorkerArrival,
@@ -67,34 +83,77 @@ export function EmployerMapView({
   onReopenJob,
   onToggleShowMarkets,
   onRateWorker,
+  showMap = true,
+  showOperations = true,
+  isDesktopSplit = false,
+  onOpenMapTab,
+  onOpenOperationsTab,
   renderMapCanvas,
 }: EmployerMapViewProps) {
+  const coordsKey = `${pickedCenter.lat.toFixed(5)},${pickedCenter.lng.toFixed(5)}`;
+  const [resolvedEntry, setResolvedEntry] = useState<{ key: string; address: string } | null>(null);
+
+  useEffect(() => {
+    if (!pickingBoltLocation) return;
+    let active = true;
+    const targetCoords = { lat: pickedCenter.lat, lng: pickedCenter.lng };
+    const key = `${targetCoords.lat.toFixed(5)},${targetCoords.lng.toFixed(5)}`;
+    void reverseGeocodeCoords(targetCoords).then((addr) => {
+      if (active && addr) {
+        setResolvedEntry({ key, address: addr });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [pickingBoltLocation, pickedCenter.lat, pickedCenter.lng]);
+
+  const pickedAddressLabel =
+    resolvedEntry?.key === coordsKey ? resolvedEntry.address : resolveFallbackAzAddress(pickedCenter);
+
   return (
-    <div className="space-y-3 pb-4">
-      <div data-testid="employer-map-top-slot" className="mx-3 min-h-2" />
+    <div
+      data-testid={isDesktopSplit ? 'desktop-map-split-view' : undefined}
+      className={
+        isDesktopSplit
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,1fr)] gap-4 p-4 lg:h-[calc(100dvh-4.25rem)] lg:overflow-hidden'
+          : 'space-y-3 pb-4'
+      }
+    >
+      <div className={isDesktopSplit ? 'flex flex-col gap-2.5 lg:h-full lg:min-h-0' : 'space-y-3'}>
+      <div data-testid="employer-map-top-slot" className={isDesktopSplit ? 'min-h-1' : 'mx-3 min-h-2'} />
 
       {pickingBoltLocation && pendingDraft && (
-        <div className="mx-3 p-3 rounded-2xl bg-indigo-600 text-white shadow-md space-y-2">
-          <p className="text-xs font-extrabold">
-            Xəritəni sürüşdürərək dəqiq ünvanı mərkəzə gətirin
-          </p>
-          <p className="font-mono text-[10.5px] text-indigo-100">
-            {pickedCenter.lat.toFixed(5)}, {pickedCenter.lng.toFixed(5)}
-          </p>
-          <div className="flex gap-2">
+        <div
+          data-testid="map-pick-address-banner"
+          className={`${isDesktopSplit ? '' : 'mx-3'} p-3 rounded-2xl bg-indigo-600 text-white shadow-md flex items-center justify-between gap-2`}
+        >
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-extrabold truncate">
+              Xəritəni sürüşdürərək dəqiq ünvanı seçin
+            </p>
+            <p
+              data-testid="map-pick-resolved-address"
+              className="text-[11px] font-semibold text-indigo-100 truncate"
+            >
+              {pickedAddressLabel}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={onConfirmBoltLocation}
-              className="flex-1 min-h-9 rounded-xl bg-white text-indigo-700 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+              data-testid="map-pick-confirm-address-btn"
+              onClick={() => onConfirmBoltLocation(pickedAddressLabel)}
+              className="min-h-8 px-3 rounded-xl bg-white text-indigo-700 text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Təsdiqlə və elanı paylaş</span>
+              <span>Təsdiqlə</span>
             </button>
             <button
               type="button"
               onClick={onCancelBoltMapPick}
               aria-label="Xəritə seçimini ləğv et"
-              className="min-h-9 px-3 rounded-xl bg-indigo-500 text-white text-xs font-bold inline-flex items-center justify-center cursor-pointer"
+              className="min-h-8 px-2 rounded-xl bg-indigo-500 text-white text-xs font-bold inline-flex items-center justify-center cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -102,18 +161,64 @@ export function EmployerMapView({
         </div>
       )}
 
-      {renderMapCanvas()}
+      <div className={showMap ? (isDesktopSplit ? 'flex-1 min-h-[480px] lg:min-h-0' : 'block') : 'hidden'}>{renderMapCanvas()}</div>
+      </div>
 
-      {/* Inline CreateJobWizard placed right below map so all fields & buttons remain visible */}
-      {showCreateWizard && (
+      <div className={isDesktopSplit ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto wl-desktop-scroll pr-1 space-y-3' : 'space-y-3'}>
+
+      {!showOperations && onOpenOperationsTab && (
+        <div className="px-3">
+          <button
+            type="button"
+            data-testid="employer-open-operations-btn"
+            onClick={onOpenOperationsTab}
+            className="w-full min-h-10 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-extrabold flex items-center justify-between px-3 cursor-pointer"
+          >
+            <span>Əməliyyatlar</span>
+            <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">
+              {employerMyJobs.length}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {showOperations && (
+        <>
+          {!showMap && onOpenMapTab && (
+            <div className="px-3 pt-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                Əməliyyatlar · İşsahibi
+              </span>
+              <button
+                type="button"
+                data-testid="operations-open-map-btn"
+                onClick={onOpenMapTab}
+                className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <MapPin className="w-3.5 h-3.5 text-teal-600" />
+                <span>Xəritəyə bax</span>
+              </button>
+            </div>
+          )}
+
+          {/* Inline CreateJobWizard placed right below map so all fields & buttons remain visible */}
+      {(showCreateWizard || editingJob) && (
         <CreateJobWizard
+          key={editingJob?.id ?? 'create-new'}
           inline
+          editingJob={editingJob}
           draftKey={draftPersistenceKey ?? 'employer_create_wizard'}
           currentCoords={userPos}
           defaultProfession={selectedProfession === 'all' ? 'electrician' : selectedProfession}
           onClose={onCloseCreateWizard}
           onStartBoltMapPick={onStartBoltMapPick}
-          onConfirmAndPublish={onConfirmAndPublish}
+          onConfirmAndPublish={(draft, coords) => {
+            if (editingJob && onSaveEditedJob) {
+              onSaveEditedJob(editingJob.id, draft, coords);
+            } else {
+              onConfirmAndPublish(draft, coords);
+            }
+          }}
         />
       )}
 
@@ -127,12 +232,16 @@ export function EmployerMapView({
           onOpenInProgressInMenu={onOpenInProgressInMenu}
           onAcknowledgeWorkerArrival={onAcknowledgeWorkerArrival}
           onCancelJob={onCancelJob}
+          onEditJob={onEditJob}
           onApproveWorker={onApproveWorker}
           onRejectWorker={onRejectWorker}
           onReopenJob={onReopenJob}
           onToggleShowMarkets={onToggleShowMarkets}
           onRateWorker={onRateWorker}
         />
+      </div>
+        </>
+      )}
       </div>
     </div>
   );

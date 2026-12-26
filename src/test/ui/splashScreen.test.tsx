@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../core/locales/i18n.tsx';
 import { SplashScreen } from '../../components/ui/SplashScreen.tsx';
 
-describe('SplashScreen (03. Midnight Cobalt + Logo #69)', () => {
+describe('SplashScreen (Portrait + Bottom Progress + 5s Duration)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -12,7 +12,7 @@ describe('SplashScreen (03. Midnight Cobalt + Logo #69)', () => {
     vi.useRealTimers();
   });
 
-  it('animates stepped progress ("dayana-dayana") over 2 seconds and calls onComplete', () => {
+  it('renders uploaded leader portrait, bottom progress bar, and completes after 5 seconds', () => {
     const onComplete = vi.fn();
     render(
       <I18nProvider>
@@ -20,27 +20,35 @@ describe('SplashScreen (03. Midnight Cobalt + Logo #69)', () => {
       </I18nProvider>
     );
 
+    expect(screen.getByTestId('splash-leader-image')).toBeInTheDocument();
+    expect(screen.getByTestId('splash-bottom-progress')).toBeInTheDocument();
+
     const bar = screen.getByRole('progressbar');
     expect(bar).toHaveAttribute('aria-valuenow', '0');
     expect(onComplete).not.toHaveBeenCalled();
 
     act(() => {
-      vi.advanceTimersByTime(350);
+      vi.advanceTimersByTime(950);
     });
-    expect(bar).toHaveAttribute('aria-valuenow', '24');
+    expect(bar).toHaveAttribute('aria-valuenow', '20');
 
     act(() => {
-      vi.advanceTimersByTime(450);
+      vi.advanceTimersByTime(1000);
     });
-    expect(bar).toHaveAttribute('aria-valuenow', '54');
+    expect(bar).toHaveAttribute('aria-valuenow', '45');
 
     act(() => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(1100);
     });
-    expect(bar).toHaveAttribute('aria-valuenow', '82');
+    expect(bar).toHaveAttribute('aria-valuenow', '70');
 
     act(() => {
-      vi.advanceTimersByTime(480);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(bar).toHaveAttribute('aria-valuenow', '90');
+
+    act(() => {
+      vi.advanceTimersByTime(750);
     });
     expect(bar).toHaveAttribute('aria-valuenow', '100');
     expect(onComplete).not.toHaveBeenCalled();

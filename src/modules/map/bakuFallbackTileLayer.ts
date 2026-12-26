@@ -340,5 +340,8 @@ export function createBakuCanvasTileLayer(theme: MapColorTheme = 'light'): L.Gri
 
   return new (BakuLayer as unknown as new (opts?: L.GridLayerOptions) => L.GridLayer)({
     zIndex: 1,
+    updateWhenZooming: false,
+    updateWhenIdle: true,
+    keepBuffer: 1,
   });
 }

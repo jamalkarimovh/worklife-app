@@ -6,9 +6,11 @@ import {
   Package,
   Send,
   Truck,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { PortalId } from '../../../core/countryConfig.ts';
+import { usePersistedState } from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { paginateList } from '../../../core/storage.ts';
 import type {
@@ -64,19 +66,35 @@ export function MaterialOrdersTab({
   } | null>(null);
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const [pageSize, setPageSize] = useState(15);
+  const [dismissedOrderIds, setDismissedOrderIds] = usePersistedState<string[]>(
+    'market_dismissed_notif_ids',
+    []
+  );
+  const [dismissedMaterialIds, setDismissedMaterialIds] = usePersistedState<string[]>(
+    'market_dismissed_material_orders_v1',
+    []
+  );
 
   const filteredOrders = useMemo(() => {
+    const visible = orders.filter(
+      (o) =>
+        !dismissedMaterialIds.includes(o.id) &&
+        !(
+          (o.status === 'rejected' || o.status === 'delivered') &&
+          dismissedOrderIds.includes(o.id)
+        )
+    );
     if (orderFilter === 'pending') {
-      return orders.filter((o) => o.status === 'requested' || o.status === 'employer_approved');
+      return visible.filter((o) => o.status === 'requested' || o.status === 'employer_approved');
     }
     if (orderFilter === 'dispatched') {
-      return orders.filter((o) => o.status === 'dispatched' || o.status === 'courier_delivered');
+      return visible.filter((o) => o.status === 'dispatched' || o.status === 'courier_delivered');
     }
     if (orderFilter === 'delivered') {
-      return orders.filter((o) => o.status === 'delivered');
+      return visible.filter((o) => o.status === 'delivered');
     }
-    return orders;
-  }, [orderFilter, orders]);
+    return visible;
+  }, [dismissedMaterialIds, dismissedOrderIds, orderFilter, orders]);
 
   const paged = useMemo(() => paginateList(filteredOrders, 1, pageSize), [filteredOrders, pageSize]);
 
@@ -208,9 +226,30 @@ export function MaterialOrdersTab({
                         )}
                       </div>
                     </div>
-                    <span className="font-mono text-sm font-extrabold text-slate-900 dark:text-white shrink-0">
-                      {ord.totalAmount} ₼
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono text-sm font-extrabold text-slate-900 dark:text-white">
+                        {ord.totalAmount} ₼
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`dismiss-material-order-${ord.id}`}
+                        aria-label="Sifarişi bağla / sil"
+                        title="Bağla / Sil"
+                        onClick={() => {
+                          setDismissedMaterialIds((prev) =>
+                            prev.includes(ord.id) ? prev : [...prev, ord.id]
+                          );
+                          if (ord.status === 'rejected' || ord.status === 'delivered') {
+                            setDismissedOrderIds((prev) =>
+                              prev.includes(ord.id) ? prev : [...prev, ord.id]
+                            );
+                          }
+                        }}
+                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   {ord.jobAddress && (
@@ -369,7 +408,7 @@ export function MaterialOrdersTab({
                         {isChatCourierOpen ? 'Karqoya mesaj:' : 'Ustaya mesaj:'}
                       </p>
                       <div className="max-h-24 overflow-y-auto space-y-1">
-                        {ord.messages.length === 0 ? (
+                        {!Array.isArray(ord.messages) || ord.messages.length === 0 ? (
                           <p className="text-[10.5px] text-slate-400">Hələlik mesaj yoxdur.</p>
                         ) : (
                           ord.messages.map((m, idx) => (

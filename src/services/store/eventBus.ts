@@ -3,9 +3,13 @@ import { storageRemove } from '../../core/storage.ts';
 export const WORKLIFE_STATE_EVENT = 'worklife-state-changed';
 
 export const JOBS_KEY = 'worklife_jobs_v3';
+export const PERSISTENT_COMPLETED_JOBS_KEY = 'worklife_persistent_completed_jobs_v1';
+export const DELETED_JOB_IDS_KEY = 'worklife_deleted_job_ids_v1';
 export const MARKET_ORDERS_KEY = 'worklife_market_orders_v1';
+export const MARKET_BLOCKED_WORKERS_KEY = 'worklife_market_blocked_workers_v1';
 export const MARKET_PROMOS_KEY = 'worklife_market_promos_v1';
 export const MARKET_CUSTOM_PRODUCTS_KEY = 'worklife_market_custom_products_v1';
+export const MARKET_CUSTOM_STORES_KEY = 'worklife_market_custom_stores_v1';
 export const WALLET_KEY = 'worklife_wallet_v1';
 export const COURIER_QR_KEY = 'worklife_active_courier_qr_v1';
 export const COURIER_CALLOUTS_KEY = 'worklife_courier_callouts_v1';
@@ -42,6 +46,7 @@ export function subscribeWorkLifeState(listener: () => void): () => void {
 export function resetDemoWorkspaceState(): void {
   [
     JOBS_KEY,
+    DELETED_JOB_IDS_KEY,
     MARKET_ORDERS_KEY,
     MARKET_PROMOS_KEY,
     MARKET_CUSTOM_PRODUCTS_KEY,

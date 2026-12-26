@@ -41,7 +41,7 @@ export function WorkerHandoverPinForm({
     }
   };
 
-  const placeholder = import.meta.env.DEV ? `PIN (Demo: ${demoPinHint})` : '4 rəqəmli Təhvil PIN';
+  const placeholder = '4 rəqəmli Təhvil PIN';
 
   return (
     <form

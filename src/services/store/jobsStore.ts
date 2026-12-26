@@ -9,11 +9,48 @@ import {
 } from '../../core/security.ts';
 import { playSoundForCategory } from '../../core/soundAndVibration.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
-import { JOBS_KEY, notifyStateChange } from './eventBus.ts';
+import {
+  DELETED_JOB_IDS_KEY,
+  JOBS_KEY,
+  PERSISTENT_COMPLETED_JOBS_KEY,
+  notifyStateChange,
+} from './eventBus.ts';
+import { issueEmployerFinalReceiptForJob } from './receiptsStore.ts';
 import type { JobListing, ProfessionId, WorkerReservation } from './types.ts';
 import { adjustWallet } from './walletStore.ts';
 
 const PERSISTENT_INPROGRESS_JOBS_KEY = 'worklife_persistent_inprogress_jobs_v1';
+
+export function loadDeletedJobIds(): Set<string> {
+  const raw = storageGet<unknown>(DELETED_JOB_IDS_KEY, []);
+  if (!Array.isArray(raw)) return new Set();
+  return new Set(raw.filter((id): id is string => typeof id === 'string' && id.trim().length > 0));
+}
+
+function recordDeletedJobId(jobId: string): Set<string> {
+  const ids = loadDeletedJobIds();
+  if (jobId.trim()) {
+    ids.add(jobId.trim());
+    storageSet(DELETED_JOB_IDS_KEY, Array.from(ids).slice(-1000));
+  }
+  return ids;
+}
+
+export interface WorkerReviewItem {
+  id: string;
+  jobId: string;
+  jobNumber: number;
+  jobTitle: string;
+  professionId: ProfessionId;
+  workerId: string;
+  workerName: string;
+  workerAvatarUrl?: string;
+  employerId: string;
+  employerName: string;
+  stars: number;
+  comment: string;
+  ratedAtIso: string;
+}
 
 export function formatJobPrice(
   job: Pick<JobListing, 'price' | 'currencySymbol' | 'priceNegotiable'>,
@@ -24,29 +61,145 @@ export function formatJobPrice(
 }
 
 export function loadJobs(): JobListing[] {
+  const deletedIds = loadDeletedJobIds();
   const parsed = storageGet<unknown>(JOBS_KEY, []);
-  const primary = Array.isArray(parsed) ? (parsed as JobListing[]) : [];
-  const backupRaw = storageGet<unknown>(PERSISTENT_INPROGRESS_JOBS_KEY, []);
-  const backup = Array.isArray(backupRaw) ? (backupRaw as JobListing[]) : [];
+  const rawPrimary = Array.isArray(parsed) ? (parsed as JobListing[]) : [];
+  const primary = rawPrimary.filter(
+    (j) => j.status === 'completed' || (j.status !== 'cancelled' && !deletedIds.has(j.id))
+  );
+  const hadStaleCancelled = primary.length !== rawPrimary.length;
 
-  if (backup.length === 0) return primary;
+  const backupRaw = storageGet<unknown>(PERSISTENT_INPROGRESS_JOBS_KEY, []);
+  const backup = Array.isArray(backupRaw)
+    ? (backupRaw as JobListing[]).filter((b) => b.status === 'assigned' && !deletedIds.has(b.id))
+    : [];
+  const completedRaw = storageGet<unknown>(PERSISTENT_COMPLETED_JOBS_KEY, []);
+  const completedBackup = Array.isArray(completedRaw) ? (completedRaw as JobListing[]) : [];
 
   const existingIds = new Set(primary.map((j) => j.id));
-  const restored = backup.filter((b) => b.status === 'assigned' && !existingIds.has(b.id));
-  if (restored.length === 0) return primary;
+  const restoredInProgress = backup.filter((b) => b.status === 'assigned' && !existingIds.has(b.id));
+  for (const r of restoredInProgress) existingIds.add(r.id);
+  const restoredCompleted = completedBackup.filter(
+    (c) => c.status === 'completed' && !existingIds.has(c.id)
+  );
 
-  const merged = [...restored, ...primary];
+  if (!hadStaleCancelled && restoredInProgress.length === 0 && restoredCompleted.length === 0) {
+    return primary;
+  }
+
+  const merged = [...restoredInProgress, ...primary, ...restoredCompleted];
   storageSet(JOBS_KEY, merged);
+  if (hadStaleCancelled) {
+    storageSet(
+      PERSISTENT_INPROGRESS_JOBS_KEY,
+      merged.filter((j) => j.status === 'assigned')
+    );
+  }
   return merged;
 }
 
+export function loadProtectedCompletedJobs(): JobListing[] {
+  const allJobs = loadJobs();
+  const fromJobs = allJobs.filter((j) => j.status === 'completed');
+  const archiveRaw = storageGet<unknown>(PERSISTENT_COMPLETED_JOBS_KEY, []);
+  const fromArchive = Array.isArray(archiveRaw)
+    ? (archiveRaw as JobListing[]).filter((j) => j.status === 'completed')
+    : [];
+  const byId = new Map<string, JobListing>();
+  for (const item of fromArchive) byId.set(item.id, item);
+  for (const item of fromJobs) byId.set(item.id, item);
+  return Array.from(byId.values()).sort((a, b) =>
+    (b.completedAtIso || b.createdAtIso).localeCompare(a.completedAtIso || a.createdAtIso)
+  );
+}
+
 export function saveJobs(jobs: JobListing[]): void {
-  storageSet(JOBS_KEY, jobs);
+  const deletedIds = loadDeletedJobIds();
+  // Never allow deleting previously completed jobs (immutable archive protection)
+  const archiveRaw = storageGet<unknown>(PERSISTENT_COMPLETED_JOBS_KEY, []);
+  const existingCompleted = Array.isArray(archiveRaw)
+    ? (archiveRaw as JobListing[]).filter((j) => j.status === 'completed')
+    : [];
+
+  // Auto-strip any cancelled or tombstoned non-completed jobs so they never linger
+  const cleanIncoming = jobs.filter(
+    (j) => j.status === 'completed' || (j.status !== 'cancelled' && !deletedIds.has(j.id))
+  );
+
+  const nextById = new Map<string, JobListing>();
+  for (const job of cleanIncoming) {
+    nextById.set(job.id, job);
+  }
+  const mergedJobs = [...cleanIncoming];
+  for (const prevDone of existingCompleted) {
+    const incoming = nextById.get(prevDone.id);
+    if (!incoming) {
+      mergedJobs.push(prevDone);
+    } else if (incoming.status !== 'completed') {
+      const idx = mergedJobs.findIndex((j) => j.id === prevDone.id);
+      if (idx >= 0) {
+        mergedJobs[idx] = { ...incoming, ...prevDone, status: 'completed' };
+      }
+    }
+  }
+
+  const allCompleted = mergedJobs.filter((j) => j.status === 'completed');
+  storageSet(JOBS_KEY, mergedJobs);
   storageSet(
     PERSISTENT_INPROGRESS_JOBS_KEY,
-    jobs.filter((j) => j.status === 'assigned')
+    mergedJobs.filter((j) => j.status === 'assigned')
   );
+  storageSet(PERSISTENT_COMPLETED_JOBS_KEY, allCompleted);
   notifyStateChange();
+}
+
+export function loadAllWorkerReviews(): WorkerReviewItem[] {
+  const completed = loadProtectedCompletedJobs();
+  const reviews: WorkerReviewItem[] = [];
+  for (const job of completed) {
+    const ratingsMap = job.workerRatings ?? {};
+    const ratingEntries = Object.entries(ratingsMap);
+    if (ratingEntries.length > 0) {
+      for (const [workerId, entry] of ratingEntries) {
+        const res = job.reservations.find((r) => r.workerId === workerId);
+        reviews.push({
+          id: `${job.id}:${workerId}`,
+          jobId: job.id,
+          jobNumber: job.jobNumber,
+          jobTitle: job.title,
+          professionId: job.professionId,
+          workerId,
+          workerName: res?.workerName || 'Usta',
+          workerAvatarUrl: res?.avatarUrl,
+          employerId: job.employerId,
+          employerName: job.employerName,
+          stars: entry.stars,
+          comment: entry.comment || '',
+          ratedAtIso: entry.ratedAtIso || job.ratedAtIso || job.completedAtIso || job.createdAtIso,
+        });
+      }
+    } else if (job.workerRatingGiven) {
+      const approved = job.reservations.find(
+        (r) => r.status === 'approved' || r.workerId === job.selectedWorkerId
+      );
+      reviews.push({
+        id: `${job.id}:${job.selectedWorkerId || 'primary'}`,
+        jobId: job.id,
+        jobNumber: job.jobNumber,
+        jobTitle: job.title,
+        professionId: job.professionId,
+        workerId: job.selectedWorkerId || 'primary',
+        workerName: approved?.workerName || 'Usta',
+        workerAvatarUrl: approved?.avatarUrl,
+        employerId: job.employerId,
+        employerName: job.employerName,
+        stars: job.workerRatingGiven,
+        comment: job.workerReviewComment || '',
+        ratedAtIso: job.ratedAtIso || job.completedAtIso || job.createdAtIso,
+      });
+    }
+  }
+  return reviews.sort((a, b) => b.ratedAtIso.localeCompare(a.ratedAtIso));
 }
 
 export function createJobListing(params: {
@@ -60,6 +213,7 @@ export function createJobListing(params: {
   paymentMethods?: PaymentMethodId[];
   urgent: boolean;
   photoDataUrl?: string;
+  photoDataUrls?: string[];
   employerId: string;
   employerName: string;
   tenantId?: string;
@@ -126,7 +280,13 @@ export function createJobListing(params: {
     selectedWorkerId: null,
     showMarketsToWorker: true,
     handoverPin: uniquePin,
-    photoDataUrl: params.photoDataUrl,
+    photoDataUrl: params.photoDataUrl ?? params.photoDataUrls?.[0],
+    photoDataUrls:
+      params.photoDataUrls && params.photoDataUrls.length > 0
+        ? params.photoDataUrls.slice(0, 4)
+        : params.photoDataUrl
+          ? [params.photoDataUrl]
+          : undefined,
     reservations: [],
     createdAtIso: new Date().toISOString(),
   };
@@ -168,6 +328,81 @@ export function createJobListing(params: {
   return created;
 }
 
+export function updateJobListing(
+  jobId: string,
+  employerUid: string,
+  patch: {
+    professionId?: ProfessionId;
+    title?: string;
+    exactAddressNote?: string;
+    exactCoords?: Coordinates;
+    price?: number;
+    priceNegotiable?: boolean;
+    paymentMethod?: PaymentMethodId;
+    paymentMethods?: PaymentMethodId[];
+    urgent?: boolean;
+    photoDataUrl?: string;
+    photoDataUrls?: string[];
+  }
+): JobListing[] {
+  const policy = getActivePolicy();
+  const updated = loadJobs().map((job) => {
+    if (job.id !== jobId || job.status !== 'open') return job;
+    const nextNegotiable =
+      patch.priceNegotiable !== undefined ? Boolean(patch.priceNegotiable) : Boolean(job.priceNegotiable);
+    const nextPrice = nextNegotiable
+      ? 0
+      : patch.price !== undefined
+        ? Math.min(policy.maxSingleJobPriceAzn, Math.max(10, Math.round(patch.price)))
+        : job.price;
+    const nextMethods =
+      patch.paymentMethods && patch.paymentMethods.length > 0
+        ? patch.paymentMethods
+        : patch.paymentMethod
+          ? [patch.paymentMethod]
+          : job.paymentMethods ?? [job.paymentMethod];
+    const nextCoords = patch.exactCoords ?? job.exactCoords;
+    const nextPhotos =
+      patch.photoDataUrls !== undefined
+        ? patch.photoDataUrls.slice(0, 4)
+        : patch.photoDataUrl !== undefined
+          ? patch.photoDataUrl
+            ? [patch.photoDataUrl]
+            : []
+          : job.photoDataUrls;
+
+    return {
+      ...job,
+      professionId: patch.professionId ?? job.professionId,
+      title: patch.title !== undefined ? sanitizeText(patch.title, 200) || job.title : job.title,
+      exactAddressNote:
+        patch.exactAddressNote !== undefined
+          ? sanitizeText(patch.exactAddressNote, 180) || job.exactAddressNote
+          : job.exactAddressNote,
+      exactCoords: nextCoords,
+      approxCoords: patch.exactCoords
+        ? generateApproximateCoords(nextCoords, job.jobNumber)
+        : job.approxCoords,
+      price: nextPrice,
+      priceNegotiable: nextNegotiable,
+      paymentMethod: nextMethods[0] ?? job.paymentMethod,
+      paymentMethods: nextMethods,
+      urgent: patch.urgent !== undefined ? Boolean(patch.urgent) : job.urgent,
+      photoDataUrl: nextPhotos ? nextPhotos[0] : job.photoDataUrl,
+      photoDataUrls: nextPhotos && nextPhotos.length > 0 ? nextPhotos : undefined,
+    };
+  });
+
+  saveJobs(updated);
+  recordAuditEvent({
+    actorUid: employerUid,
+    action: 'JOB_UPDATED',
+    targetId: jobId,
+    summary: `Employer updated open job ${jobId}`,
+  });
+  return updated;
+}
+
 export function reserveJobByWorker(
   jobId: string,
   worker: Omit<WorkerReservation, 'status' | 'reservedAtIso'>
@@ -194,6 +429,53 @@ export function reserveJobByWorker(
     summary: `${worker.workerName} reserved ${jobId}`,
   });
   return jobs;
+}
+
+export function updateWorkerLiveCoords(
+  workerId: string,
+  coords: Coordinates
+): JobListing[] {
+  if (
+    !workerId ||
+    !Number.isFinite(coords.lat) ||
+    !Number.isFinite(coords.lng) ||
+    (Math.abs(coords.lat) < 0.0001 && Math.abs(coords.lng) < 0.0001)
+  ) {
+    return loadJobs();
+  }
+  const current = loadJobs();
+  let changed = false;
+  const updated = current.map((job) => {
+    if (job.status !== 'open' && job.status !== 'assigned') return job;
+    const hasMatch = job.reservations.some(
+      (r) => r.workerId === workerId && (r.status === 'pending' || r.status === 'approved')
+    );
+    if (!hasMatch) return job;
+    const nextReservations = job.reservations.map((r) => {
+      if (r.workerId !== workerId || (r.status !== 'pending' && r.status !== 'approved')) {
+        return r;
+      }
+      const prevLat = r.workerCoords?.lat ?? 0;
+      const prevLng = r.workerCoords?.lng ?? 0;
+      if (Math.abs(prevLat - coords.lat) < 0.00005 && Math.abs(prevLng - coords.lng) < 0.00005) {
+        return r;
+      }
+      changed = true;
+      return {
+        ...r,
+        workerCoords: {
+          lat: Number(coords.lat.toFixed(5)),
+          lng: Number(coords.lng.toFixed(5)),
+        },
+      };
+    });
+    return changed ? { ...job, reservations: nextReservations } : job;
+  });
+
+  if (changed) {
+    saveJobs(updated);
+  }
+  return updated;
 }
 
 export function approveWorkerForJob(
@@ -319,29 +601,26 @@ export function reopenJobToMap(jobId: string, employerUid: string): JobListing[]
 }
 
 export function markJobCancelled(jobId: string, employerUid: string): JobListing[] {
-  const jobs = loadJobs().map((job) =>
-    job.id === jobId
-      ? { ...job, status: 'cancelled' as const, cancelledAtIso: new Date().toISOString() }
-      : job
+  return cancelJobListing(jobId, employerUid);
+}
+
+export function cancelJobListing(jobId: string, employerUid: string): JobListing[] {
+  // Completed jobs are strictly immutable and can never be deleted
+  const current = loadJobs();
+  const target = current.find((j) => j.id === jobId);
+  if (target?.status === 'completed') {
+    return current;
+  }
+  recordDeletedJobId(jobId);
+  const jobs = current.filter(
+    (job) => job.status === 'completed' || (job.id !== jobId && job.status !== 'cancelled')
   );
   saveJobs(jobs);
   recordAuditEvent({
     actorUid: employerUid,
     action: 'JOB_CANCELLED',
     targetId: jobId,
-    summary: `Job ${jobId} marked cancelled (5s worker notice)`,
-  });
-  return jobs;
-}
-
-export function cancelJobListing(jobId: string, employerUid: string): JobListing[] {
-  const jobs = loadJobs().filter((job) => job.id !== jobId);
-  saveJobs(jobs);
-  recordAuditEvent({
-    actorUid: employerUid,
-    action: 'JOB_CANCELLED',
-    targetId: jobId,
-    summary: `Job ${jobId} removed from system after cancellation`,
+    summary: `Job ${jobId} automatically closed and permanently removed from system`,
   });
   return jobs;
 }
@@ -457,6 +736,7 @@ export function completeJobWithPin(
     j.id === jobId ? { ...j, status: 'completed' as const, completedAtIso: nowIso } : j
   );
   saveJobs(updated);
+  issueEmployerFinalReceiptForJob(jobId);
 
   recordAuditEvent({
     actorUid,
@@ -478,7 +758,15 @@ export function rateCompletedJobWorker(
   const safeStars = Math.max(1, Math.min(5, Math.round(stars)));
   const cleanComment = sanitizeText(comment, 180);
   const nowIso = new Date().toISOString();
-  const updated = loadJobs().map((j) => {
+  const baseJobs = loadJobs();
+  const hasInBase = baseJobs.some((j) => j.id === jobId);
+  const sourceJobs = hasInBase
+    ? baseJobs
+    : [
+        ...baseJobs,
+        ...loadProtectedCompletedJobs().filter((j) => j.id === jobId),
+      ];
+  const updated = sourceJobs.map((j) => {
     if (j.id !== jobId) return j;
     const targetWorkerId = workerId || j.selectedWorkerId || 'primary';
     return {
@@ -502,6 +790,34 @@ export function rateCompletedJobWorker(
     action: 'JOB_RATED',
     targetId: jobId,
     summary: `Employer rated worker ${safeStars}/5 stars for job ${jobId}`,
+  });
+  return updated;
+}
+
+export function rateCompletedJobEmployer(
+  jobId: string,
+  workerUid: string,
+  stars: number,
+  comment = ''
+): JobListing[] {
+  const safeStars = Math.max(1, Math.min(5, Math.round(stars)));
+  const cleanComment = sanitizeText(comment, 180);
+  const nowIso = new Date().toISOString();
+  const updated = loadJobs().map((j) => {
+    if (j.id !== jobId) return j;
+    return {
+      ...j,
+      employerRatingGiven: safeStars,
+      employerReviewComment: cleanComment || undefined,
+      employerRatedAtIso: nowIso,
+    };
+  });
+  saveJobs(updated);
+  recordAuditEvent({
+    actorUid: workerUid,
+    action: 'EMPLOYER_RATED',
+    targetId: jobId,
+    summary: `Worker rated employer ${safeStars}/5 stars for job ${jobId}`,
   });
   return updated;
 }

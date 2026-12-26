@@ -1,6 +1,7 @@
 import type { PortalId } from '../../core/countryConfig.ts';
 import type { MainTab } from '../../components/layout/BottomNav.tsx';
 import {
+  filterVisibleCalloutsForCourier,
   formatJobPrice,
   type CourierCallout,
   type JobListing,
@@ -11,8 +12,10 @@ import type { AccountSubView, MenuSubView } from '../menu/MenuProfileModules.tsx
 
 export type NotificationTarget =
   | { tab: Extract<MainTab, 'map'> }
+  | { tab: Extract<MainTab, 'operations'> }
   | { tab: Extract<MainTab, 'menu'>; subView: MenuSubView }
-  | { tab: Extract<MainTab, 'profile'>; subView: AccountSubView };
+  | { tab: Extract<MainTab, 'profile'>; subView: AccountSubView }
+  | { tab: 'market_chat'; orderId: string };
 
 export interface WorkLifeNotification {
   id: string;
@@ -25,6 +28,10 @@ export interface WorkLifeNotification {
   timeIso: string;
   target: NotificationTarget;
   ctaLabel: string;
+  marketChatOrderId?: string;
+  marketOrderId?: string;
+  marketAcceptOrderId?: string;
+  marketAcceptWorkerName?: string;
 }
 
 export function buildWorkLifeNotifications(params: {
@@ -116,11 +123,30 @@ export function buildWorkLifeNotifications(params: {
         summary: 'İş tamamlandı! Ustaya 1–5 ulduz və rəy verin.',
         details: [
           `Elan: #${job.jobNumber} — ${job.title}`,
-          'İşsahibi panelindən ustaya ulduz verə bilərsiniz.',
+          'Menyu → Rəylər bölməsindən ustaya ulduz və rəy verə bilərsiniz.',
         ],
         timeIso: job.completedAtIso || job.createdAtIso,
-        target: { tab: 'map' },
-        ctaLabel: 'Dəyərləndir',
+        target: { tab: 'menu', subView: 'reviews' },
+        ctaLabel: 'Rəylərdə Dəyərləndir',
+      });
+    }
+
+    if (job.status === 'completed' && job.selectedWorkerId) {
+      list.push({
+        id: `notif-worker-completed-${job.id}`,
+        category: 'job',
+        targetRole: 'worker',
+        targetUserId: job.selectedWorkerId,
+        title: `İş Tamamlandı · #${job.jobNumber}`,
+        summary: `${job.title} (${crewInfo}) uğurla tamamlandı.`,
+        details: [
+          `Elan: #${job.jobNumber} — ${job.title}`,
+          `Ünvan: ${job.exactAddressNote}`,
+          `Məbləğ: ${crewInfo}`,
+        ],
+        timeIso: job.completedAtIso || job.createdAtIso,
+        target: { tab: 'menu', subView: 'history' },
+        ctaLabel: 'Tarixçədə Bax',
       });
     }
 
@@ -185,36 +211,172 @@ export function buildWorkLifeNotifications(params: {
           'Status: Hər iki tərəf təhvil-təslimi təsdiqlədi',
         ],
         timeIso: ord.workerReceivedAtIso || ord.createdAtIso,
-        target: { tab: 'map' },
-        ctaLabel: 'Marketdə Gör',
+        target: { tab: 'menu', subView: 'market_archive' },
+        ctaLabel: 'Tarixçədə Bax',
       });
+
+      if (ord.deliveryMethod !== 'pickup') {
+        list.push({
+          id: `notif-courier-delivered-${ord.id}`,
+          category: 'courier',
+          targetRole: 'delivery',
+          title: `Çatdırılma Tamamlandı · #${ord.jobNumber}`,
+          summary: `${ord.storeName} → ${ord.workerName} (${ord.itemsSummary})`,
+          details: [
+            `Mağaza: ${ord.storeName}`,
+            `Usta: ${ord.workerName}`,
+            ...(ord.jobAddress ? [`Ünvan: ${ord.jobAddress}`] : []),
+            `Mallar: ${ord.itemsSummary} (${ord.totalAmount} ₼)`,
+            'Status: Çatdırılma tamamlandı',
+          ],
+          timeIso: ord.workerReceivedAtIso || ord.qrScannedAtIso || ord.createdAtIso,
+          target: { tab: 'menu', subView: 'history' },
+          ctaLabel: 'Tarixçədə Bax',
+        });
+      }
     }
 
     const orderTargetRole: PortalId =
       ord.status === 'requested' ? 'market' : 'worker';
 
+    // Emit Market notification when an order is rejected/cancelled (so Market sees it & can dismiss with X)
+    if (ord.status === 'rejected') {
+      list.push({
+        id: `notif-mkt-rejected-${ord.id}`,
+        category: 'market',
+        targetRole: 'market',
+        title: `Sifariş ləğv edildi · ${ord.workerName} (#${ord.jobNumber})`,
+        summary: ord.rejectionReason || 'Usta sifarişi ləğv etdi.',
+        details: [
+          `Mağaza: ${ord.storeName}`,
+          `Usta: ${ord.workerName}`,
+          `Səbəb: ${ord.rejectionReason || 'Usta sifarişi ləğv etdi.'}`,
+        ],
+        timeIso: ord.updatedAtIso || ord.createdAtIso,
+        target: { tab: 'operations' },
+        ctaLabel: 'Əməliyyatlarda Bax',
+      });
+    }
+
+    // Item #26: When a market rejects the worker, hide that market's notifications from the worker
+    if (orderTargetRole === 'worker' && ord.status === 'rejected') {
+      continue;
+    }
+
+    const isMarketContactRequest =
+      orderTargetRole === 'market' && ord.status === 'requested';
+    const isMarketContactApproved =
+      orderTargetRole === 'worker' &&
+      (ord.status === 'employer_approved' || ord.status === 'dispatched');
+
     list.push({
       id: `notif-ord-${ord.id}-${ord.status}`,
       category: 'market',
       targetRole: orderTargetRole,
-      title: `Market Sifarişi #${ord.jobNumber} · ${ord.storeName}`,
-      summary: `${ord.itemsSummary} (${ord.totalAmount} ₼)`,
+      targetUserId: orderTargetRole === 'worker' ? ord.workerId : undefined,
+      title: isMarketContactApproved
+        ? `Market əlaqəni təsdiqlədi · ${ord.storeName}`
+        : isMarketContactRequest
+          ? `Yeni əlaqə sorğusu · ${ord.workerName} (#${ord.jobNumber})`
+          : `Market Sifarişi #${ord.jobNumber} · ${ord.storeName}`,
+      summary: isMarketContactApproved
+        ? `${ord.storeName} əlaqə sorğunuzu təsdiqlədi. İndi marketlə birbaşa chat aça bilərsiniz.`
+        : isMarketContactRequest
+          ? `${ord.workerName} sizinlə əlaqəyə girmək istəyir: ${ord.itemsSummary}`
+          : `${ord.itemsSummary} (${ord.totalAmount} ₼)`,
       details: [
         `Mağaza: ${ord.storeName}`,
         `Usta: ${ord.workerName}`,
         `Çatdırılma növü: ${deliveryLabel}`,
         ...(ord.jobAddress ? [`İş ünvanı: ${ord.jobAddress}`] : []),
         ...(ord.courierName ? [`Kuryer: ${ord.courierName} (${ord.courierVehiclePlate ?? ''})`] : []),
-        ...(ord.rejectionReason ? [`Səbəb: ${ord.rejectionReason}`] : []),
         `Status: ${orderStatusLabel}`,
       ],
-      timeIso: ord.workerReceivedAtIso || ord.qrScannedAtIso || ord.createdAtIso,
-      target:
-        orderTargetRole === 'market'
-          ? { tab: 'menu', subView: 'markets' }
-          : { tab: 'menu', subView: 'worker_materials' },
-      ctaLabel: orderTargetRole === 'market' ? 'Market Sifarişinə Bax' : 'Sifarişimə Bax',
+      timeIso: ord.workerReceivedAtIso || ord.qrScannedAtIso || ord.approvedAtIso || ord.createdAtIso,
+      target: isMarketContactApproved
+        ? { tab: 'market_chat', orderId: ord.id }
+        : isMarketContactRequest
+          ? { tab: 'menu', subView: 'market_requests' }
+          : orderTargetRole === 'market'
+            ? { tab: 'menu', subView: 'markets' }
+            : { tab: 'menu', subView: 'worker_materials' },
+      ctaLabel: isMarketContactApproved
+        ? 'Marketlə chat'
+        : isMarketContactRequest
+          ? 'Sorğuya Bax'
+          : orderTargetRole === 'market'
+            ? 'Market Sifarişinə Bax'
+            : 'Sifarişimə Bax',
+      marketChatOrderId: isMarketContactApproved ? ord.id : undefined,
+      marketAcceptOrderId: isMarketContactRequest ? ord.id : undefined,
+      marketAcceptWorkerName: isMarketContactRequest ? ord.workerName : undefined,
     });
+
+    // Emit Market notification when Worker explicitly chooses "Kuryerlə göndər" or "Özüm götürəcəm"
+    if (ord.status === 'employer_approved' && ord.deliveryMethodSelectedByWorker) {
+      const wantsCourier = ord.deliveryMethod === 'delivery';
+      list.push({
+        id: `notif-mkt-delivery-choice-${ord.id}-${ord.deliveryMethod}`,
+        category: wantsCourier ? 'courier' : 'market',
+        targetRole: 'market',
+        title: wantsCourier
+          ? `Kuryer tələb olunur · ${ord.workerName} (#${ord.jobNumber})`
+          : `Usta özü götürəcək · ${ord.workerName} (#${ord.jobNumber})`,
+        summary: wantsCourier
+          ? `${ord.workerName} malı kuryerlə göndərməyi seçdi — bu sifariş üçün kuryer çağırın.`
+          : `${ord.workerName} "Özüm götürəcəm" seçimini etdi — kuryer çağırmağa ehtiyac yoxdur.`,
+        details: [
+          `Mağaza: ${ord.storeName}`,
+          `Usta: ${ord.workerName}`,
+          `Çatdırılma növü: ${deliveryLabel}`,
+          ...(ord.jobAddress ? [`İş ünvanı: ${ord.jobAddress}`] : []),
+          ...(ord.itemsList && ord.itemsList.length > 0
+            ? [`Mallar: ${ord.itemsList.join(', ')}`]
+            : [`Mallar: ${ord.itemsSummary}`]),
+        ],
+        timeIso: ord.deliveryMethodUpdatedAtIso || ord.updatedAtIso || ord.createdAtIso,
+        target: { tab: 'operations' },
+        ctaLabel: wantsCourier ? 'Əməliyyatlarda Kuryer Çağır' : 'Əməliyyatlarda Bax',
+        marketOrderId: ord.id,
+      });
+    }
+
+    if (
+      ord.status === 'employer_approved' ||
+      ord.status === 'dispatched' ||
+      ord.status === 'courier_delivered'
+    ) {
+      list.push({
+        id: `notif-mkt-accepted-${ord.id}`,
+        category: 'market',
+        targetRole: 'market',
+        title:
+          ord.status === 'employer_approved'
+            ? `Qəbul edilən əlaqə · ${ord.workerName} (#${ord.jobNumber})`
+            : ord.status === 'dispatched'
+              ? `Kuryerlə göndərildi · ${ord.workerName} (#${ord.jobNumber})`
+              : `Kuryer təhvil verdi · ${ord.workerName} (#${ord.jobNumber})`,
+        summary:
+          ord.status === 'employer_approved'
+            ? `${ord.workerName} ilə əlaqə təsdiqləndi. Bu sifariş üçün kuryer çağırıb idarə edə bilərsiniz.`
+            : `${ord.storeName} → ${ord.workerName} (${ord.courierName || 'Kuryer'})`,
+        details: [
+          `Mağaza: ${ord.storeName}`,
+          `Usta: ${ord.workerName}`,
+          `Çatdırılma növü: ${deliveryLabel}`,
+          ...(ord.jobAddress ? [`İş ünvanı: ${ord.jobAddress}`] : []),
+          ...(ord.itemsList && ord.itemsList.length > 0
+            ? [`Mallar: ${ord.itemsList.join(', ')}`]
+            : [`Mallar: ${ord.itemsSummary}`]),
+          `Status: ${orderStatusLabel}`,
+        ],
+        timeIso:
+          ord.courierDeliveredAtIso || ord.qrScannedAtIso || ord.approvedAtIso || ord.createdAtIso,
+        target: { tab: 'operations' },
+        ctaLabel: 'Əməliyyatlarda Bax',
+        marketOrderId: ord.id,
+      });
+    }
 
     if (ord.status === 'dispatched' && ord.deliveryMethod !== 'pickup') {
       list.push({
@@ -237,6 +399,10 @@ export function buildWorkLifeNotifications(params: {
     }
   }
 
+  const courierVisibleCalloutIds = new Set(
+    filterVisibleCalloutsForCourier(params.callouts, params.marketOrders).map((c) => c.id)
+  );
+
   for (const c of params.callouts) {
     const callStatusLabel =
       c.status === 'arrived'
@@ -248,6 +414,10 @@ export function buildWorkLifeNotifications(params: {
             : `${c.storeName} kuryeri çağırır`;
 
     const callTargetRole: PortalId = c.status === 'calling' ? 'delivery' : 'market';
+
+    if (callTargetRole === 'delivery' && !courierVisibleCalloutIds.has(c.id)) {
+      continue;
+    }
 
     list.push({
       id: `notif-call-${c.id}-${c.status}`,
@@ -279,13 +449,15 @@ export function buildWorkLifeNotifications(params: {
           'Status: Mal kuryerə təhvil verildi',
         ],
         timeIso: c.handedOverAtIso || c.createdAtIso,
-        target: { tab: 'menu', subView: 'hub' },
-        ctaLabel: 'Menyuda Bax',
+        target: { tab: 'menu', subView: 'history' },
+        ctaLabel: 'Tarixçədə Bax',
       });
     }
   }
 
+  const demoTxPattern = /\b(demo|test|seed|mock|başlanğıc)\b/i;
   for (const tx of params.wallet.transactions.slice(0, 8)) {
+    if (!tx || demoTxPattern.test(tx.id) || demoTxPattern.test(tx.title)) continue;
     const txTargetRole: PortalId =
       tx.type === 'escrow_lock'
         ? 'employer'
@@ -297,6 +469,7 @@ export function buildWorkLifeNotifications(params: {
       id: `notif-tx-${tx.id}`,
       category: 'wallet',
       targetRole: txTargetRole,
+      targetUserId: params.userUid,
       title: `Balans Əməliyyatı · ${tx.amount >= 0 ? '+' : ''}${tx.amount} ₼`,
       summary: tx.title,
       details: [
@@ -317,24 +490,6 @@ export function buildWorkLifeNotifications(params: {
           (!item.targetUserId || !params.userUid || item.targetUserId === params.userUid)
       )
     : list;
-
-  if (scoped.length === 0) {
-    scoped.push({
-      id: `notif-welcome-worklife-${params.activePortal ?? 'all'}`,
-      category: params.activePortal === 'delivery' ? 'courier' : params.activePortal === 'market' ? 'market' : 'job',
-      targetRole: params.activePortal ?? 'employer',
-      title: 'WorkLife Hazırdır',
-      summary: 'Yalnız sizin rolunuza və hesabınıza aid şəxsi bildirişlər burada görünəcək.',
-      details: [
-        'İşsahibi kimi yeni elan yaradıb ustanı seçə bilərsiniz.',
-        'Usta kimi ərazidəki elanları rezerv edib ünvana gedə bilərsiniz.',
-        'Market və Kuryer bölmələrindən canlı sifariş və təhvil axınını idarə edə bilərsiniz.',
-      ],
-      timeIso: '2026-12-01T00:00:00.000Z',
-      target: { tab: 'map' },
-      ctaLabel: 'Xəritəyə Keç',
-    });
-  }
 
   return scoped.sort((a, b) => b.timeIso.localeCompare(a.timeIso));
 }

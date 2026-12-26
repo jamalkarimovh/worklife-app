@@ -12,7 +12,7 @@ export function loadPersistedDraft<T>(key: string, fallback: T): T {
 }
 
 export function savePersistedDraft<T>(key: string, value: T): void {
-  storageSet(scopedKey(key), value);
+  storageSet(scopedKey(key), JSON.stringify(value));
 }
 
 export function clearPersistedDraft(key: string): void {
@@ -35,7 +35,7 @@ export function usePersistedState<T>(
       setState((prev) => {
         const resolved =
           typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
-        storageSet(fullKey, resolved);
+        storageSet(fullKey, JSON.stringify(resolved));
         return resolved;
       });
     },

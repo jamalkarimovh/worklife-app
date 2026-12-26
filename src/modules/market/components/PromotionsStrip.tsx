@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Megaphone, Pause, Play, Trash2 } from 'lucide-react';
+import { isSafeImageUrl } from '../../../core/security.ts';
 import type { MarketPromotion } from '../../../services/worklifeStore.ts';
 import { ConfirmActionBox } from '../../../shared/components/ConfirmActionBox.tsx';
 
@@ -50,7 +51,7 @@ export function PromotionsStrip({
                 <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                   {promo.title}
                 </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug whitespace-pre-line">
                   {promo.description}
                 </p>
               </div>
@@ -78,6 +79,16 @@ export function PromotionsStrip({
                 </div>
               )}
             </div>
+
+            {promo.photoDataUrl && isSafeImageUrl(promo.photoDataUrl) && (
+              <div className="mt-2 rounded-xl overflow-hidden border border-amber-200 dark:border-amber-800">
+                <img
+                  src={promo.photoDataUrl}
+                  alt={promo.title}
+                  className="w-full max-h-48 object-cover"
+                />
+              </div>
+            )}
 
             {isMarketOwner && confirmDeleteId === promo.id && (
               <div className="mt-2">

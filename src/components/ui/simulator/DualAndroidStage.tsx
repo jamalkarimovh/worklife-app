@@ -47,10 +47,15 @@ export function DualAndroidStage({
     };
   }, []);
 
-  // Render full-screen single app on native Android/iOS Capacitor OR narrow mobile phone viewports
-  if (Capacitor.isNativePlatform() || winSize.w < 560) {
+  // Render full-screen single app on native Android/iOS (Capacitor or WorkLife Android WebView) OR narrow mobile viewports
+  const isNativeAndroidWebView =
+    typeof window !== 'undefined' &&
+    (Boolean((window as unknown as { WorkLifeNativeBridge?: unknown }).WorkLifeNativeBridge) ||
+      window.location?.hostname === 'worklife.local');
+
+  if (Capacitor.isNativePlatform() || isNativeAndroidWebView || winSize.w < 560) {
     return (
-      <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120]">
+      <div className="h-full max-h-full w-full max-w-full overflow-hidden flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120]">
         {nativeFallback}
       </div>
     );

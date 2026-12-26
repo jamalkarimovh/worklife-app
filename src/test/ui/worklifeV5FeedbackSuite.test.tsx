@@ -12,6 +12,7 @@ import { DeliveryMapView } from '../../modules/map/components/DeliveryMapView.ts
 import { MarketMapView } from '../../modules/map/components/MarketMapView.tsx';
 import { AccountScreen, type AccountSubView } from '../../modules/menu/AccountHubScreen.tsx';
 import { SettingsScreen } from '../../modules/menu/account/SettingsScreen.tsx';
+import { AdminThemesPanel } from '../../modules/admin/AdminThemesPanel.tsx';
 import { SupportScreen } from '../../modules/menu/account/SupportScreen.tsx';
 import { ProfileScreen } from '../../modules/menu/profile/ProfileScreen.tsx';
 import { buildExternalAppLaunchPayload } from '../../services/externalAppLauncher.ts';
@@ -259,7 +260,6 @@ describe('WorkLife v5 real-test feedback suite (Handover/Tracking, X/Persistence
             activeTab={activeTab}
             onSelectTab={switchTab}
             menuBadgeCount={0}
-            notificationsBadgeCount={0}
           />
         </div>
       );
@@ -307,18 +307,33 @@ describe('WorkLife v5 real-test feedback suite (Handover/Tracking, X/Persistence
     expect(screen.getByTestId('terms-anti-fraud-section')).toHaveTextContent('Plagiat (Plaqarizm)');
   });
 
-  it('4. applies live Settings -> Tema presets across app root attribute', async () => {
+  it('4. allows regular users to open Themes in Settings and apply all 4 global themes', async () => {
     const user = userEvent.setup();
-    render(
+    const { unmount } = render(
       <TestShell>
         <SettingsScreen onBack={vi.fn()} onShowToast={vi.fn()} />
       </TestShell>
     );
 
-    await user.click(screen.getByTestId('settings-theme-btn'));
+    // Regular user CAN open Themes and switch themes directly
+    const themeBtn = screen.getByTestId('settings-theme-btn');
+    expect(themeBtn).toBeInTheDocument();
+    await user.click(themeBtn);
     expect(screen.getByTestId('settings-theme-gallery')).toBeInTheDocument();
-    await user.click(screen.getByTestId('theme-preset-indigo'));
-    expect(document.documentElement.getAttribute('data-wl-theme')).toBe('indigo');
+    await user.click(screen.getByTestId('theme-preset-emerald-nordic'));
+    expect(document.documentElement.getAttribute('data-wl-app-theme')).toBe('emerald-nordic');
+    unmount();
+
+    // Admin/Super Admin switches full global theme via AdminThemesPanel
+    render(
+      <TestShell>
+        <AdminThemesPanel actorUid="usr_super" onShowToast={vi.fn()} />
+      </TestShell>
+    );
+    await user.click(screen.getByTestId('admin-theme-card-warm-sand'));
+    expect(document.documentElement.getAttribute('data-wl-app-theme')).toBe('warm-sand');
+    await user.click(screen.getByTestId('admin-theme-card-royal-obsidian'));
+    expect(document.documentElement.getAttribute('data-wl-app-theme')).toBe('royal-obsidian');
   });
 
   it('5. auto-detects phone language and switches cleanly to complete Turkish (tr) locale', async () => {
@@ -377,7 +392,7 @@ describe('WorkLife v5 real-test feedback suite (Handover/Tracking, X/Persistence
     );
 
     function HubHarness() {
-      const [subView, setSubView] = useState<AccountSubView>('hub');
+      const [subView, setSubView] = useState<AccountSubView>('personal_messages');
       return (
         <TestShell>
           <AccountScreen
@@ -393,7 +408,6 @@ describe('WorkLife v5 real-test feedback suite (Handover/Tracking, X/Persistence
     }
 
     render(<HubHarness />);
-    await user.click(screen.getByTestId('account-menu-personal_messages'));
     expect(screen.getByTestId('personal-messages-screen')).toBeInTheDocument();
 
     await user.type(screen.getByTestId('personal-msg-input'), 'Salam, material hazırdır?');

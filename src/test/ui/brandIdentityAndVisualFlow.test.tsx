@@ -35,28 +35,34 @@ describe('Brand Identity: Logo #69, Midnight Cobalt 2s Splash #03, and Map #4 Ob
     );
 
     const splash = screen.getByTestId('worklife-splash-screen');
-    expect(splash.className).toContain('bg-[#0B1120]');
+    expect(splash.className).toContain('bg-[#08172B]');
+    expect(screen.getByTestId('splash-leader-image')).toBeInTheDocument();
     expect(screen.getByTestId('splash-logo-69')).toBeInTheDocument();
     const bar = screen.getByRole('progressbar');
     expect(bar).toHaveAttribute('aria-valuenow', '0');
 
     act(() => {
-      vi.advanceTimersByTime(350);
+      vi.advanceTimersByTime(950);
     });
-    expect(bar).toHaveAttribute('aria-valuenow', '24');
+    expect(bar).toHaveAttribute('aria-valuenow', '20');
 
     act(() => {
-      vi.advanceTimersByTime(450);
+      vi.advanceTimersByTime(1000);
     });
-    expect(bar).toHaveAttribute('aria-valuenow', '54');
+    expect(bar).toHaveAttribute('aria-valuenow', '45');
 
     act(() => {
-      vi.advanceTimersByTime(520);
+      vi.advanceTimersByTime(1100);
     });
-    expect(bar).toHaveAttribute('aria-valuenow', '82');
+    expect(bar).toHaveAttribute('aria-valuenow', '70');
 
     act(() => {
-      vi.advanceTimersByTime(450);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(bar).toHaveAttribute('aria-valuenow', '90');
+
+    act(() => {
+      vi.advanceTimersByTime(750);
     });
     expect(bar).toHaveAttribute('aria-valuenow', '100');
     expect(onComplete).not.toHaveBeenCalled();

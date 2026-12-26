@@ -53,8 +53,8 @@ export function buildExternalAppLaunchPayload(
       appId,
       displayName: meta.name,
       packageName: meta.packageName,
-      nativeUri: buildBoltNativeIntentUri(origin, destination),
-      webUrl: buildBoltDeepLink(origin, destination),
+      nativeUri: buildBoltNativeIntentUri(origin, destination, label),
+      webUrl: buildBoltDeepLink(origin, destination, label),
     };
   }
   if (appId === 'uber') {
@@ -63,7 +63,7 @@ export function buildExternalAppLaunchPayload(
       appId,
       displayName: meta.name,
       packageName: meta.packageName,
-      nativeUri: `uber://?action=setPickup&pickup[latitude]=${origin.lat.toFixed(5)}&pickup[longitude]=${origin.lng.toFixed(5)}&dropoff[latitude]=${destination.lat.toFixed(5)}&dropoff[longitude]=${destination.lng.toFixed(5)}&dropoff[nickname]=${encodedLabel}`,
+      nativeUri: `uber://?action=setPickup&pickup[latitude]=${origin.lat.toFixed(5)}&pickup[longitude]=${origin.lng.toFixed(5)}&dropoff[latitude]=${destination.lat.toFixed(5)}&dropoff[longitude]=${destination.lng.toFixed(5)}&dropoff[nickname]=${encodedLabel}&dropoff[formatted_address]=${encodedLabel}`,
       webUrl: buildUberUniversalLink(origin, destination, label),
     };
   }

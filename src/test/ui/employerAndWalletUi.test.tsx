@@ -5,6 +5,7 @@ import { I18nProvider } from '../../core/locales/i18n.tsx';
 import { ThemeProvider } from '../../core/theme.tsx';
 import { AuthProvider } from '../../modules/auth/AuthModule.tsx';
 import { CreateJobWizard, EmployerControlSection } from '../../modules/employer/EmployerPanel.tsx';
+import { InProgressJobsModal } from '../../modules/employer/components/InProgressJobsModal.tsx';
 import { PaymentsWalletModule } from '../../modules/payments/PaymentsWalletModule.tsx';
 import { ErrorBoundary } from '../../shared/components/ErrorBoundary.tsx';
 import { NetworkStatusBanner } from '../../shared/components/NetworkStatusBanner.tsx';
@@ -96,18 +97,26 @@ describe('Employer, Wallet, ErrorBoundary & Offline UI tests', () => {
               onRateWorker={vi.fn()}
               onCreateCrewJob={vi.fn()}
             />
+            <InProgressJobsModal
+              inline
+              inProgressJobs={loadJobs().filter((j) => j.status === 'assigned')}
+              ordersByJobId={{}}
+              onClose={vi.fn()}
+              onToggleShowMarkets={onToggleMarkets}
+              onCancelJob={vi.fn()}
+            />
           </AuthProvider>
         </I18nProvider>
       </ThemeProvider>
     );
 
-    await user.click(screen.getByRole('button', { name: /İcra olunan işlər/i }));
+    // Item #20: In-progress list is NOT rendered under Employer map, only inside Menyu -> InProgressJobsModal
+    expect(screen.queryByTestId('employer-inprogress-list')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Marketləri göstər/i }));
     expect(onToggleMarkets).toHaveBeenCalledWith(job.id, false);
   });
 
-  it('displays marketPayable in PaymentsWalletModule and catches cash top-up error', async () => {
-    const user = userEvent.setup();
+  it('keeps ID code copyable and locks payment methods & receipts without demo money in PaymentsWalletModule', () => {
     const toastSpy = vi.fn();
 
     render(
@@ -122,10 +131,12 @@ describe('Employer, Wallet, ErrorBoundary & Offline UI tests', () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByText('45 ₼')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Nağd/i }));
-    await user.click(screen.getByRole('button', { name: /ID Kod ilə Hesaba Pul Yüklə/i }));
-    expect(toastSpy).toHaveBeenCalledWith(expect.stringMatching(/Nağd üsul ilə/i));
+    expect(screen.getByTestId('wallet-copy-id-btn')).toBeInTheDocument();
+    expect(screen.getByText('12345678')).toBeInTheDocument();
+    expect(screen.getByTestId('wallet-payment-methods-locked')).toBeDisabled();
+    expect(screen.getByTestId('wallet-receipts-locked')).toBeDisabled();
+    expect(screen.queryByText('45 ₼')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ID Kod ilə Hesaba Pul Yüklə/i })).not.toBeInTheDocument();
   });
 
   it('renders ErrorBoundary fallback and NetworkStatusBanner when offline', () => {

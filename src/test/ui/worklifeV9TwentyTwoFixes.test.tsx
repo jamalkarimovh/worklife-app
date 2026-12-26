@@ -89,21 +89,25 @@ describe('WorkLife v9: All 22 Targeted UI/UX & Workflow Fixes', () => {
     expect(themeBtn.className).toContain('min-h-9');
     expect(themeBtn.className).toContain('shadow-none');
 
-    // Consent box exists right below inputs; Rules section exists below "Mobil nömrə ilə davam et"
+    // Item #5: Consent, Rules, and security note are removed from Login screen and moved to Register mode
+    expect(screen.queryByTestId('auth-consent-box')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('auth-rules-section')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Qaydalara bax' })).not.toBeInTheDocument();
+
+    // Switch to Register -> rules, consent & security note appear there
+    await user.click(screen.getByRole('button', { name: 'Qeydiyyatdan keç' }));
     expect(screen.getByTestId('auth-consent-box')).toBeInTheDocument();
     expect(screen.getByTestId('auth-rules-section')).toBeInTheDocument();
-
-    // "Qaydalara bax" removed from footer; security note stands cleanly at bottom
-    expect(screen.queryByRole('button', { name: 'Qaydalara bax' })).not.toBeInTheDocument();
     expect(screen.getByTestId('auth-bottom-security-note')).toHaveTextContent(
       /Şəxsi məlumatlarınız və nömrəniz təhlükəsiz zonadadır/i
     );
+    await user.click(screen.getByRole('button', { name: 'Giriş səhifəsinə qayıt' }));
 
     // Clicking "Mobil nömrə ilə davam et" opens operator panel; clicking empty area closes it
     await user.click(screen.getByTestId('auth-continue-phone-btn'));
     expect(screen.getByLabelText(/Mobil nömrə/i)).toBeInTheDocument();
 
-    fireEvent.mouseDown(screen.getByTestId('auth-bottom-security-note'));
+    fireEvent.mouseDown(screen.getByTestId('auth-logo-69'));
     expect(screen.queryByLabelText(/Mobil nömrə/i)).not.toBeInTheDocument();
   });
 
@@ -141,9 +145,9 @@ describe('WorkLife v9: All 22 Targeted UI/UX & Workflow Fixes', () => {
     expect(screen.queryByText(/Mənim aktiv elanlarım/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('employer-map-top-slot')).toBeInTheDocument();
 
-    // 2.3: Matte green "Sürətli yarat" button
+    // Item #7: Matte green "Yeni elan yarat" button
     const quickBtn = screen.getByTestId('employer-create-job-btn');
-    expect(quickBtn).toHaveTextContent(/Sürətli yarat/i);
+    expect(quickBtn).toHaveTextContent(/Yeni elan yarat/i);
     expect(quickBtn.className).toContain('bg-emerald-700');
     expect(quickBtn.className).toContain('shadow-none');
     empView.unmount();
@@ -555,12 +559,15 @@ describe('WorkLife v9: All 22 Targeted UI/UX & Workflow Fixes', () => {
     expect(screen.queryByTestId('market-live-tracking-btn')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Kuryerə Ver/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Malı Təhvil Ver · Yola Sal və Konumu Göndər/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId(`awaiting-courier-callout-${orderId}`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`awaiting-courier-callout-${orderId}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`market-pending-contact-card-${orderId}`)).toBeInTheDocument();
 
     // Clicking single alert routes directly to Menyu market_requests; accepting persists worker info + address there
     await user.click(screen.getByTestId('market-map-flashing-alert'));
     expect(screen.getByTestId('menu-market-requests-view')).toBeInTheDocument();
     await user.click(screen.getByTestId(`market-accept-contact-btn-${orderId}`));
+
+    expect(screen.getByTestId(`awaiting-courier-callout-${orderId}`)).toBeInTheDocument();
 
     const persistedAccepted = screen.getByTestId('market-requests-accepted-persisted');
     expect(persistedAccepted).toHaveTextContent(/Həsən Elektrik/i);
@@ -622,6 +629,7 @@ describe('WorkLife v9: All 22 Targeted UI/UX & Workflow Fixes', () => {
         />
       </Shell>
     );
-    expect(container.querySelector('.wl-view-radius-circle')).toBeInTheDocument();
+    // Item #1: Viewing radius restriction circle is disabled so all city jobs are visible
+    expect(container.querySelector('.wl-view-radius-circle')).not.toBeInTheDocument();
   });
 });

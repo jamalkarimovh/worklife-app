@@ -71,7 +71,7 @@ describe('Company B2B, 18 Professions, 9 AZ Rails, Chat & Google Play Compliance
     expect(screen.getByText('accounting')).toBeInTheDocument();
   });
 
-  it('renders all 9 AZ payment rails and live 2026 tax calculator inside PaymentsWalletModule', () => {
+  it('locks payment methods & receipts with Gələcəkdə mümkün olacaq and removes demo balances and tax calculator', () => {
     render(
       withProviders(
         <PaymentsWalletModule
@@ -80,12 +80,18 @@ describe('Company B2B, 18 Professions, 9 AZ Rails, Chat & Google Play Compliance
         />
       )
     );
-    expect(screen.getByText('Birbank (Kapital Bank)')).toBeInTheDocument();
-    expect(screen.getByText('ABB Mobile / Business')).toBeInTheDocument();
-    expect(screen.getByText('PASHA Bank Korporativ')).toBeInTheDocument();
-    expect(screen.getByText('MilliÖN Terminal')).toBeInTheDocument();
-    expect(screen.getByText('AniPay (AZQR)')).toBeInTheDocument();
-    expect(screen.getByText(/2026 AZ Vergi və Əməkhaqqı Kalkulyatoru/)).toBeInTheDocument();
+    expect(screen.getByTestId('wallet-payment-methods-locked')).toBeDisabled();
+    expect(screen.getByTestId('wallet-payment-methods-locked')).toHaveTextContent(
+      /Gələcəkdə mümkün olacaq/i
+    );
+    expect(screen.getByTestId('wallet-receipts-locked')).toBeDisabled();
+    expect(screen.getByTestId('wallet-receipts-locked')).toHaveTextContent(
+      /Gələcəkdə mümkün olacaq/i
+    );
+    expect(screen.queryByText(/2026 AZ Vergi və Əməkhaqqı Kalkulyatoru/)).not.toBeInTheDocument();
+    expect(screen.queryByText('150 ₼')).not.toBeInTheDocument();
+    expect(screen.queryByText('320 ₼')).not.toBeInTheDocument();
+    expect(screen.queryByText('45 ₼')).not.toBeInTheDocument();
   });
 
   it('renders Play Store Data Safety disclosures and deletes account via 2-step confirmation', () => {

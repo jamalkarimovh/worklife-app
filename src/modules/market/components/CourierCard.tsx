@@ -72,7 +72,7 @@ export function CourierCard({
               )}
               <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-amber-600 dark:text-amber-400">
                 <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                {rating.toFixed(1)}
+                {(typeof rating === 'number' && Number.isFinite(rating) ? rating : 0).toFixed(1)}
               </span>
             </div>
           </div>

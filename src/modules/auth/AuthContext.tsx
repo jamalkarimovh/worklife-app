@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
-  SUBSCRIPTION_TIERS,
   getActiveCountry,
+  type Coordinates,
   type PortalId,
   type SubscriptionTierId,
 } from '../../core/countryConfig.ts';
@@ -18,11 +18,31 @@ import {
   type PublicUserAccount,
 } from '../../core/security.ts';
 import { storageGet, storageRemove, storageSet } from '../../core/storage.ts';
-import { updateCourierProfileSession } from '../../services/worklifeStore.ts';
+import {
+  findStaffAccountByLogin,
+  getActiveBlockingSanctionForUser,
+  isUserSuspendedByAdmin,
+  loadAdminConfig,
+  recoverSelfLockedAdminAccount,
+  touchStaffLastLogin,
+  touchSubAdminLastLogin,
+  updateCourierProfileSession,
+  upsertRegisteredMarketStore,
+} from '../../services/worklifeStore.ts';
 import {
   buildLocalAvatarSvgDataUri,
   buildLocalVehicleSvgDataUri,
 } from '../../shared/utils/avatarFallback.ts';
+
+import {
+  formatMarketCategoriesSummary,
+  sanitizeStringSelection,
+} from '../../core/registrationCatalogs.ts';
+import {
+  evaluatePasswordRules,
+  extractPhoneDigitsKey,
+  getPasswordValidationError,
+} from './utils/authValidation.ts';
 
 interface StoredCredentialRecord {
   identifier: string;
@@ -30,25 +50,350 @@ interface StoredCredentialRecord {
   passwordHash: string;
   displayName: string;
   phone: string;
+  whatsappPhone?: string;
+  whatsappBusinessPhone?: string;
+  ownedPortals?: PortalId[];
   updatedAtIso: string;
 }
 
+export const DEMO_USER_EMAIL = 'demo.user@worklife.az';
+export const DEMO_UNLOCKED_PORTALS: PortalId[] = ['employer', 'worker', 'market', 'delivery'];
+
+export function isDemoUserIdentifier(identifier?: string | null): boolean {
+  return (identifier || '').trim().toLowerCase() === DEMO_USER_EMAIL;
+}
+
+export function normalizeUserOwnedPortals(source: readonly PortalId[]): PortalId[] {
+  const uniqueExtras = source.filter((p): p is PortalId => p !== 'employer');
+  return Array.from(new Set<PortalId>(['employer', ...uniqueExtras])).slice(0, 2);
+}
+
+export interface PublicUserDirectoryEntry {
+  uid: string;
+  userIdCode: string;
+  displayName: string;
+  avatarUrl?: string;
+  phone?: string;
+  whatsappNumber?: string;
+  whatsappBusinessNumber?: string;
+  email?: string;
+  cityAddress?: string;
+  finCode?: string;
+  voen?: string;
+  birthDate?: string;
+  gender?: 'male' | 'female' | 'other';
+  workerProfession?: string;
+  workerSkills?: string[];
+  marketName?: string;
+  marketAddress?: string;
+  marketHours?: string;
+  marketCoords?: Coordinates;
+  marketCategories?: string[];
+  activePortal: PortalId;
+  ownedPortals?: PortalId[];
+  accountType?: string;
+  accountStatus?: string;
+  createdAtIso?: string;
+  updatedAtIso: string;
+  lastSeenAtIso?: string;
+}
+
+export const ONLINE_PRESENCE_KEY = 'worklife_online_presence_v1';
+export const ONLINE_HEARTBEAT_TTL_MS = 90_000;
+
+export interface OnlinePresenceRecord {
+  uid: string;
+  userIdCode?: string;
+  displayName: string;
+  avatarUrl?: string;
+  email?: string;
+  phone?: string;
+  cityAddress?: string;
+  workerProfession?: string;
+  workerSkills?: string[];
+  marketName?: string;
+  marketAddress?: string;
+  marketHours?: string;
+  marketCoords?: Coordinates;
+  marketCategories?: string[];
+  activePortal: PortalId;
+  ownedPortals?: PortalId[];
+  accountType?: string;
+  online: boolean;
+  lastSeenAtMs: number;
+}
+
+const MANAGEMENT_NAMES = new Set(['*admin*', '*superadmin*', 'admin', 'super admin', 'superadmin']);
+const MANAGEMENT_EMAILS = new Set(['admin@worklife.az', 'superadmin@worklife.az']);
+
+export function isManagementDirectoryEntry(entry: {
+  uid?: string;
+  displayName?: string;
+  email?: string;
+  accountType?: string;
+}): boolean {
+  const acctType = (entry.accountType || '').trim().toLowerCase();
+  if (acctType === 'admin' || acctType === 'super_admin' || acctType === 'staff') return true;
+  const name = (entry.displayName || '').trim().toLowerCase();
+  if (MANAGEMENT_NAMES.has(name)) return true;
+  const email = (entry.email || '').trim().toLowerCase();
+  if (MANAGEMENT_EMAILS.has(email)) return true;
+  const uid = (entry.uid || '').trim().toLowerCase();
+  if (
+    uid === 'usr_admin' ||
+    uid === 'usr_super' ||
+    uid.startsWith('subadmin_') ||
+    uid.startsWith('staff_')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function getDeletedSanctionUidSet(): Set<string> {
+  const raw = storageGet<Array<{ active?: boolean; kind?: string; targetUid?: string }>>(
+    'worklife_user_sanctions_v1',
+    []
+  );
+  const deleted = new Set<string>();
+  if (!Array.isArray(raw)) return deleted;
+  for (const s of raw) {
+    if (s && s.active && s.kind === 'deleted' && typeof s.targetUid === 'string') {
+      deleted.add(s.targetUid);
+    }
+  }
+  return deleted;
+}
+
 const CREDENTIALS_KEY = 'worklife_credentials_v1';
+const BIOMETRIC_ENROLLED_KEY = 'worklife_biometric_enrolled_user_v1';
+export const USER_DIRECTORY_KEY = 'worklife_user_directory_v1';
 const ALL_5_PORTALS: PortalId[] = ['employer', 'worker', 'market', 'delivery', 'company'];
+
+function separatePhoneAndEmail(rawPhone: string, rawEmail: string): {
+  phone: string;
+  email: string;
+} {
+  let cleanPhone = (rawPhone || '').trim();
+  let cleanEmail = (rawEmail || '').trim().toLowerCase();
+
+  if (cleanPhone.includes('@')) {
+    if (!cleanEmail) cleanEmail = cleanPhone.toLowerCase();
+    cleanPhone = '';
+  }
+  if (cleanEmail && !cleanEmail.includes('@')) {
+    const digits = cleanEmail.replace(/\D/g, '');
+    if (!cleanPhone && digits.length >= 7) {
+      cleanPhone = cleanEmail;
+    }
+    cleanEmail = '';
+  }
+
+  return { phone: cleanPhone, email: cleanEmail };
+}
+
+export function loadRegisteredUserDirectory(): PublicUserDirectoryEntry[] {
+  const list = storageGet<unknown>(USER_DIRECTORY_KEY, []);
+  if (!Array.isArray(list)) return [];
+  const deletedUids = getDeletedSanctionUidSet();
+  return (list as PublicUserDirectoryEntry[]).filter(
+    (u) =>
+      Boolean(u && typeof u.uid === 'string' && typeof u.displayName === 'string') &&
+      !isManagementDirectoryEntry(u) &&
+      u.accountStatus !== 'deleted' &&
+      !deletedUids.has(u.uid)
+  );
+}
+
+export function loadOnlinePresenceMap(): Record<string, OnlinePresenceRecord> {
+  const raw = storageGet<unknown>(ONLINE_PRESENCE_KEY, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const deletedUids = getDeletedSanctionUidSet();
+  const result: Record<string, OnlinePresenceRecord> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object') continue;
+    const rec = v as OnlinePresenceRecord;
+    const uid = rec.uid || k;
+    if (!uid || deletedUids.has(uid) || isManagementDirectoryEntry(rec)) continue;
+    result[uid] = { ...rec, uid };
+  }
+  return result;
+}
+
+export function isUserCurrentlyOnline(
+  uid: string,
+  presenceMap: Record<string, OnlinePresenceRecord>,
+  entry?: PublicUserDirectoryEntry,
+  nowMs = Date.now()
+): boolean {
+  const rec = presenceMap[uid];
+  if (rec) {
+    if (rec.online === false) return false;
+    return nowMs - rec.lastSeenAtMs <= ONLINE_HEARTBEAT_TTL_MS;
+  }
+  if (entry?.lastSeenAtIso) {
+    const ts = Date.parse(entry.lastSeenAtIso);
+    if (Number.isFinite(ts)) {
+      return nowMs - ts <= ONLINE_HEARTBEAT_TTL_MS;
+    }
+  }
+  return false;
+}
+
+export function upsertUserDirectoryEntry(entry: PublicUserDirectoryEntry): void {
+  const existing = loadRegisteredUserDirectory();
+  if (isManagementDirectoryEntry(entry)) {
+    if (existing.some((u) => u.uid === entry.uid)) {
+      storageSet(
+        USER_DIRECTORY_KEY,
+        existing.filter((u) => u.uid !== entry.uid)
+      );
+    }
+    return;
+  }
+  const prev = existing.find((u) => u.uid === entry.uid);
+  const merged: PublicUserDirectoryEntry = prev
+    ? {
+        ...prev,
+        ...entry,
+        avatarUrl: entry.avatarUrl || prev.avatarUrl,
+        createdAtIso: prev.createdAtIso || entry.createdAtIso,
+        lastSeenAtIso: entry.lastSeenAtIso || prev.lastSeenAtIso,
+      }
+    : entry;
+  const list = existing.filter((u) => u.uid !== entry.uid);
+  storageSet(USER_DIRECTORY_KEY, [merged, ...list.slice(0, 499)]);
+}
+
+function removeUserDirectoryEntry(uid: string): void {
+  const list = loadRegisteredUserDirectory().filter((u) => u.uid !== uid);
+  storageSet(USER_DIRECTORY_KEY, list);
+  const presence = loadOnlinePresenceMap();
+  if (presence[uid]) {
+    const nextPresence = { ...presence };
+    delete nextPresence[uid];
+    storageSet(ONLINE_PRESENCE_KEY, nextPresence);
+  }
+}
+
+export function publishUserPresence(
+  acct: PublicUserAccount | null,
+  priv: IsolatedPrivateInfo | null,
+  online: boolean
+): void {
+  if (!acct) return;
+  if (
+    isManagementDirectoryEntry({
+      uid: acct.uid,
+      displayName: acct.displayName,
+      email: priv?.email,
+      accountType: acct.accountType,
+    })
+  ) {
+    return;
+  }
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const map = loadOnlinePresenceMap();
+  map[acct.uid] = {
+    uid: acct.uid,
+    userIdCode: acct.userIdCode ?? '',
+    displayName: acct.displayName,
+    avatarUrl: acct.avatarUrl || undefined,
+    email: priv?.email || undefined,
+    phone: priv?.phoneNumber || undefined,
+    cityAddress: acct.cityAddress || undefined,
+    workerProfession: acct.workerProfession || undefined,
+    workerSkills: acct.workerSkills && acct.workerSkills.length > 0 ? acct.workerSkills : undefined,
+    marketName: acct.marketName || undefined,
+    marketAddress: acct.marketAddress || undefined,
+    marketHours: acct.marketHours || undefined,
+    marketCoords: acct.marketCoords || undefined,
+    marketCategories:
+      acct.marketCategories && acct.marketCategories.length > 0 ? acct.marketCategories : undefined,
+    activePortal: acct.activePortal as PortalId,
+    ownedPortals: acct.ownedPortals as PortalId[],
+    accountType: acct.accountType,
+    online,
+    lastSeenAtMs: nowMs,
+  };
+  storageSet(ONLINE_PRESENCE_KEY, map);
+
+  if (online) {
+    upsertUserDirectoryEntry({
+      uid: acct.uid,
+      userIdCode: acct.userIdCode ?? '',
+      displayName: acct.displayName,
+      avatarUrl: acct.avatarUrl || undefined,
+      phone: priv?.phoneNumber || undefined,
+      whatsappNumber: priv?.whatsappNumber || undefined,
+      whatsappBusinessNumber: priv?.whatsappBusinessNumber || undefined,
+      email: priv?.email || undefined,
+      cityAddress: acct.cityAddress || undefined,
+      finCode: acct.finCode || undefined,
+      voen: acct.voen || undefined,
+      birthDate: acct.birthDate || undefined,
+      gender: acct.gender,
+      workerProfession: acct.workerProfession || undefined,
+      workerSkills: acct.workerSkills && acct.workerSkills.length > 0 ? acct.workerSkills : undefined,
+      marketName: acct.marketName || undefined,
+      marketAddress: acct.marketAddress || undefined,
+      marketHours: acct.marketHours || undefined,
+      marketCoords: acct.marketCoords || undefined,
+      marketCategories:
+        acct.marketCategories && acct.marketCategories.length > 0
+          ? acct.marketCategories
+          : undefined,
+      activePortal: acct.activePortal as PortalId,
+      ownedPortals: acct.ownedPortals as PortalId[],
+      accountType: acct.accountType,
+      accountStatus: acct.accountStatus,
+      createdAtIso: acct.createdAtIso,
+      updatedAtIso: nowIso,
+      lastSeenAtIso: nowIso,
+    });
+  }
+}
 
 export interface AuthContextValue {
   account: PublicUserAccount | null;
   contactPhone: string;
   whatsappPhone: string;
+  whatsappBusinessPhone: string;
   email: string;
   maskedPhone: string;
   signInWithCredentials: (params: {
     identifier: string;
     fullName?: string;
+    firstName?: string;
+    lastName?: string;
     phone?: string;
+    whatsappPhone?: string;
+    whatsappBusinessPhone?: string;
+    email?: string;
+    finCode?: string;
+    birthDate?: string;
+    gender?: 'male' | 'female' | 'other';
+    voen?: string;
+    cityAddress?: string;
+    workerExperienceYears?: string;
+    workerSkills?: string[];
+    marketCategories?: string[];
+    smsVerified?: boolean;
+    ownedPortals?: PortalId[];
+    avatarUrl?: string;
     password?: string;
     isRegister?: boolean;
     portal?: PortalId;
+  }) => Promise<{ ok: boolean; error?: string; field?: string }>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  resetPasswordWithPhone: (params: {
+    identifier: string;
+    phone: string;
+    newPassword: string;
   }) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => void;
   deleteAccount: () => void;
@@ -61,6 +406,7 @@ export interface AuthContextValue {
     displayName: string;
     phone: string;
     whatsapp?: string;
+    whatsappBusiness?: string;
     email?: string;
     avatarUrl?: string;
     clearAvatar?: boolean;
@@ -71,6 +417,14 @@ export interface AuthContextValue {
     marketName?: string;
     marketAddress?: string;
     marketHours?: string;
+    marketCoords?: Coordinates;
+    cityAddress?: string;
+    workerProfession?: string;
+    workerSkills?: string[];
+    workerExperienceYears?: string;
+    workerBio?: string;
+    marketCategories?: string[];
+    categoryOnboardingCompleted?: boolean;
   }) => { ok: boolean; error?: string };
 }
 
@@ -109,26 +463,35 @@ export function AuthProvider({
       changed = true;
     }
 
-    const tier = nextAccount.subscriptionTier ?? 'standart';
-    const maxPortals = SUBSCRIPTION_TIERS[tier]?.maxOwnedPortals ?? 1;
-    const rawOwned =
-      nextAccount.ownedPortals && nextAccount.ownedPortals.length > 0
-        ? nextAccount.ownedPortals
-        : [nextAccount.activePortal || defaultPresetPortal];
-
-    if (rawOwned.length > maxPortals) {
-      const kept = rawOwned.includes(nextAccount.activePortal)
-        ? [nextAccount.activePortal, ...rawOwned.filter((p) => p !== nextAccount.activePortal)].slice(
-            0,
-            maxPortals
-          )
-        : rawOwned.slice(0, maxPortals);
-      nextAccount = {
-        ...nextAccount,
-        ownedPortals: kept,
-        activePortal: kept[0],
-      };
-      changed = true;
+    const isMgmt =
+      nextAccount.accountType === 'admin' ||
+      nextAccount.accountType === 'super_admin' ||
+      nextAccount.accountType === 'staff';
+    const storedPriv = storageGet<IsolatedPrivateInfo | null>(privKey, null);
+    const isDemoAcct = isDemoUserIdentifier(storedPriv?.email);
+    if (!isMgmt) {
+      const currentOwned: PortalId[] = Array.isArray(nextAccount.ownedPortals)
+        ? (nextAccount.ownedPortals as PortalId[])
+        : [((nextAccount.activePortal as PortalId) || 'employer')];
+      const normalizedOwned = isDemoAcct
+        ? [...DEMO_UNLOCKED_PORTALS]
+        : allowMultiPortalDemo
+          ? Array.from(new Set<PortalId>(['employer', ...currentOwned]))
+          : normalizeUserOwnedPortals(currentOwned);
+      const nextActive = normalizedOwned.includes(nextAccount.activePortal as PortalId)
+        ? nextAccount.activePortal
+        : 'employer';
+      if (
+        JSON.stringify(normalizedOwned) !== JSON.stringify(currentOwned) ||
+        nextActive !== nextAccount.activePortal
+      ) {
+        nextAccount = {
+          ...nextAccount,
+          ownedPortals: normalizedOwned,
+          activePortal: nextActive,
+        };
+        changed = true;
+      }
     }
 
     if (changed) {
@@ -141,13 +504,23 @@ export function AuthProvider({
     if (!storageGet<PublicUserAccount | null>(pubKey, null)) {
       return null;
     }
-    return storageGet<IsolatedPrivateInfo | null>(privKey, null);
+    const stored = storageGet<IsolatedPrivateInfo | null>(privKey, null);
+    if (!stored) return null;
+    const cleaned = separatePhoneAndEmail(stored.phoneNumber ?? '', stored.email ?? '');
+    const waClean = (stored.whatsappNumber ?? '').includes('@') ? '' : (stored.whatsappNumber ?? '');
+    if (cleaned.phone !== (stored.phoneNumber ?? '') || cleaned.email !== (stored.email ?? '')) {
+      const normalized = { ...stored, phoneNumber: cleaned.phone, whatsappNumber: waClean, email: cleaned.email };
+      storageSet(privKey, normalized);
+      return normalized;
+    }
+    return stored;
   });
 
-  const contactPhone = privateInfo?.phoneNumber ?? '+994 55 440 88 99';
+  const contactPhone = privateInfo?.phoneNumber ?? '';
   const whatsappPhone = privateInfo?.whatsappNumber ?? '';
+  const whatsappBusinessPhone = privateInfo?.whatsappBusinessNumber ?? '';
   const email = privateInfo?.email ?? '';
-  const maskedPhone = maskPhoneNumber(contactPhone);
+  const maskedPhone = contactPhone ? maskPhoneNumber(contactPhone) : '';
 
   const persistAccount = useCallback(
     (next: PublicUserAccount): { ok: boolean; error?: string } => {
@@ -170,86 +543,354 @@ export function AuthProvider({
     async ({
       identifier,
       fullName,
+      firstName,
+      lastName,
       phone,
+      whatsappPhone,
+      whatsappBusinessPhone,
+      email: emailOverride,
+      finCode,
+      birthDate,
+      gender,
+      voen,
+      cityAddress,
+      workerExperienceYears,
+      workerSkills,
+      marketCategories,
+      smsVerified,
+      ownedPortals: requestedOwnedPortals,
+      avatarUrl,
       password,
       isRegister,
       portal,
     }: {
       identifier: string;
       fullName?: string;
+      firstName?: string;
+      lastName?: string;
       phone?: string;
+      whatsappPhone?: string;
+      whatsappBusinessPhone?: string;
+      email?: string;
+      finCode?: string;
+      birthDate?: string;
+      gender?: 'male' | 'female' | 'other';
+      voen?: string;
+      cityAddress?: string;
+      workerExperienceYears?: string;
+      workerSkills?: string[];
+      marketCategories?: string[];
+      smsVerified?: boolean;
+      ownedPortals?: PortalId[];
+      avatarUrl?: string;
       password?: string;
       isRegister?: boolean;
       portal?: PortalId;
-    }): Promise<{ ok: boolean; error?: string }> => {
+    }): Promise<{ ok: boolean; error?: string; field?: string }> => {
       const country = getActiveCountry('AZ');
       const cleanIdentifier = sanitizeText(identifier, 100).toLowerCase();
-      const cleanName = sanitizeText(fullName || '', 60);
-      const cleanPhone = sanitizeText(phone || '', 30) || '+994 55 440 88 99';
+      const combinedName =
+        fullName || [firstName, lastName].filter(Boolean).join(' ').trim();
+      const cleanName = sanitizeText(combinedName, 60);
+      const rawPhoneInput = sanitizeText(phone || '', 30);
+      const cleanWhatsapp = sanitizeText(whatsappPhone || '', 30);
+      const cleanWhatsappBusiness = sanitizeText(whatsappBusinessPhone || '', 30);
+      const rawEmailInput = sanitizeText(
+        emailOverride || (cleanIdentifier.includes('@') ? cleanIdentifier : ''),
+        100
+      ).toLowerCase();
+      const { phone: cleanPhone, email: resolvedEmail } = separatePhoneAndEmail(
+        rawPhoneInput,
+        rawEmailInput
+      );
 
-      if (password !== undefined) {
+      // Dedicated Management Credentials: *admin* / admin1, *superadmin* / superadmin1, SubAdmins, and 8 Staff Roles
+      const matchedSubAdmin = loadAdminConfig().subAdmins.find(
+        (sa) => sa.login === cleanIdentifier
+      );
+      const matchedStaff =
+        !matchedSubAdmin && cleanIdentifier !== '*admin*' && cleanIdentifier !== '*superadmin*'
+          ? findStaffAccountByLogin(cleanIdentifier)
+          : null;
+      if (matchedSubAdmin) {
+        if (matchedSubAdmin.status === 'suspended') {
+          return { ok: false, error: 'Bu admin hesabı Super Admin tərəfindən dayandırılıb.' };
+        }
+        if (matchedSubAdmin.status === 'banned') {
+          return {
+            ok: false,
+            error: `Bu admin hesabı ban edilib (${matchedSubAdmin.banDurationLabel || 'Məhdud'}): ${matchedSubAdmin.banReason || 'Super Admin qərarı'}`,
+          };
+        }
+        if ((password ?? '').trim() !== matchedSubAdmin.password) {
+          return { ok: false, error: 'İdarə heyəti loqini və ya parol yanlışdır.' };
+        }
+        touchSubAdminLastLogin(matchedSubAdmin.id);
+      } else if (cleanIdentifier === '*admin*' || cleanIdentifier === '*superadmin*') {
+        const expectedPwd = cleanIdentifier === '*superadmin*' ? 'superadmin1' : 'admin1';
+        if ((password ?? '').trim() !== expectedPwd) {
+          return { ok: false, error: 'İdarə heyəti loqini və ya parol yanlışdır.' };
+        }
+      } else if (matchedStaff) {
+        if (matchedStaff.status === 'suspended') {
+          return { ok: false, error: 'Bu vəzifə hesabı İdarə Heyəti tərəfindən dayandırılıb.' };
+        }
+        if ((password ?? '').trim() !== matchedStaff.password) {
+          return { ok: false, error: 'Vəzifə loqini və ya parol yanlışdır.' };
+        }
+        touchStaffLastLogin(matchedStaff.id);
+      }
+
+      let matchedCred: StoredCredentialRecord | undefined;
+      if (
+        password !== undefined &&
+        !matchedSubAdmin &&
+        !matchedStaff &&
+        cleanIdentifier !== '*admin*' &&
+        cleanIdentifier !== '*superadmin*'
+      ) {
         const registry = storageGet<Record<string, StoredCredentialRecord>>(CREDENTIALS_KEY, {});
         const existingCred = registry[cleanIdentifier];
 
         if (isRegister) {
-          if (!cleanIdentifier || password.length < 4) {
-            return { ok: false, error: 'Loqin və ən azı 4 simvollu parol daxil edin.' };
+          if (!cleanIdentifier) {
+            return {
+              ok: false,
+              field: 'identifier',
+              error: 'Zəhmət olmasa elektron poçt ünvanını daxil edin.',
+            };
           }
+          if (existingCred) {
+            return {
+              ok: false,
+              field: 'identifier',
+              error: 'Bu elektron poçt artıq qeydiyyatdan keçirilib.',
+            };
+          }
+          const pwdErr = getPasswordValidationError(password);
+          if (pwdErr) {
+            return { ok: false, field: 'password', error: pwdErr };
+          }
+          const takenKeys = new Set<string>();
+          for (const [credKey, rec] of Object.entries(registry)) {
+            if (credKey.toLowerCase() === cleanIdentifier) continue;
+            for (const cand of [rec.phone, rec.whatsappPhone, rec.whatsappBusinessPhone]) {
+              const normKey = extractPhoneDigitsKey(cand);
+              if (normKey) takenKeys.add(normKey);
+            }
+          }
+          for (const dirEntry of loadRegisteredUserDirectory()) {
+            for (const cand of [
+              dirEntry.phone,
+              dirEntry.whatsappNumber,
+              dirEntry.whatsappBusinessNumber,
+            ]) {
+              const normKey = extractPhoneDigitsKey(cand);
+              if (normKey) takenKeys.add(normKey);
+            }
+          }
+          const regPhoneKey = extractPhoneDigitsKey(cleanPhone);
+          if (regPhoneKey && takenKeys.has(regPhoneKey)) {
+            return {
+              ok: false,
+              field: 'phone',
+              error: 'Bu mobil nömrə sistemdə artıq başqa hesabda qeydiyyatdadır.',
+            };
+          }
+          const waKey = extractPhoneDigitsKey(cleanWhatsapp);
+          if (waKey && takenKeys.has(waKey)) {
+            return {
+              ok: false,
+              field: 'whatsapp',
+              error: 'Bu WhatsApp nömrəsi sistemdə artıq başqa hesabda qeydiyyatdadır.',
+            };
+          }
+          const waBizKey = extractPhoneDigitsKey(cleanWhatsappBusiness);
+          if (waBizKey && takenKeys.has(waBizKey)) {
+            return {
+              ok: false,
+              field: 'whatsappBusiness',
+              error: 'Bu WhatsApp Business nömrəsi sistemdə artıq başqa hesabda qeydiyyatdadır.',
+            };
+          }
+
           const salt = generateSalt();
           const passwordHash = await hashPassword(password, salt);
+          const requestedNorm =
+            requestedOwnedPortals && requestedOwnedPortals.length > 0
+              ? normalizeUserOwnedPortals(requestedOwnedPortals)
+              : normalizeUserOwnedPortals([portal || defaultPresetPortal]);
           registry[cleanIdentifier] = {
             identifier: cleanIdentifier,
             salt,
             passwordHash,
             displayName: cleanName || cleanIdentifier.split('@')[0] || 'WorkLife İstifadəçi',
             phone: cleanPhone,
+            whatsappPhone: cleanWhatsapp || undefined,
+            whatsappBusinessPhone: cleanWhatsappBusiness || undefined,
+            ownedPortals: requestedNorm,
             updatedAtIso: new Date().toISOString(),
           };
           storageSet(CREDENTIALS_KEY, registry);
+          matchedCred = registry[cleanIdentifier];
         } else if (existingCred) {
           const candidateHash = await hashPassword(password, existingCred.salt);
           if (candidateHash !== existingCred.passwordHash) {
-            return { ok: false, error: 'Loqin və ya parol yanlışdır.' };
+            return { ok: false, error: 'Elektron poçt və ya parol yanlışdır.' };
           }
+          matchedCred = existingCred;
         }
       }
 
       const derivedName =
         cleanName ||
+        matchedCred?.displayName ||
         defaultPresetName ||
         (cleanIdentifier.includes('@')
-          ? cleanIdentifier.split('@')[0]
+          ? cleanIdentifier
+              .split('@')[0]
+              .replace(/[._-]+/g, ' ')
+              .replace(/\b\w/g, (c) => c.toUpperCase())
           : cleanIdentifier) ||
-        'Elvin Məmmədov';
+        'İstifadəçi';
+      const effectivePhone = cleanPhone || matchedCred?.phone || '';
 
       const uidSuffix = deterministicShortHash(`${instanceId}:${cleanIdentifier || derivedName}`);
-      const uid = `usr_${instanceId}_${uidSuffix}`;
+      const uid = matchedStaff ? `staff_${matchedStaff.id}` : `usr_${instanceId}_${uidSuffix}`;
       const digits = cleanPhone.replace(/\D/g, '');
       const initialPortal: PortalId = portal || defaultPresetPortal;
       const initialTier: SubscriptionTierId = allowMultiPortalDemo ? 'ultra' : 'standart';
-      const initialOwned = allowMultiPortalDemo ? [...ALL_5_PORTALS] : [initialPortal];
+      const resolvedAccountType =
+        cleanIdentifier === 'superadmin@worklife.az' || cleanIdentifier === '*superadmin*'
+          ? 'super_admin'
+          : cleanIdentifier === 'admin@worklife.az' ||
+              cleanIdentifier === '*admin*' ||
+              Boolean(matchedSubAdmin)
+            ? 'admin'
+            : matchedStaff
+              ? 'staff'
+              : initialPortal === 'company'
+                ? 'company'
+                : 'individual';
+
+      if (resolvedAccountType === 'admin' && !matchedSubAdmin) {
+        recoverSelfLockedAdminAccount(uid);
+      }
 
       const existing = storageGet<PublicUserAccount | null>(pubKey, null);
+      const existingPriv = storageGet<IsolatedPrivateInfo | null>(privKey, null);
+      const isDemoUser =
+        isDemoUserIdentifier(identifier) || isDemoUserIdentifier(existingPriv?.email);
+
+      if (resolvedAccountType !== 'super_admin' && resolvedAccountType !== 'staff' && !isDemoUser) {
+        const activeSanction = getActiveBlockingSanctionForUser(uid);
+        if (activeSanction) {
+          return {
+            ok: false,
+            error: `Hesabınız məhdudlaşdırılıb (${activeSanction.durationLabel}): ${activeSanction.reason}`,
+          };
+        }
+        if (isUserSuspendedByAdmin(uid)) {
+          return { ok: false, error: 'Hesabınız İdarə Heyəti tərəfindən müvəqqəti bloklanıb.' };
+        }
+      }
+
+      const isManagement =
+        resolvedAccountType === 'admin' ||
+        resolvedAccountType === 'super_admin' ||
+        resolvedAccountType === 'staff';
+      const sourceOwned: PortalId[] =
+        requestedOwnedPortals && requestedOwnedPortals.length > 0
+          ? requestedOwnedPortals
+          : matchedCred?.ownedPortals && matchedCred.ownedPortals.length > 0
+            ? matchedCred.ownedPortals
+            : existing?.uid === uid && Array.isArray(existing.ownedPortals) && existing.ownedPortals.length > 0
+              ? (existing.ownedPortals as PortalId[])
+              : [initialPortal];
+
+      const initialOwned: PortalId[] = isManagement
+        ? [...ALL_5_PORTALS]
+        : isDemoUser
+          ? [...DEMO_UNLOCKED_PORTALS]
+          : allowMultiPortalDemo && !(requestedOwnedPortals && requestedOwnedPortals.length > 0)
+            ? [...ALL_5_PORTALS]
+            : normalizeUserOwnedPortals(sourceOwned);
+
+      const resolvedActivePortal: PortalId = initialOwned.includes(initialPortal)
+        ? initialPortal
+        : initialOwned[initialOwned.length - 1] ?? 'employer';
+
       const userIdCode =
         existing?.uid === uid && existing?.userIdCode && /^\d{8}$/.test(existing.userIdCode)
           ? existing.userIdCode
           : generateUnique8DigitIdCode();
 
+      const resolvedAvatar =
+        avatarUrl && isSafeImageUrl(avatarUrl)
+          ? avatarUrl
+          : existing?.uid === uid && existing.avatarUrl
+            ? existing.avatarUrl
+            : buildLocalAvatarSvgDataUri(derivedName);
+
       const nextAccount: PublicUserAccount = {
         uid,
         userIdCode,
-        displayName: derivedName,
-        avatarUrl: existing?.uid === uid ? existing.avatarUrl : buildLocalAvatarSvgDataUri(derivedName),
-        vehicleBrand: existing?.vehicleBrand || 'Toyota Prius',
-        vehicleColor: existing?.vehicleColor || 'Ağ',
-        vehiclePlate: existing?.vehiclePlate || '99-WL-206',
-        vehiclePhotoUrl: existing?.vehiclePhotoUrl || buildLocalVehicleSvgDataUri('99-WL-206'),
-        accountType: 'individual',
+        displayName: matchedStaff?.fullName || matchedSubAdmin?.displayName || derivedName,
+        firstName: firstName ? sanitizeText(firstName, 40) : existing?.firstName,
+        lastName: lastName ? sanitizeText(lastName, 40) : existing?.lastName,
+        finCode: finCode ? sanitizeText(finCode, 12).toUpperCase() : existing?.finCode,
+        birthDate: birthDate ? sanitizeText(birthDate, 20) : existing?.birthDate,
+        gender: gender ?? existing?.gender,
+        voen: voen ? sanitizeText(voen, 20) : existing?.voen,
+        smsVerified: smsVerified ?? existing?.smsVerified ?? false,
+        avatarUrl: resolvedAvatar,
+        vehicleBrand: existing?.uid === uid ? existing.vehicleBrand || '' : '',
+        vehicleColor: existing?.uid === uid ? existing.vehicleColor || '' : '',
+        vehiclePlate: existing?.uid === uid ? existing.vehiclePlate || '' : '',
+        vehiclePhotoUrl:
+          existing?.uid === uid && existing.vehiclePhotoUrl
+            ? existing.vehiclePhotoUrl
+            : buildLocalVehicleSvgDataUri('WL'),
+        cityAddress:
+          cityAddress !== undefined
+            ? sanitizeText(cityAddress, 180)
+            : existing?.uid === uid
+              ? existing.cityAddress
+              : undefined,
+        workerProfession: existing?.uid === uid ? existing.workerProfession : undefined,
+        workerSkills:
+          workerSkills !== undefined
+            ? sanitizeStringSelection(workerSkills)
+            : existing?.uid === uid
+              ? existing.workerSkills
+              : undefined,
+        workerExperienceYears:
+          workerExperienceYears !== undefined
+            ? sanitizeText(workerExperienceYears, 24)
+            : existing?.uid === uid
+              ? existing.workerExperienceYears
+              : undefined,
+        workerBio: existing?.uid === uid ? existing.workerBio : undefined,
+        marketCategories:
+          marketCategories !== undefined
+            ? sanitizeStringSelection(marketCategories)
+            : existing?.uid === uid
+              ? existing.marketCategories
+              : undefined,
+        categoryOnboardingCompleted: isRegister
+          ? false
+          : existing?.uid === uid
+            ? (existing.categoryOnboardingCompleted ?? true)
+            : true,
+        accountType: resolvedAccountType,
+        subAdminId: matchedSubAdmin?.id,
+        staffAccountId: matchedStaff?.id,
+        staffRoleId: matchedStaff?.roleId,
         accountStatus: 'active',
         verified: true,
-        rating: existing?.rating ?? 4.9,
-        completedJobs: existing?.completedJobs ?? 64,
-        activePortal: initialPortal,
+        rating: existing?.uid === uid ? existing.rating : 0,
+        completedJobs: existing?.uid === uid ? existing.completedJobs : 0,
+        activePortal: resolvedActivePortal,
         ownedPortals: initialOwned,
         roleProfilesSyncedAtIso: new Date().toISOString(),
         subscriptionTier: existing?.subscriptionTier ?? initialTier,
@@ -259,12 +900,17 @@ export function AuthProvider({
         createdAtIso: existing?.createdAtIso ?? new Date().toISOString(),
       };
 
+      const prevPriv = storageGet<IsolatedPrivateInfo | null>(privKey, null);
       const nextPriv: IsolatedPrivateInfo = {
         uid,
-        phoneNumber: cleanPhone,
-        whatsappNumber: '',
-        email: cleanIdentifier.includes('@') ? cleanIdentifier : '',
-        maskedProxyCode: `WL-USR-${digits.slice(-4) || '7788'}`,
+        phoneNumber: effectivePhone || (prevPriv?.uid === uid ? prevPriv.phoneNumber : ''),
+        whatsappNumber:
+          cleanWhatsapp || (prevPriv?.uid === uid ? prevPriv.whatsappNumber ?? '' : ''),
+        whatsappBusinessNumber:
+          cleanWhatsappBusiness ||
+          (prevPriv?.uid === uid ? prevPriv.whatsappBusinessNumber ?? '' : ''),
+        email: resolvedEmail || (prevPriv?.uid === uid ? prevPriv.email ?? '' : ''),
+        maskedProxyCode: `WL-USR-${digits.slice(-4) || userIdCode.slice(-4)}`,
         updatedAtIso: new Date().toISOString(),
       };
 
@@ -272,6 +918,73 @@ export function AuthProvider({
       if (!saved.ok) return saved;
       storageSet(privKey, nextPriv);
       setPrivateInfo(nextPriv);
+      storageSet(BIOMETRIC_ENROLLED_KEY, {
+        identifier: cleanIdentifier || resolvedEmail || effectivePhone,
+        fullName: derivedName,
+        phone: effectivePhone,
+        portal: initialPortal,
+        updatedAtIso: new Date().toISOString(),
+      });
+
+      upsertUserDirectoryEntry({
+        uid: nextAccount.uid,
+        userIdCode: nextAccount.userIdCode ?? '',
+        displayName: nextAccount.displayName,
+        avatarUrl: nextAccount.avatarUrl || undefined,
+        phone: nextPriv.phoneNumber || undefined,
+        whatsappNumber: nextPriv.whatsappNumber || undefined,
+        whatsappBusinessNumber: nextPriv.whatsappBusinessNumber || undefined,
+        email: nextPriv.email || undefined,
+        cityAddress: nextAccount.cityAddress || undefined,
+        finCode: nextAccount.finCode || undefined,
+        voen: nextAccount.voen || undefined,
+        birthDate: nextAccount.birthDate || undefined,
+        gender: nextAccount.gender,
+        workerProfession: nextAccount.workerProfession || undefined,
+        workerSkills:
+          nextAccount.workerSkills && nextAccount.workerSkills.length > 0
+            ? nextAccount.workerSkills
+            : undefined,
+        marketName: nextAccount.marketName || undefined,
+        marketAddress: nextAccount.marketAddress || undefined,
+        marketHours: nextAccount.marketHours || undefined,
+        marketCoords: nextAccount.marketCoords || undefined,
+        marketCategories:
+          nextAccount.marketCategories && nextAccount.marketCategories.length > 0
+            ? nextAccount.marketCategories
+            : undefined,
+        activePortal: nextAccount.activePortal as PortalId,
+        ownedPortals: nextAccount.ownedPortals as PortalId[],
+        accountType: nextAccount.accountType,
+        accountStatus: nextAccount.accountStatus,
+        createdAtIso: nextAccount.createdAtIso,
+        updatedAtIso: new Date().toISOString(),
+        lastSeenAtIso: new Date().toISOString(),
+      });
+      publishUserPresence(nextAccount, nextPriv, true);
+
+      if (
+        (nextAccount.activePortal === 'market' ||
+          (nextAccount.ownedPortals ?? []).includes('market')) &&
+        !nextAccount.uid.startsWith('demo_') &&
+        nextAccount.accountType !== 'admin' &&
+        nextAccount.accountType !== 'super_admin' &&
+        nextAccount.accountType !== 'staff'
+      ) {
+        upsertRegisteredMarketStore({
+          ownerUid: nextAccount.uid,
+          name: nextAccount.marketName || nextAccount.displayName,
+          address: nextAccount.marketAddress || nextAccount.cityAddress || 'Bakı, Azərbaycan',
+          coords: nextAccount.marketCoords,
+          categories: nextAccount.marketCategories,
+          specialtyAz:
+            formatMarketCategoriesSummary(nextAccount.marketCategories) ||
+            'Qeydiyyatdan keçmiş market',
+          phone: nextPriv.phoneNumber || undefined,
+          whatsapp: nextPriv.whatsappBusinessNumber || nextPriv.whatsappNumber || nextPriv.phoneNumber || undefined,
+          workHours: nextAccount.marketHours,
+        });
+      }
 
       recordAuditEvent({
         actorUid: uid,
@@ -284,11 +997,125 @@ export function AuthProvider({
     [allowMultiPortalDemo, defaultPresetName, defaultPresetPortal, instanceId, persistAccount, privKey, pubKey]
   );
 
+  const changePassword = useCallback(
+    async (
+      currentPassword: string,
+      newPassword: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!account) return { ok: false, error: 'Aktiv hesab tapılmadı.' };
+      if (!newPassword || newPassword.length < 4) {
+        return { ok: false, error: 'Yeni şifrə ən azı 4 simvol olmalıdır.' };
+      }
+      const registry = storageGet<Record<string, StoredCredentialRecord>>(CREDENTIALS_KEY, {});
+      const emailKey = (privateInfo?.email ?? '').trim().toLowerCase();
+      const phoneDigits = (privateInfo?.phoneNumber ?? '').replace(/\D/g, '');
+      const matchedKey =
+        (emailKey && registry[emailKey] ? emailKey : null) ??
+        Object.keys(registry).find((k) => {
+          const rec = registry[k];
+          return (
+            (emailKey && k.toLowerCase() === emailKey) ||
+            (phoneDigits && rec.phone.replace(/\D/g, '') === phoneDigits) ||
+            rec.displayName.toLowerCase() === account.displayName.toLowerCase()
+          );
+        }) ??
+        (emailKey || account.displayName.toLowerCase());
+
+      const existing = registry[matchedKey];
+      if (existing) {
+        if (!currentPassword) {
+          return { ok: false, error: 'Hazırkı şifrənizi daxil edin.' };
+        }
+        const checkHash = await hashPassword(currentPassword, existing.salt);
+        if (checkHash !== existing.passwordHash) {
+          return { ok: false, error: 'Hazırkı şifrə yanlışdır.' };
+        }
+      }
+
+      const salt = generateSalt();
+      const passwordHash = await hashPassword(newPassword, salt);
+      registry[matchedKey] = {
+        identifier: matchedKey,
+        salt,
+        passwordHash,
+        displayName: account.displayName,
+        phone: privateInfo?.phoneNumber ?? existing?.phone ?? '',
+        updatedAtIso: new Date().toISOString(),
+      };
+      storageSet(CREDENTIALS_KEY, registry);
+      recordAuditEvent({
+        actorUid: account.uid,
+        action: 'PASSWORD_CHANGED',
+        targetId: account.uid,
+        summary: 'User updated account password',
+      });
+      return { ok: true };
+    },
+    [account, privateInfo?.email, privateInfo?.phoneNumber]
+  );
+
+  const resetPasswordWithPhone = useCallback(
+    async ({
+      identifier,
+      phone,
+      newPassword,
+    }: {
+      identifier: string;
+      phone: string;
+      newPassword: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      const cleanId = sanitizeText(identifier, 100).toLowerCase();
+      const cleanPhoneDigits = phone.replace(/\D/g, '');
+      if (!cleanId || cleanPhoneDigits.length < 7) {
+        return { ok: false, error: 'Elektron poçt və qeydiyyatlı mobil nömrəni daxil edin.' };
+      }
+      const pwdRules = evaluatePasswordRules(newPassword);
+      if (!pwdRules.isValid) {
+        return {
+          ok: false,
+          error:
+            getPasswordValidationError(newPassword) ||
+            'Yeni şifrə təhlükəsizlik tələblərinə uyğun deyil.',
+        };
+      }
+      const registry = storageGet<Record<string, StoredCredentialRecord>>(CREDENTIALS_KEY, {});
+      const existing = registry[cleanId];
+      if (!existing) {
+        return { ok: false, error: 'Bu elektron poçt ilə qeydiyyatlı hesab tapılmadı.' };
+      }
+      const storedDigits = (existing.phone ?? '').replace(/\D/g, '');
+      const inputTail = cleanPhoneDigits.slice(-7);
+      const storedTail = storedDigits.slice(-7);
+      if (storedTail && inputTail !== storedTail) {
+        return { ok: false, error: 'Daxil edilən mobil nömrə bu hesabla uyğun gəlmir.' };
+      }
+
+      const salt = generateSalt();
+      const passwordHash = await hashPassword(newPassword, salt);
+      registry[cleanId] = {
+        ...existing,
+        salt,
+        passwordHash,
+        updatedAtIso: new Date().toISOString(),
+      };
+      storageSet(CREDENTIALS_KEY, registry);
+      recordAuditEvent({
+        actorUid: cleanId,
+        action: 'PASSWORD_RESET',
+        targetId: cleanId,
+        summary: 'User reset password via registered phone verification',
+      });
+      return { ok: true };
+    },
+    []
+  );
+
   const signOut = useCallback(() => {
+    publishUserPresence(account, privateInfo, false);
     storageRemove(pubKey);
     setAccount(null);
     setPrivateInfo(null);
-  }, [pubKey]);
+  }, [account, privateInfo, pubKey]);
 
   const deleteAccount = useCallback(() => {
     const uidToRemove = account?.uid ?? instanceId;
@@ -306,6 +1133,7 @@ export function AuthProvider({
       }
     }
     storageSet(CREDENTIALS_KEY, remainingCreds);
+    removeUserDirectoryEntry(uidToRemove);
     storageRemove(pubKey);
     storageRemove(privKey);
     setAccount(null);
@@ -324,31 +1152,56 @@ export function AuthProvider({
   const setActivePortal = useCallback(
     (portal: PortalId): { ok: boolean; error?: string } => {
       if (!account) return { ok: false, error: 'Hesab tapılmadı' };
-      const owned = (account.ownedPortals ?? [account.activePortal]) as PortalId[];
-      if (!owned.includes(portal)) {
-        return {
-          ok: false,
-          error: 'Bu bölməyə keçid üçün əvvəlcə Profil bölməsindən aktivləşdirin.',
-        };
+      if (portal === 'company') {
+        return { ok: false, error: 'Şirkətlər və obyekt bölməsi gələcəkdə mümkün olacaq.' };
+      }
+      const isMgmt = account.accountType === 'admin' || account.accountType === 'super_admin';
+      const isDemoUser = isDemoUserIdentifier(privateInfo?.email);
+      const rawOwned = Array.isArray(account.ownedPortals)
+        ? (account.ownedPortals as PortalId[])
+        : [account.activePortal as PortalId];
+      const owned = isMgmt
+        ? [...ALL_5_PORTALS]
+        : isDemoUser
+          ? [...DEMO_UNLOCKED_PORTALS]
+          : allowMultiPortalDemo
+            ? rawOwned
+            : normalizeUserOwnedPortals(rawOwned);
+      if (!isMgmt && !owned.includes(portal)) {
+        return { ok: false, error: 'Bu bölmə hesabınızda aktiv deyil.' };
       }
       const next: PublicUserAccount = {
         ...account,
+        ownedPortals: owned,
         activePortal: portal,
         roleProfilesSyncedAtIso: new Date().toISOString(),
       };
-      return persistAccount(next);
+      const res = persistAccount(next);
+      if (res.ok && !isMgmt) {
+        publishUserPresence(next, privateInfo, true);
+      }
+      return res;
     },
-    [account, persistAccount]
+    [account, allowMultiPortalDemo, persistAccount, privateInfo]
   );
 
   const toggleOwnedPortal = useCallback(
     (portal: PortalId): { ok: boolean; error?: string } => {
       if (!account) return { ok: false, error: 'Hesab tapılmadı' };
-      const tierCfg = SUBSCRIPTION_TIERS[account.subscriptionTier ?? 'standart'];
+      if (portal === 'company') {
+        return { ok: false, error: 'Şirkətlər və obyekt bölməsi gələcəkdə mümkün olacaq.' };
+      }
+      const isMgmt = account.accountType === 'admin' || account.accountType === 'super_admin';
       const currentOwned = (account.ownedPortals ?? [account.activePortal]) as PortalId[];
       const alreadyOwned = currentOwned.includes(portal);
 
       if (alreadyOwned) {
+        if (!isMgmt && portal === 'employer') {
+          return {
+            ok: false,
+            error: 'İşsahibi bölməsi bütün istifadəçilər üçün həmişə aktivdir.',
+          };
+        }
         if (currentOwned.length <= 1) {
           return { ok: false, error: 'Ən azı 1 aktiv bölmə saxlanılmalıdır.' };
         }
@@ -360,50 +1213,38 @@ export function AuthProvider({
           activePortal: nextActive,
           roleProfilesSyncedAtIso: new Date().toISOString(),
         };
-        return persistAccount(next);
+        const res = persistAccount(next);
+        if (res.ok && !isMgmt) publishUserPresence(next, privateInfo, true);
+        return res;
       }
 
-      if (currentOwned.length >= tierCfg.maxOwnedPortals) {
+      if (!isMgmt && currentOwned.length >= 2) {
         return {
           ok: false,
-          error: `${tierCfg.title} paketində maksimum ${tierCfg.maxOwnedPortals} bölmə aktivləşdirə bilərsiniz. Daha çox bölmə üçün paketinizi yüksəldin.`,
+          error: 'İşsahibi ilə birlikdə maksimum 2 bölmə aktiv ola bilər.',
         };
       }
-
       const nextOwned = [...currentOwned, portal];
       const next: PublicUserAccount = {
         ...account,
         ownedPortals: nextOwned,
         roleProfilesSyncedAtIso: new Date().toISOString(),
       };
-      return persistAccount(next);
+      const res = persistAccount(next);
+      if (res.ok && !isMgmt) publishUserPresence(next, privateInfo, true);
+      return res;
     },
-    [account, persistAccount]
+    [account, persistAccount, privateInfo]
   );
 
   const setSubscriptionTier = useCallback(
     (tier: SubscriptionTierId) => {
       if (!account) return;
-      const tierCfg = SUBSCRIPTION_TIERS[tier];
-      const currentOwned = (account.ownedPortals ?? [account.activePortal]) as PortalId[];
-      let nextOwned = currentOwned;
-      if (currentOwned.length > tierCfg.maxOwnedPortals) {
-        const active = account.activePortal as PortalId;
-        nextOwned = [active, ...currentOwned.filter((p) => p !== active)].slice(
-          0,
-          tierCfg.maxOwnedPortals
-        );
-      }
-      const next: PublicUserAccount = {
+      persistAccount({
         ...account,
         subscriptionTier: tier,
-        ownedPortals: nextOwned,
-        activePortal: nextOwned.includes(account.activePortal as PortalId)
-          ? account.activePortal
-          : nextOwned[0],
         roleProfilesSyncedAtIso: new Date().toISOString(),
-      };
-      persistAccount(next);
+      });
     },
     [account, persistAccount]
   );
@@ -437,6 +1278,7 @@ export function AuthProvider({
       displayName: string;
       phone: string;
       whatsapp?: string;
+      whatsappBusiness?: string;
       email?: string;
       avatarUrl?: string;
       clearAvatar?: boolean;
@@ -447,13 +1289,61 @@ export function AuthProvider({
       marketName?: string;
       marketAddress?: string;
       marketHours?: string;
+      marketCoords?: Coordinates;
+      marketCategories?: string[];
+      cityAddress?: string;
+      workerProfession?: string;
+      workerSkills?: string[];
+      workerExperienceYears?: string;
+      workerBio?: string;
+      categoryOnboardingCompleted?: boolean;
     }): { ok: boolean; error?: string } => {
       if (!account) return { ok: false, error: 'Hesab tapılmadı' };
       const cleanName = sanitizeText(params.displayName, 60) || account.displayName;
-      const cleanPhone = sanitizeText(params.phone, 30) || contactPhone;
-      const cleanWa =
+      const rawPhone = sanitizeText(params.phone, 30) || contactPhone;
+      const cleanWaRaw =
         params.whatsapp !== undefined ? sanitizeText(params.whatsapp, 30) : whatsappPhone;
-      const cleanEmail = params.email !== undefined ? sanitizeText(params.email, 80) : email;
+      const cleanWa = cleanWaRaw.includes('@') ? '' : cleanWaRaw;
+      const cleanWaBizRaw =
+        params.whatsappBusiness !== undefined
+          ? sanitizeText(params.whatsappBusiness, 30)
+          : whatsappBusinessPhone;
+      const cleanWaBusiness = cleanWaBizRaw.includes('@') ? '' : cleanWaBizRaw;
+      const rawEmail = params.email !== undefined ? sanitizeText(params.email, 80) : email;
+      const { phone: cleanPhone, email: cleanEmail } = separatePhoneAndEmail(rawPhone, rawEmail);
+
+      // Duplicate number check across other registered accounts
+      const otherTakenKeys = new Set<string>();
+      for (const dirEntry of loadRegisteredUserDirectory()) {
+        if (dirEntry.uid === account.uid) continue;
+        for (const cand of [
+          dirEntry.phone,
+          dirEntry.whatsappNumber,
+          dirEntry.whatsappBusinessNumber,
+        ]) {
+          const normKey = extractPhoneDigitsKey(cand);
+          if (normKey) otherTakenKeys.add(normKey);
+        }
+      }
+      const registry = storageGet<Record<string, StoredCredentialRecord>>(CREDENTIALS_KEY, {});
+      for (const [credKey, rec] of Object.entries(registry)) {
+        const recEmail = credKey.trim().toLowerCase();
+        if (email && recEmail === email.trim().toLowerCase()) continue;
+        if (account.uid.endsWith(deterministicShortHash(recEmail))) continue;
+        for (const cand of [rec.phone, rec.whatsappPhone, rec.whatsappBusinessPhone]) {
+          const normKey = extractPhoneDigitsKey(cand);
+          if (normKey) otherTakenKeys.add(normKey);
+        }
+      }
+      for (const cand of [cleanPhone, cleanWa, cleanWaBusiness]) {
+        const normKey = extractPhoneDigitsKey(cand);
+        if (normKey && otherTakenKeys.has(normKey)) {
+          return {
+            ok: false,
+            error: 'Bu nömrə artıq başqa hesabda istifadə olunur.',
+          };
+        }
+      }
 
       let resolvedAvatar = account.avatarUrl;
       if (params.clearAvatar) {
@@ -498,6 +1388,36 @@ export function AuthProvider({
           params.marketHours !== undefined
             ? sanitizeText(params.marketHours, 40)
             : account.marketHours,
+        marketCoords:
+          params.marketCoords !== undefined ? params.marketCoords : account.marketCoords,
+        marketCategories:
+          params.marketCategories !== undefined
+            ? sanitizeStringSelection(params.marketCategories)
+            : account.marketCategories,
+        cityAddress:
+          params.cityAddress !== undefined
+            ? sanitizeText(params.cityAddress, 140)
+            : account.cityAddress,
+        workerProfession:
+          params.workerProfession !== undefined
+            ? sanitizeText(params.workerProfession, 60)
+            : account.workerProfession,
+        workerSkills:
+          params.workerSkills !== undefined
+            ? sanitizeStringSelection(params.workerSkills)
+            : account.workerSkills,
+        workerExperienceYears:
+          params.workerExperienceYears !== undefined
+            ? sanitizeText(params.workerExperienceYears, 24)
+            : account.workerExperienceYears,
+        workerBio:
+          params.workerBio !== undefined
+            ? sanitizeText(params.workerBio, 240)
+            : account.workerBio,
+        categoryOnboardingCompleted:
+          params.categoryOnboardingCompleted !== undefined
+            ? params.categoryOnboardingCompleted
+            : account.categoryOnboardingCompleted,
         roleProfilesSyncedAtIso: new Date().toISOString(),
       };
 
@@ -510,10 +1430,33 @@ export function AuthProvider({
           courierPhone: cleanPhone,
           courierAvatarUrl: params.clearAvatar ? undefined : resolvedAvatar,
           clearAvatar: params.clearAvatar,
-          vehicleBrand: nextAccount.vehicleBrand || 'Toyota Prius',
-          vehicleColor: nextAccount.vehicleColor || 'Ağ',
-          vehiclePlate: nextAccount.vehiclePlate || '99-WL-206',
+          vehicleBrand: nextAccount.vehicleBrand || '',
+          vehicleColor: nextAccount.vehicleColor || '',
+          vehiclePlate: nextAccount.vehiclePlate || '',
           vehiclePhotoUrl: nextAccount.vehiclePhotoUrl,
+        });
+      }
+
+      if (
+        (nextAccount.activePortal === 'market' ||
+          (nextAccount.ownedPortals ?? []).includes('market')) &&
+        !nextAccount.uid.startsWith('demo_') &&
+        nextAccount.accountType !== 'admin' &&
+        nextAccount.accountType !== 'super_admin' &&
+        nextAccount.accountType !== 'staff'
+      ) {
+        upsertRegisteredMarketStore({
+          ownerUid: nextAccount.uid,
+          name: nextAccount.marketName || nextAccount.displayName,
+          address: nextAccount.marketAddress || nextAccount.cityAddress || 'Bakı, Azərbaycan',
+          coords: nextAccount.marketCoords,
+          categories: nextAccount.marketCategories,
+          specialtyAz:
+            formatMarketCategoriesSummary(nextAccount.marketCategories) ||
+            'Qeydiyyatdan keçmiş market',
+          phone: cleanPhone || undefined,
+          whatsapp: cleanWaBusiness || cleanWa || cleanPhone || undefined,
+          workHours: nextAccount.marketHours,
         });
       }
 
@@ -521,6 +1464,7 @@ export function AuthProvider({
         uid: account.uid,
         phoneNumber: cleanPhone,
         whatsappNumber: cleanWa,
+        whatsappBusinessNumber: cleanWaBusiness,
         email: cleanEmail,
         maskedProxyCode:
           privateInfo?.maskedProxyCode ||
@@ -529,10 +1473,94 @@ export function AuthProvider({
       };
       storageSet(privKey, nextPriv);
       setPrivateInfo(nextPriv);
+      upsertUserDirectoryEntry({
+        uid: nextAccount.uid,
+        userIdCode: nextAccount.userIdCode ?? '',
+        displayName: nextAccount.displayName,
+        avatarUrl: nextAccount.avatarUrl || undefined,
+        phone: nextPriv.phoneNumber || undefined,
+        whatsappNumber: nextPriv.whatsappNumber || undefined,
+        whatsappBusinessNumber: nextPriv.whatsappBusinessNumber || undefined,
+        email: nextPriv.email || undefined,
+        cityAddress: nextAccount.cityAddress || undefined,
+        finCode: nextAccount.finCode || undefined,
+        voen: nextAccount.voen || undefined,
+        birthDate: nextAccount.birthDate || undefined,
+        gender: nextAccount.gender,
+        workerProfession: nextAccount.workerProfession || undefined,
+        workerSkills:
+          nextAccount.workerSkills && nextAccount.workerSkills.length > 0
+            ? nextAccount.workerSkills
+            : undefined,
+        marketName: nextAccount.marketName || undefined,
+        marketAddress: nextAccount.marketAddress || undefined,
+        marketHours: nextAccount.marketHours || undefined,
+        marketCoords: nextAccount.marketCoords || undefined,
+        marketCategories:
+          nextAccount.marketCategories && nextAccount.marketCategories.length > 0
+            ? nextAccount.marketCategories
+            : undefined,
+        activePortal: nextAccount.activePortal as PortalId,
+        ownedPortals: nextAccount.ownedPortals as PortalId[],
+        accountType: nextAccount.accountType,
+        accountStatus: nextAccount.accountStatus,
+        createdAtIso: nextAccount.createdAtIso,
+        updatedAtIso: new Date().toISOString(),
+        lastSeenAtIso: new Date().toISOString(),
+      });
+      publishUserPresence(nextAccount, nextPriv, true);
       return { ok: true };
     },
-    [account, contactPhone, email, persistAccount, privKey, privateInfo, whatsappPhone]
+    [
+      account,
+      contactPhone,
+      email,
+      persistAccount,
+      privKey,
+      privateInfo,
+      whatsappBusinessPhone,
+      whatsappPhone,
+    ]
   );
+
+  // Real-time online presence heartbeat across physical phones (skipped in vitest to avoid spurious act warnings)
+  useEffect(() => {
+    const isTestMode =
+      typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
+    if (isTestMode || !account) return;
+    if (
+      isManagementDirectoryEntry({
+        uid: account.uid,
+        displayName: account.displayName,
+        email: privateInfo?.email,
+        accountType: account.accountType,
+      })
+    ) {
+      return;
+    }
+
+    publishUserPresence(account, privateInfo, true);
+    const heartbeat = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') {
+        publishUserPresence(account, privateInfo, true);
+      }
+    }, 25_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        publishUserPresence(account, privateInfo, true);
+      }
+    };
+    const onOnline = () => publishUserPresence(account, privateInfo, true);
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.clearInterval(heartbeat);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [account, privateInfo]);
 
   return (
     <AuthContext.Provider
@@ -540,9 +1568,12 @@ export function AuthProvider({
         account,
         contactPhone,
         whatsappPhone,
+        whatsappBusinessPhone,
         email,
         maskedPhone,
         signInWithCredentials,
+        changePassword,
+        resetPasswordWithPhone,
         signOut,
         deleteAccount,
         setActivePortal,
@@ -562,4 +1593,8 @@ export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
+}
+
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
 }

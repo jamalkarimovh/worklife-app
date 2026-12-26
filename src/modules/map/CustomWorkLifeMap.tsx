@@ -2,16 +2,32 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { OBSIDIAN_GOLD_PRO_PALETTE } from './bakuFallbackTileLayer.ts';
 import {
-  MARKET_SUBSCRIPTION_TIERS,
   SUBSCRIPTION_TIERS,
   getActiveCountry,
   type Coordinates,
   type PortalId,
 } from '../../core/countryConfig.ts';
-import { usePersistedState } from '../../core/draftPersistence.ts';
+import {
+  loadPersistedDraft,
+  savePersistedDraft,
+  usePersistedState,
+} from '../../core/draftPersistence.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
+import { getCourierVehicleOption } from '../../shared/components/CourierVehicleIcon.tsx';
 import { useTheme } from '../../core/theme.tsx';
-import { calculateDistanceKm, type TravelMode } from '../../services/mobilityService.ts';
+import {
+  estimateRideMinutes,
+  estimateRoadDistanceKm,
+  type TravelMode,
+} from '../../services/mobilityService.ts';
+import {
+  MAP_THEMES,
+  getNextMapTheme,
+  loadMapTheme,
+  saveMapTheme,
+  subscribeMapTheme,
+  type MapThemeId,
+} from './mapThemeStore.ts';
 import {
   MARKET_STORES,
   acknowledgeWorkerArrivalByEmployer,
@@ -20,12 +36,15 @@ import {
   completeJobWithPin,
   createJobListing,
   createMaterialOrder,
+  filterVisibleCalloutsForCourier,
   getOrCreateCourierQrSession,
+  isWorkerBlockedByMarket,
+  loadAllMarketStores,
   loadCourierCallouts,
   loadJobs,
   loadMarketOrders,
   loadMarketPromotions,
-  markJobCancelled,
+  loadRegisteredMarketStores,
   markWorkerArrivedAtJob,
   rateCompletedJobWorker,
   rejectWorkerReservation,
@@ -33,6 +52,10 @@ import {
   reserveJobByWorker,
   subscribeWorkLifeState,
   toggleJobShowMarkets,
+  updateCourierLiveCoords,
+  updateJobListing,
+  updateWorkerLiveCoords,
+  upsertRegisteredMarketStore,
   verifyJobHandoverPin,
   workerWithdrawFromJob,
   type CourierCallout,
@@ -42,6 +65,10 @@ import {
   type ProfessionId,
 } from '../../services/worklifeStore.ts';
 import { useAuth } from '../auth/AuthModule.tsx';
+import {
+  resolveFallbackAzAddress,
+  reverseGeocodeCoords,
+} from '../employer/hooks/useGeolocationAddress.ts';
 import type { DraftJobPayload } from '../employer/EmployerPanel.tsx';
 import type { MenuSubView } from '../menu/MenuProfileModules.tsx';
 import { CompanyMapView } from './components/CompanyMapView.tsx';
@@ -52,6 +79,7 @@ import { MarketMapView } from './components/MarketMapView.tsx';
 import { WorkerMapView, type WorkerVisibleJobEntry } from './components/WorkerMapView.tsx';
 import { useLeafletMap } from './hooks/useLeafletMap.ts';
 import { useLiveGeolocation } from './hooks/useLiveGeolocation.ts';
+import { useLiveHeading } from './hooks/useLiveHeading.ts';
 import { useRoadRoutes } from './hooks/useRoadRoutes.ts';
 import {
   createApprovedWorkerPinIcon,
@@ -76,12 +104,20 @@ interface CustomWorkLifeMapProps {
   peerPosition?: Coordinates;
   peerLabel?: string;
   focusedMarketOrderId?: string | null;
+  focusedJobId?: string | null;
+  onClearFocusedJobId?: () => void;
   initialSharedJobId?: string | null;
   externalPendingDraft?: DraftJobPayload | null;
   externalPickingBoltLocation?: boolean;
   onClearExternalBoltPick?: () => void;
+  externalPickingMarketLocation?: boolean;
+  onConfirmExternalMarketLocation?: (coords: Coordinates, address: string) => void;
+  onCancelExternalMarketLocation?: () => void;
   onClearFocusedMarketOrder?: () => void;
   onOpenMenuSubView?: (subView: MenuSubView, jobId?: string) => void;
+  viewMode?: 'map' | 'operations' | 'full' | 'split';
+  onOpenOperationsTab?: () => void;
+  onOpenMapTab?: () => void;
   onSelectProfession: (p: ProfessionId | 'all') => void;
   onJobsChanged: (next: JobListing[]) => void;
   onShowToast: (msg: string) => void;
@@ -112,6 +148,11 @@ export function getEmployerApprovedWorkerMarkers(
     );
     const arrived = Boolean(job.workerArrivedAtIso);
     for (const res of approvedReservations) {
+      const hasValidWorkerCoords =
+        Boolean(res.workerCoords) &&
+        Number.isFinite(res.workerCoords!.lat) &&
+        Number.isFinite(res.workerCoords!.lng) &&
+        !(Math.abs(res.workerCoords!.lat) < 0.0001 && Math.abs(res.workerCoords!.lng) < 0.0001);
       markers.push({
         jobId: job.id,
         jobNumber: job.jobNumber,
@@ -119,7 +160,9 @@ export function getEmployerApprovedWorkerMarkers(
         workerName: res.workerName,
         coords: arrived
           ? job.exactCoords
-          : (res.workerCoords ?? fallbackPeerPosition ?? job.approxCoords),
+          : hasValidWorkerCoords
+            ? res.workerCoords!
+            : (fallbackPeerPosition ?? job.approxCoords),
         arrived,
       });
     }
@@ -135,19 +178,28 @@ export function CustomWorkLifeMap({
   defaultPosition,
   peerPosition,
   focusedMarketOrderId,
+  focusedJobId,
+  onClearFocusedJobId,
   initialSharedJobId,
   externalPendingDraft,
   externalPickingBoltLocation,
   onClearExternalBoltPick,
+  externalPickingMarketLocation,
+  onConfirmExternalMarketLocation,
+  onCancelExternalMarketLocation,
   onClearFocusedMarketOrder,
   onOpenMenuSubView,
+  viewMode = 'full',
+  onOpenOperationsTab,
+  onOpenMapTab,
   onSelectProfession,
   onJobsChanged,
   onShowToast,
 }: CustomWorkLifeMapProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { theme } = useTheme();
-  const { account, contactPhone, whatsappPhone, email, setSubscriptionTier } = useAuth();
+  const { account, contactPhone, whatsappPhone, email, setSubscriptionTier, updateProfileInfo } =
+    useAuth();
   const country = getActiveCountry(account?.countryCode || 'AZ');
 
   const isEmployer = activePortal === 'employer';
@@ -181,7 +233,9 @@ export function CustomWorkLifeMap({
     `${persistenceScope}:showCreateWizard`,
     false
   );
+  const [editingJob, setEditingJob] = useState<JobListing | null>(null);
   const [pickingBoltLocation, setPickingBoltLocation] = useState(false);
+  const [pickingMarketLocation, setPickingMarketLocation] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<DraftJobPayload | null>(null);
   const [pickedCenter, setPickedCenter] = useState<Coordinates>(
     defaultPosition ?? country.defaultCenter
@@ -191,10 +245,26 @@ export function CustomWorkLifeMap({
     `${persistenceScope}:marketLayer`,
     'promos'
   );
-  const [mapStyle, setMapStyle] = usePersistedState<'obsidian' | 'daylight'>(
-    `${persistenceScope}:mapStyle`,
-    'obsidian'
+  const [mapTheme, setMapTheme] = useState<MapThemeId>(() => loadMapTheme());
+  useEffect(() => {
+    return subscribeMapTheme(() => setMapTheme(loadMapTheme()));
+  }, []);
+  const mapStyle: 'obsidian' | 'daylight' = mapTheme === 'warm-sand' ? 'daylight' : 'obsidian';
+  const [mapViewMode, setMapViewMode] = usePersistedState<'google' | 'waze'>(
+    'worklife_map_view_mode_v1',
+    'google'
   );
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
+  const [wazeHeadingUp, setWazeHeadingUp] = useState(true);
+  const [isFollowingUser, setIsFollowingUser] = useState(true);
+  const onShowToastRef = useRef(onShowToast);
+  const onOpenOperationsTabRef = useRef(onOpenOperationsTab);
+  useEffect(() => {
+    onShowToastRef.current = onShowToast;
+  }, [onShowToast]);
+  useEffect(() => {
+    onOpenOperationsTabRef.current = onOpenOperationsTab;
+  }, [onOpenOperationsTab]);
   const [selectedStoreId, setSelectedStoreId] = useState<string>(MARKET_STORES[0].id);
   const [selectedMarketWorkerOrderId, setSelectedMarketWorkerOrderId] = useState<string | null>(
     null
@@ -204,6 +274,14 @@ export function CustomWorkLifeMap({
     null
   );
 
+  const isDesktopSplit = viewMode === 'split';
+  const showMap = viewMode !== 'operations';
+  const showOperations = viewMode !== 'map';
+
+  const [allMarketStores, setAllMarketStores] = useState(() => loadAllMarketStores());
+  const [registeredMarketStores, setRegisteredMarketStores] = useState(() =>
+    loadRegisteredMarketStores()
+  );
   const [marketPromos, setMarketPromos] = useState<MarketPromotion[]>(() => loadMarketPromotions());
   const [marketOrders, setMarketOrders] = useState<MaterialOrder[]>(() => loadMarketOrders());
   const [courierCallouts, setCourierCallouts] = useState<CourierCallout[]>(() =>
@@ -212,6 +290,9 @@ export function CustomWorkLifeMap({
 
   const cancelTimersRef = useRef<number[]>([]);
   const radiusCircleRef = useRef<L.Circle | null>(null);
+  const userMarkerRef = useRef<L.Marker | null>(null);
+  const autoFramedApprovedJobRef = useRef<string | null>(null);
+  const lastMarketGpsSyncRef = useRef<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -222,6 +303,8 @@ export function CustomWorkLifeMap({
 
   useEffect(() => {
     return subscribeWorkLifeState(() => {
+      setAllMarketStores(loadAllMarketStores());
+      setRegisteredMarketStores(loadRegisteredMarketStores());
       setMarketPromos(loadMarketPromotions());
       setMarketOrders(loadMarketOrders());
       setCourierCallouts(loadCourierCallouts());
@@ -229,12 +312,63 @@ export function CustomWorkLifeMap({
   }, []);
 
   const effectivePickingBoltLocation = pickingBoltLocation || Boolean(externalPickingBoltLocation);
+  const effectivePickingMarketLocation =
+    pickingMarketLocation || Boolean(externalPickingMarketLocation);
+  const effectivePickingAnyLocation =
+    effectivePickingBoltLocation || effectivePickingMarketLocation;
   const effectivePendingDraft = pendingDraft ?? externalPendingDraft ?? null;
 
-  const { mapElRef, mapRef, layersRef, mapReadyVersion, flyTo, zoomIn, zoomOut } = useLeafletMap({
+  const pickedCoordsKey = `${pickedCenter.lat.toFixed(5)},${pickedCenter.lng.toFixed(5)}`;
+  const [marketResolvedEntry, setMarketResolvedEntry] = useState<{
+    key: string;
+    address: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!effectivePickingMarketLocation) return;
+    let active = true;
+    const targetCoords = { lat: pickedCenter.lat, lng: pickedCenter.lng };
+    const key = `${targetCoords.lat.toFixed(5)},${targetCoords.lng.toFixed(5)}`;
+    void reverseGeocodeCoords(targetCoords).then((addr) => {
+      if (active && addr) {
+        setMarketResolvedEntry({ key, address: addr });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [effectivePickingMarketLocation, pickedCenter.lat, pickedCenter.lng]);
+  const marketPickedAddress =
+    marketResolvedEntry?.key === pickedCoordsKey
+      ? marketResolvedEntry.address
+      : resolveFallbackAzAddress(pickedCenter);
+
+  const { arrowHeading: heading, mapHeading, reportGpsMotion } = useLiveHeading();
+  const activeMapBearing = wazeHeadingUp && !effectivePickingAnyLocation ? mapHeading : 0;
+  const mapBearingRef = useRef<number>(activeMapBearing);
+  useEffect(() => {
+    mapBearingRef.current = activeMapBearing;
+  }, [activeMapBearing]);
+
+  const handleManualMapPan = useCallback(() => {
+    setIsFollowingUser(false);
+  }, []);
+
+  const {
+    viewportElRef,
+    mapElRef,
+    mapRef,
+    layersRef,
+    mapReadyVersion,
+    flyTo,
+    centerOnUserWithOffset,
+    zoomIn,
+    zoomOut,
+  } = useLeafletMap({
     initialCenter: defaultPosition ?? country.defaultCenter,
-    pickingBoltLocation: effectivePickingBoltLocation,
+    pickingBoltLocation: effectivePickingAnyLocation,
     onPickedCenterChange: setPickedCenter,
+    mapBearingRef,
+    onUserManualPan: handleManualMapPan,
     theme,
     persistenceKey: `${persistenceScope}_${activePortal}`,
     mountKey: activePortal,
@@ -244,15 +378,138 @@ export function CustomWorkLifeMap({
     onShowToast(t('map.gpsEnablePrompt'));
   }, [onShowToast, t]);
 
-  const { userPos, handleRecenter } = useLiveGeolocation(
-    country.defaultCenter,
-    defaultPosition,
-    flyTo,
-    handleGpsError
+  const handleRecenterWithWazeOffset = useCallback(
+    (coords: Coordinates, zoom: number) => {
+      const bearing = wazeHeadingUp && !effectivePickingAnyLocation ? mapBearingRef.current : 0;
+      centerOnUserWithOffset(coords, bearing, wazeHeadingUp ? 0.18 : 0.1, zoom, true);
+    },
+    [centerOnUserWithOffset, effectivePickingAnyLocation, wazeHeadingUp]
   );
 
+  const { userPos, hasLiveGps, getLatestCoords, handleRecenter: rawHandleRecenter } =
+    useLiveGeolocation(
+      country.defaultCenter,
+      defaultPosition,
+      handleRecenterWithWazeOffset,
+      handleGpsError,
+      reportGpsMotion
+    );
+
+  const handleRecenter = useCallback(() => {
+    setIsFollowingUser(true);
+    setWazeHeadingUp(true);
+    rawHandleRecenter();
+  }, [rawHandleRecenter]);
+
+  const handleToggleHeadingMode = useCallback(() => {
+    setWazeHeadingUp((prev) => {
+      const next = !prev;
+      setIsFollowingUser(true);
+      onShowToast(
+        next
+          ? 'Waze naviqasiya rejimi aktivdir (xəritə yönə görə dönür)'
+          : 'Şimal yuxarı xəritə rejimi aktivdir'
+      );
+      return next;
+    });
+  }, [onShowToast]);
+
+  // Waze follow camera: pan ONLY when user position actually changes (rotation pivots cleanly around userPos at 66% height with zero panning!)
+  useEffect(() => {
+    if (!isFollowingUser || effectivePickingAnyLocation) return;
+    if (!mapRef.current) return;
+    centerOnUserWithOffset(userPos, 0, 0.16, undefined, true);
+  }, [
+    centerOnUserWithOffset,
+    effectivePickingAnyLocation,
+    isFollowingUser,
+    mapReadyVersion,
+    mapRef,
+    userPos,
+  ]);
+
+  // Item #15 & #6: Ensure Leaflet recalculates viewport dimensions immediately and after layout settles when Fullscreen or viewMode toggles
+  useEffect(() => {
+    if (!showMap) return;
+    mapRef.current?.invalidateSize({ animate: false, pan: false });
+    const timer = window.setTimeout(() => {
+      mapRef.current?.invalidateSize({ animate: false, pan: false });
+      if (isFollowingUser && !effectivePickingAnyLocation) {
+        centerOnUserWithOffset(userPos, 0, 0.16, undefined, false);
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [
+    centerOnUserWithOffset,
+    effectivePickingAnyLocation,
+    isFollowingUser,
+    isMapFullscreen,
+    mapRef,
+    showMap,
+    userPos,
+    viewMode,
+  ]);
+
+  // Item #1: Continuously keep the worker's real live GPS coordinates synced on active/pending reservations
+  useEffect(() => {
+    if (!isWorker || !hasLiveGps || !currentUid) return;
+    const hasMyActiveRes = jobs.some(
+      (j) =>
+        (j.status === 'open' || j.status === 'assigned') &&
+        j.reservations.some(
+          (r) => r.workerId === currentUid && (r.status === 'pending' || r.status === 'approved')
+        )
+    );
+    if (!hasMyActiveRes) return;
+    const updated = updateWorkerLiveCoords(currentUid, userPos);
+    if (updated !== jobs) {
+      onJobsChanged(updated);
+    }
+  }, [isWorker, hasLiveGps, currentUid, userPos, jobs, onJobsChanged]);
+
+  // Continuously broadcast live courier GPS coordinates into active callouts & deliveries
+  useEffect(() => {
+    if (!isDelivery || !hasLiveGps) return;
+    updateCourierLiveCoords(userPos, currentName);
+  }, [isDelivery, hasLiveGps, userPos, currentName]);
+
+  // Keep registered Market account's GPS location synced on the shared map (> ~50m delta guard), unless owner pinned exact storefront location
+  useEffect(() => {
+    if (!isMarket || !account || account.uid === 'usr_guest' || account.uid.startsWith('demo_')) {
+      return;
+    }
+    if (effectivePickingMarketLocation || account.marketCoords) {
+      return;
+    }
+    if (
+      account.accountType === 'admin' ||
+      account.accountType === 'super_admin' ||
+      account.accountType === 'staff'
+    ) {
+      return;
+    }
+    const prev = lastMarketGpsSyncRef.current;
+    if (
+      prev &&
+      Math.abs(prev.lat - userPos.lat) < 0.0005 &&
+      Math.abs(prev.lng - userPos.lng) < 0.0005
+    ) {
+      return;
+    }
+    lastMarketGpsSyncRef.current = { lat: userPos.lat, lng: userPos.lng };
+    upsertRegisteredMarketStore({
+      ownerUid: account.uid,
+      name: account.marketName || account.displayName,
+      address: account.marketAddress || account.cityAddress || 'Bakı, Azərbaycan',
+      coords: userPos,
+      phone: contactPhone || undefined,
+      whatsapp: whatsappPhone || contactPhone || undefined,
+      workHours: account.marketHours,
+    });
+  }, [isMarket, account, effectivePickingMarketLocation, userPos, contactPhone, whatsappPhone]);
+
   const employerMyJobs = useMemo(
-    () => jobs.filter((j) => j.employerId === currentUid),
+    () => jobs.filter((j) => j.employerId === currentUid && j.status !== 'cancelled'),
     [jobs, currentUid]
   );
 
@@ -262,10 +519,24 @@ export function CustomWorkLifeMap({
     }
   }, [initialSharedJobId, setSelectedJobId]);
 
+  useEffect(() => {
+    if (!focusedJobId) return;
+    const target = jobs.find((j) => j.id === focusedJobId);
+    const timer = window.setTimeout(() => {
+      setSelectedJobId(focusedJobId);
+      if (target) {
+        setIsFollowingUser(false);
+        flyTo(target.exactCoords, 15);
+      }
+      onClearFocusedJobId?.();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [flyTo, focusedJobId, jobs, onClearFocusedJobId, setSelectedJobId]);
+
   const workerVisibleEntries = useMemo<WorkerVisibleJobEntry[]>(() => {
     const entries: WorkerVisibleJobEntry[] = [];
     for (const j of jobs) {
-      if (j.status === 'completed') continue;
+      if (j.status === 'completed' || j.status === 'cancelled') continue;
       if (selectedProfessions.length > 0) {
         if (!selectedProfessions.includes(j.professionId)) continue;
       } else if (selectedProfession !== 'all' && j.professionId !== selectedProfession) {
@@ -276,13 +547,12 @@ export function CustomWorkLifeMap({
         Boolean(j.approvedWorkerIds?.includes(currentUid));
       if (j.status === 'assigned' && !isAssignedToMe) continue;
       const displayCoords = isAssignedToMe ? j.exactCoords : j.approxCoords;
-      const distanceKm = calculateDistanceKm(userPos, displayCoords);
-      if (distanceKm <= radiusKm) {
-        entries.push({ job: j, displayCoords, distanceKm, isAssignedToMe });
-      }
+      const distanceKm = estimateRoadDistanceKm(userPos, displayCoords, 'driving');
+      // Item #1: All city jobs are visible without subscription/radius restrictions
+      entries.push({ job: j, displayCoords, distanceKm, isAssignedToMe });
     }
     return entries.sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [jobs, selectedProfession, selectedProfessions, currentUid, userPos, radiusKm]);
+  }, [jobs, selectedProfession, selectedProfessions, currentUid, userPos]);
 
   const activeEntry = useMemo(
     () => workerVisibleEntries.find((e) => e.job.id === selectedJobId) ?? null,
@@ -301,7 +571,6 @@ export function CustomWorkLifeMap({
       jobs.filter(
         (j) =>
           j.status === 'assigned' &&
-          j.showMarketsToWorker !== false &&
           (j.selectedWorkerId === currentUid ||
             j.approvedWorkerIds?.includes(currentUid) ||
             j.reservations.some((r) => r.workerId === currentUid && r.status === 'approved'))
@@ -319,49 +588,137 @@ export function CustomWorkLifeMap({
     [marketOrders]
   );
 
-  const { activeRoadRoute, courierRoadRoutes, deliveryOrderRoutes } = useRoadRoutes({
+  // When a Worker's reservation is accepted or worker arrives / markets sync, auto-frame map to show Worker + job + nearest registered markets
+  useEffect(() => {
+    if (!isWorker || !showMap || workerApprovedMarketJobs.length === 0) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const approvedJob = workerApprovedMarketJobs[0];
+    const visibleMarkets = registeredMarketStores
+      .map((s) => ({
+        store: s,
+        km: estimateRoadDistanceKm(approvedJob.exactCoords, s.coords, 'driving'),
+      }))
+      .sort((a, b) => a.km - b.km)
+      .slice(0, 3);
+    const frameKey = `${approvedJob.id}:${visibleMarkets.length > 0 ? 'm' : '0'}:${approvedJob.workerArrivedAtIso ? 'arr' : 'way'}`;
+    if (autoFramedApprovedJobRef.current === frameKey) return;
+    autoFramedApprovedJobRef.current = frameKey;
+
+    const pts: [number, number][] = [
+      [userPos.lat, userPos.lng],
+      [approvedJob.exactCoords.lat, approvedJob.exactCoords.lng],
+      ...visibleMarkets.map((m): [number, number] => [m.store.coords.lat, m.store.coords.lng]),
+    ];
+    try {
+      const bounds = L.latLngBounds(pts);
+      if (bounds.isValid()) {
+        const timer = window.setTimeout(() => {
+          setIsFollowingUser(false);
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15, animate: true });
+        }, 0);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // Ignore fitBounds error in jsdom/unmounted container
+    }
+  }, [currentUid, isWorker, mapReadyVersion, mapRef, registeredMarketStores, showMap, userPos, workerApprovedMarketJobs]);
+
+  const selectedWorkerMarketCoords = useMemo(() => {
+    if (!isWorker || !selectedWorkerMarketId) return null;
+    const found = allMarketStores.find((s) => s.id === selectedWorkerMarketId);
+    return found?.coords ?? null;
+  }, [allMarketStores, isWorker, selectedWorkerMarketId]);
+
+  const approvedJobCoords = workerApprovedMarketJobs[0]?.exactCoords ?? null;
+
+  const employerApprovedWorkers = useMemo(() => {
+    if (!isEmployer) return [];
+    return getEmployerApprovedWorkerMarkers(employerMyJobs, peerPosition)
+      .map((wm) => {
+        const job = employerMyJobs.find((j) => j.id === wm.jobId);
+        if (!job) return null;
+        return {
+          key: `${wm.jobId}:${wm.workerId}`,
+          workerCoords: wm.coords,
+          jobCoords: job.exactCoords,
+        };
+      })
+      .filter((x): x is { key: string; workerCoords: Coordinates; jobCoords: Coordinates } => Boolean(x));
+  }, [employerMyJobs, isEmployer, peerPosition]);
+
+  const activeMarketWorkerOrderIdForRoute = focusedMarketOrderId ?? selectedMarketWorkerOrderId;
+  const marketSelectedOrderRouteTarget = useMemo(() => {
+    if (!isMarket || !activeMarketWorkerOrderIdForRoute) return null;
+    const ord = marketOrders.find((o) => o.id === activeMarketWorkerOrderIdForRoute);
+    if (!ord?.jobCoords) return null;
+    const store = allMarketStores.find((s) => s.id === ord.storeId) ?? allMarketStores[0] ?? MARKET_STORES[0];
+    return {
+      key: ord.id,
+      storeCoords: store.coords,
+      jobCoords: ord.jobCoords,
+    };
+  }, [activeMarketWorkerOrderIdForRoute, allMarketStores, isMarket, marketOrders]);
+
+  const {
+    activeRoadRoute,
+    workerMarketRoadRoute,
+    jobToMarketRoadRoute,
+    employerApprovedWorkerRoutes,
+    marketOrderRoadRoute,
+    courierRoadRoutes,
+    deliveryOrderRoutes,
+    refreshRoutes,
+  } = useRoadRoutes({
     isWorker,
     isDelivery,
+    isEmployer,
+    isMarket,
     isOnline,
     userPos,
     activeWorkerTargetCoords: routeTargetEntry?.displayCoords,
+    selectedWorkerMarketCoords,
+    approvedJobCoords,
+    employerApprovedWorkers,
+    marketSelectedOrderRouteTarget,
     travelMode,
     courierCallouts,
     selectedCourierCalloutStoreId,
     courierDispatchedOrders,
   });
 
-  // Render user dot & radius circle
+  // Render Waze-style directional user navigation arrow (replaces static blue dot)
   useEffect(() => {
     const map = mapRef.current;
     const layers = layersRef.current;
     if (!map || !layers) return;
 
     layers.userLayer.clearLayers();
+    userMarkerRef.current = null;
     if (radiusCircleRef.current) {
       radiusCircleRef.current.remove();
       radiusCircleRef.current = null;
     }
 
-    if (!isCompany && (!isWorker || isOnline)) {
-      radiusCircleRef.current = L.circle([userPos.lat, userPos.lng], {
-        radius: radiusKm * 1000,
-        color: '#92400E',
-        weight: 2.5,
-        opacity: 0.9,
-        fillColor: '#0F172A',
-        fillOpacity: 0.22,
-        interactive: false,
-        className: 'wl-view-radius-circle',
-      }).addTo(map);
-    }
-
-    L.marker([userPos.lat, userPos.lng], {
-      icon: createUserDotIcon(),
+    const marker = L.marker([userPos.lat, userPos.lng], {
+      icon: createUserDotIcon(heading),
       interactive: false,
-      zIndexOffset: 500,
+      zIndexOffset: 900,
     }).addTo(layers.userLayer);
-  }, [isCompany, isOnline, isWorker, layersRef, mapReadyVersion, mapRef, radiusKm, userPos]);
+    userMarkerRef.current = marker;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layersRef, mapReadyVersion, mapRef, userPos]);
+
+  // Smoothly rotate user navigation arrow in-place using continuous unwrapped heading so crossing North never spins backwards
+  useEffect(() => {
+    const el = userMarkerRef.current?.getElement();
+    const wrap = el?.querySelector('.wl-nav-arrow-wrap') as HTMLElement | null;
+    if (!wrap) return;
+    const safeDeg = Number.isFinite(heading) ? heading : 0;
+    const normalizedDeg = ((safeDeg % 360) + 360) % 360;
+    wrap.style.transform = `rotate(${safeDeg}deg)`;
+    wrap.dataset.heading = String(Math.round(normalizedDeg));
+  }, [heading]);
 
   // Render portal-specific markers (jobs, markets, couriers)
   useEffect(() => {
@@ -373,6 +730,22 @@ export function CustomWorkLifeMap({
     layers.couriersLayer.clearLayers();
 
     if (isEmployer) {
+      for (const store of registeredMarketStores) {
+        const activePromo = marketPromos.find((p) => p.storeId === store.id && p.active);
+        const mktPin = L.marker([store.coords.lat, store.coords.lng], {
+          icon: createStorePinIcon({
+            name: store.name,
+            badgeText: activePromo?.badgeText,
+            promoTitle: activePromo?.title,
+          }),
+          zIndexOffset: 280,
+        });
+        mktPin.on('click', () => {
+          onShowToastRef.current(`${store.name} · ${store.address}`);
+        });
+        mktPin.addTo(layers.marketsLayer);
+      }
+
       const approvedMarkers = getEmployerApprovedWorkerMarkers(employerMyJobs, peerPosition);
       if (approvedMarkers.length > 0) {
         // After Employer approves a worker, show ONLY approved worker location(s) on Employer's map
@@ -385,22 +758,28 @@ export function CustomWorkLifeMap({
         return;
       }
 
-      for (const job of employerMyJobs) {
+      for (const job of jobs) {
         if (job.status !== 'open' || job.removedFromPublicMap) continue;
-        L.marker([job.exactCoords.lat, job.exactCoords.lng], {
+        const coords = job.employerId === currentUid ? job.exactCoords : job.approxCoords;
+        const jobPin = L.marker([coords.lat, coords.lng], {
           icon: createEmployerJobPinIcon(
             job.jobNumber,
             job.price,
             job.currencySymbol,
             job.priceNegotiable ? t('emp.priceNegotiable') : undefined
           ),
-        }).addTo(layers.jobsLayer);
+          zIndexOffset: job.employerId === currentUid ? 520 : 420,
+        });
+        jobPin.on('click', () => {
+          onShowToastRef.current(`#${job.jobNumber} · ${job.title}`);
+        });
+        jobPin.addTo(layers.jobsLayer);
       }
       return;
     }
 
     if (isMarket) {
-      for (const store of MARKET_STORES) {
+      for (const store of registeredMarketStores) {
         const activePromo = marketPromos.find((p) => p.storeId === store.id && p.active);
         const marker = L.marker([store.coords.lat, store.coords.lng], {
           icon: createStorePinIcon({
@@ -416,18 +795,21 @@ export function CustomWorkLifeMap({
         marker.addTo(layers.marketsLayer);
       }
 
-      if (marketLayer === 'demand') {
-        for (const job of jobs) {
-          if (job.status !== 'open' || job.removedFromPublicMap) continue;
-          L.marker([job.approxCoords.lat, job.approxCoords.lng], {
-            icon: createEmployerJobPinIcon(
-              job.jobNumber,
-              job.price,
-              job.currencySymbol,
-              job.priceNegotiable ? t('emp.priceNegotiable') : undefined
-            ),
-          }).addTo(layers.jobsLayer);
-        }
+      for (const job of jobs) {
+        if (job.status !== 'open' || job.removedFromPublicMap) continue;
+        const jobPin = L.marker([job.approxCoords.lat, job.approxCoords.lng], {
+          icon: createEmployerJobPinIcon(
+            job.jobNumber,
+            job.price,
+            job.currencySymbol,
+            job.priceNegotiable ? t('emp.priceNegotiable') : undefined
+          ),
+          zIndexOffset: marketLayer === 'demand' ? 520 : 380,
+        });
+        jobPin.on('click', () => {
+          onShowToastRef.current(`#${job.jobNumber} · ${job.title}`);
+        });
+        jobPin.addTo(layers.jobsLayer);
       }
 
       const standbyCourier = getOrCreateCourierQrSession();
@@ -442,7 +824,7 @@ export function CustomWorkLifeMap({
         }
       );
       standbyPin.on('click', () => {
-        onShowToast(
+        onShowToastRef.current(
           `Kuryer hazırdır: ${standbyCourier.courierName} (${standbyCourier.courierVehiclePlate})`
         );
       });
@@ -463,21 +845,32 @@ export function CustomWorkLifeMap({
           workerPin.on('click', (e) => {
             L.DomEvent.stopPropagation(e);
             setSelectedMarketWorkerOrderId(ord.id);
-            onShowToast(`Usta seçildi: ${ord.workerName} (#${ord.jobNumber})`);
+            if (!showOperations && onOpenOperationsTabRef.current) onOpenOperationsTabRef.current();
+            onShowToastRef.current(`Usta seçildi: ${ord.workerName} (#${ord.jobNumber})`);
           });
           workerPin.addTo(layers.jobsLayer);
         }
 
         if (
-          marketLayer === 'deliveries' &&
           (ord.status === 'dispatched' || ord.status === 'courier_delivered') &&
+          ord.deliveryMethod !== 'pickup' &&
           ord.courierCoords
         ) {
           L.marker([ord.courierCoords.lat, ord.courierCoords.lng], {
             icon: createCourierLivePinIcon(ord.courierName || 'Kuryer'),
-            zIndexOffset: 550,
+            zIndexOffset: 590,
           }).addTo(layers.couriersLayer);
         }
+      }
+
+      // Also render active en-route callout couriers live on Market map
+      for (const call of courierCallouts) {
+        if (call.status !== 'accepted_viewing' && call.status !== 'en_route') continue;
+        if (!call.courierCoords) continue;
+        L.marker([call.courierCoords.lat, call.courierCoords.lng], {
+          icon: createCourierLivePinIcon(call.courierName || 'Kuryer'),
+          zIndexOffset: 610,
+        }).addTo(layers.couriersLayer);
       }
       return;
     }
@@ -489,8 +882,12 @@ export function CustomWorkLifeMap({
         accepted_viewing: 2,
         calling: 1,
       };
+      const visibleCourierCallouts = filterVisibleCalloutsForCourier(
+        courierCallouts,
+        courierDispatchedOrders
+      );
       const storeBestCallout = new Map<string, CourierCallout>();
-      for (const call of courierCallouts) {
+      for (const call of visibleCourierCallouts) {
         if (call.status === 'arrived') continue;
         const existing = storeBestCallout.get(call.storeId);
         if (
@@ -502,20 +899,57 @@ export function CustomWorkLifeMap({
       }
 
       for (const call of storeBestCallout.values()) {
+        const vehicleOpt = getCourierVehicleOption(call.vehicleType);
+        const vehicleLabel = vehicleOpt.labels[locale] ?? vehicleOpt.labels.az;
         const callPin = L.marker([call.storeCoords.lat, call.storeCoords.lng], {
-          icon: createCalloutStorePinIcon(call.storeName, call.status),
+          icon: createCalloutStorePinIcon(call.storeName, call.status, vehicleLabel),
           zIndexOffset: 700,
         });
         callPin.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
           setSelectedCourierCalloutStoreId(call.storeId);
-          onShowToast(`${call.storeName} çağırışı açıldı`);
+          if (!showOperations && onOpenOperationsTabRef.current) onOpenOperationsTabRef.current();
+          onShowToastRef.current(`${call.storeName} çağırışı açıldı · ${vehicleLabel}`);
         });
         callPin.addTo(layers.marketsLayer);
       }
 
+      for (const store of registeredMarketStores) {
+        if (storeBestCallout.has(store.id)) continue;
+        const activePromo = marketPromos.find((p) => p.storeId === store.id && p.active);
+        const mktPin = L.marker([store.coords.lat, store.coords.lng], {
+          icon: createStorePinIcon({
+            name: store.name,
+            badgeText: activePromo?.badgeText,
+            promoTitle: activePromo?.title,
+          }),
+          zIndexOffset: 280,
+        });
+        mktPin.on('click', () => {
+          onShowToastRef.current(`${store.name} · ${store.address}`);
+        });
+        mktPin.addTo(layers.marketsLayer);
+      }
+
+      for (const job of jobs) {
+        if (job.status !== 'open' || job.removedFromPublicMap) continue;
+        const jobPin = L.marker([job.approxCoords.lat, job.approxCoords.lng], {
+          icon: createEmployerJobPinIcon(
+            job.jobNumber,
+            job.price,
+            job.currencySymbol,
+            job.priceNegotiable ? t('emp.priceNegotiable') : undefined
+          ),
+          zIndexOffset: 360,
+        });
+        jobPin.on('click', () => {
+          onShowToastRef.current(`#${job.jobNumber} · ${job.title}`);
+        });
+        jobPin.addTo(layers.jobsLayer);
+      }
+
       for (const ord of courierDispatchedOrders) {
-        const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? MARKET_STORES[0];
+        const store = allMarketStores.find((s) => s.id === ord.storeId) ?? MARKET_STORES[0];
         L.marker([store.coords.lat, store.coords.lng], {
           icon: createDeliveryEndpointPinIcon(`🏪 ${store.name.split(' ')[0]}`, 'store'),
         }).addTo(layers.marketsLayer);
@@ -533,29 +967,45 @@ export function CustomWorkLifeMap({
     }
 
     if (isWorker) {
-      // Nearby Markets when employer approved & enabled markets
-      if (workerApprovedMarketJobs.length > 0) {
-        const approvedJob = workerApprovedMarketJobs[0];
-        for (const store of MARKET_STORES) {
-          const distKm = calculateDistanceKm(approvedJob.exactCoords, store.coords);
-          if (distKm > 12) continue;
-          const activePromo = marketPromos.find((p) => p.storeId === store.id && p.active);
-          const mktPin = L.marker([store.coords.lat, store.coords.lng], {
-            icon: createStorePinIcon({
-              name: store.name,
-              badgeText: activePromo?.badgeText,
-              promoTitle: activePromo?.title,
-              isSelected: selectedWorkerMarketId === store.id,
-            }),
-            zIndexOffset: 650,
-          });
-          mktPin.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            setSelectedWorkerMarketId(store.id);
-            onShowToast(`${store.name} seçildi`);
-          });
-          mktPin.addTo(layers.marketsLayer);
-        }
+      // Always render ALL registered Market locations on Worker map permanently (including after arriving at the address)
+      const approvedJob = workerApprovedMarketJobs[0];
+      for (const store of registeredMarketStores) {
+        const activePromo = marketPromos.find((p) => p.storeId === store.id && p.active);
+        const roadKmBadge = approvedJob
+          ? `${estimateRoadDistanceKm(approvedJob.exactCoords, store.coords, 'driving')} km`
+          : undefined;
+        const mktPin = L.marker([store.coords.lat, store.coords.lng], {
+          icon: createStorePinIcon({
+            name: store.name,
+            badgeText: activePromo?.badgeText || roadKmBadge,
+            promoTitle: activePromo?.title,
+            isSelected: selectedWorkerMarketId === store.id,
+          }),
+          zIndexOffset: selectedWorkerMarketId === store.id ? 680 : 320,
+        });
+        mktPin.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          setSelectedWorkerMarketId(store.id);
+          if (!showOperations && onOpenOperationsTabRef.current) onOpenOperationsTabRef.current();
+          onShowToastRef.current(`${store.name} seçildi`);
+        });
+        mktPin.addTo(layers.marketsLayer);
+      }
+
+      // Render live moving Courier GPS icons for this worker's active deliveries
+      for (const ord of marketOrders) {
+        if (ord.deliveryMethod === 'pickup') continue;
+        if (ord.status !== 'dispatched' && ord.status !== 'courier_delivered') continue;
+        if (!ord.courierCoords) continue;
+        const isMine =
+          !ord.workerId ||
+          ord.workerId === currentUid ||
+          workerApprovedMarketJobs.some((j) => j.id === ord.jobId);
+        if (!isMine) continue;
+        L.marker([ord.courierCoords.lat, ord.courierCoords.lng], {
+          icon: createCourierLivePinIcon(ord.courierName || 'Kuryer'),
+          zIndexOffset: 620,
+        }).addTo(layers.couriersLayer);
       }
 
       if (!isOnline) return;
@@ -585,13 +1035,17 @@ export function CustomWorkLifeMap({
         marker.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
           setSelectedJobId(job.id);
+          if (!showOperations && onOpenOperationsTabRef.current) onOpenOperationsTabRef.current();
         });
         marker.addTo(layers.jobsLayer);
       }
     }
   }, [
+    allMarketStores,
+    registeredMarketStores,
     courierCallouts,
     courierDispatchedOrders,
+    currentUid,
     employerMyJobs,
     isDelivery,
     isEmployer,
@@ -600,23 +1054,36 @@ export function CustomWorkLifeMap({
     isWorker,
     jobs,
     layersRef,
+    locale,
     mapReadyVersion,
     marketLayer,
     marketOrders,
     marketPromos,
-    onShowToast,
     peerPosition,
     selectedJobId,
     selectedMarketWorkerOrderId,
     selectedStoreId,
     selectedWorkerMarketId,
     setSelectedJobId,
+    showOperations,
     t,
     workerApprovedMarketJobs,
     workerVisibleEntries,
   ]);
 
-  // Render routes & ETA chips
+  // Item #26: Hide selected worker market if that market blocked this worker
+  const effectiveSelectedWorkerMarketId = useMemo(() => {
+    if (marketOrders.length < 0) return null;
+    if (!isWorker || !selectedWorkerMarketId || workerApprovedMarketJobs.length === 0) {
+      return selectedWorkerMarketId;
+    }
+    const approvedJob = workerApprovedMarketJobs[0];
+    return isWorkerBlockedByMarket(approvedJob.id, selectedWorkerMarketId, currentUid)
+      ? null
+      : selectedWorkerMarketId;
+  }, [currentUid, isWorker, marketOrders.length, selectedWorkerMarketId, workerApprovedMarketJobs]);
+
+  // Render routes & ETA chips — STRICTLY real driving/walking street routes (zero straight air-line fallbacks!)
   useEffect(() => {
     const layers = layersRef.current;
     if (!layers) return;
@@ -632,10 +1099,8 @@ export function CustomWorkLifeMap({
         if (!isVisibleRoute) continue;
 
         const road = courierRoadRoutes[call.id];
-        const pts: [number, number][] = road?.points ?? [
-          [userPos.lat, userPos.lng],
-          [call.storeCoords.lat, call.storeCoords.lng],
-        ];
+        if (!road || !road.isRoadAccurate || road.points.length < 2) continue;
+        const pts: [number, number][] = road.points;
         L.polyline(pts, {
           color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
           weight: 10,
@@ -648,22 +1113,20 @@ export function CustomWorkLifeMap({
         }).addTo(layers.routeLayer);
 
         const mid = pts[Math.floor(pts.length / 2)] ?? [call.storeCoords.lat, call.storeCoords.lng];
-        const dKm = road?.distanceKm ?? calculateDistanceKm(userPos, call.storeCoords);
-        const mins = road?.durationMinutes ?? Math.max(4, Math.round(dKm * 2.5 + 2));
         L.marker(mid, {
-          icon: createEtaChipIcon(`🚗 ${dKm} km • ${mins} ${t('map.etaMin')}`, 'amber'),
+          icon: createEtaChipIcon(
+            `🚗 ${road.distanceKm} km • ${road.durationMinutes} ${t('map.etaMin')}`,
+            'amber'
+          ),
           interactive: false,
         }).addTo(layers.routeLayer);
       }
 
       for (const ord of courierDispatchedOrders) {
         if (!ord.jobCoords) continue;
-        const store = MARKET_STORES.find((s) => s.id === ord.storeId) ?? MARKET_STORES[0];
         const road = deliveryOrderRoutes[ord.id];
-        const pts: [number, number][] = road?.points ?? [
-          [store.coords.lat, store.coords.lng],
-          [ord.jobCoords.lat, ord.jobCoords.lng],
-        ];
+        if (!road || !road.isRoadAccurate || road.points.length < 2) continue;
+        const pts: [number, number][] = road.points;
         L.polyline(pts, {
           color: '#38BDF8',
           weight: 8,
@@ -673,69 +1136,163 @@ export function CustomWorkLifeMap({
           color: '#38BDF8',
           weight: 3.5,
           opacity: 0.9,
-          dashArray: road?.isRoadAccurate ? undefined : '6, 6',
         }).addTo(layers.routeLayer);
 
         const mid = pts[Math.floor(pts.length / 2)] ?? [ord.jobCoords.lat, ord.jobCoords.lng];
-        const dKm = road?.distanceKm ?? calculateDistanceKm(store.coords, ord.jobCoords);
-        const mins = road?.durationMinutes ?? Math.max(4, Math.round(dKm * 2.5 + 2));
         L.marker(mid, {
-          icon: createEtaChipIcon(`🚚 ${dKm} km • ${mins} ${t('map.etaMin')}`, 'sky'),
+          icon: createEtaChipIcon(
+            `🚚 ${road.distanceKm} km • ${road.durationMinutes} ${t('map.etaMin')}`,
+            'sky'
+          ),
           interactive: false,
         }).addTo(layers.routeLayer);
       }
       return;
     }
 
-    if (isWorker && isOnline && routeTargetEntry && activeRoadRoute) {
-      L.polyline(activeRoadRoute.points, {
-        color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
-        weight: 10,
-        opacity: 0.32,
-      }).addTo(layers.routeLayer);
-      L.polyline(activeRoadRoute.points, {
-        color: travelMode === 'walking' ? '#FBBF24' : OBSIDIAN_GOLD_PRO_PALETTE.accent,
-        weight: 4,
-        opacity: 0.96,
-        dashArray: travelMode === 'walking' ? '6, 6' : undefined,
-      }).addTo(layers.routeLayer);
-
-      // Turn/junction dot markers in Obsidian Gold Pro accent
-      const stepStride = Math.max(1, Math.floor(activeRoadRoute.points.length / 4));
-      for (let i = stepStride; i < activeRoadRoute.points.length - 1; i += stepStride) {
-        L.circleMarker(activeRoadRoute.points[i], {
-          radius: 4,
-          color: OBSIDIAN_GOLD_PRO_PALETTE.cardBg,
-          weight: 1.5,
-          fillColor: OBSIDIAN_GOLD_PRO_PALETTE.accent,
-          fillOpacity: 1,
-          interactive: false,
+    if (isEmployer && employerApprovedWorkers.length > 0) {
+      for (const target of employerApprovedWorkers) {
+        const road = employerApprovedWorkerRoutes[target.key];
+        if (!road || !road.isRoadAccurate || road.points.length < 2) continue;
+        L.polyline(road.points, {
+          color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+          weight: 9,
+          opacity: 0.28,
         }).addTo(layers.routeLayer);
+        L.polyline(road.points, {
+          color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+          weight: 4,
+          opacity: 0.95,
+        }).addTo(layers.routeLayer);
+        const mid = road.points[Math.floor(road.points.length / 2)];
+        if (mid) {
+          L.marker(mid, {
+            icon: createEtaChipIcon(
+              `🚗 ${road.distanceKm} km • ${road.durationMinutes} ${t('map.etaMin')}`,
+              'amber'
+            ),
+            interactive: false,
+          }).addTo(layers.routeLayer);
+        }
       }
+      return;
+    }
 
-      const mid = activeRoadRoute.points[Math.floor(activeRoadRoute.points.length / 2)];
+    if (isMarket && marketSelectedOrderRouteTarget) {
+      const road = marketOrderRoadRoute;
+      if (!road || !road.isRoadAccurate || road.points.length < 2) return;
+      L.polyline(road.points, {
+        color: '#38BDF8',
+        weight: 8,
+        opacity: 0.28,
+      }).addTo(layers.routeLayer);
+      L.polyline(road.points, {
+        color: '#38BDF8',
+        weight: 4,
+        opacity: 0.94,
+      }).addTo(layers.routeLayer);
+      const mid = road.points[Math.floor(road.points.length / 2)];
       if (mid) {
         L.marker(mid, {
           icon: createEtaChipIcon(
-            `${travelMode === 'walking' ? '🚶' : '🚗'} ${activeRoadRoute.distanceKm} km • ${activeRoadRoute.durationMinutes} ${t('map.etaMin')}`,
-            'amber'
+            `🚚 ${road.distanceKm} km • ${road.durationMinutes} ${t('map.etaMin')}`,
+            'sky'
           ),
           interactive: false,
         }).addTo(layers.routeLayer);
       }
+      return;
+    }
+
+    if (isWorker && isOnline && routeTargetEntry) {
+      const roadToDraw = activeRoadRoute;
+      if (roadToDraw && roadToDraw.isRoadAccurate && roadToDraw.points.length >= 2) {
+        L.polyline(roadToDraw.points, {
+          color: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+          weight: 10,
+          opacity: 0.32,
+        }).addTo(layers.routeLayer);
+        L.polyline(roadToDraw.points, {
+          color: travelMode === 'walking' ? '#FBBF24' : OBSIDIAN_GOLD_PRO_PALETTE.accent,
+          weight: 4,
+          opacity: 0.96,
+          dashArray: travelMode === 'walking' ? '6, 6' : undefined,
+        }).addTo(layers.routeLayer);
+
+        // Turn/junction dot markers in Obsidian Gold Pro accent
+        const stepStride = Math.max(1, Math.floor(roadToDraw.points.length / 4));
+        for (let i = stepStride; i < roadToDraw.points.length - 1; i += stepStride) {
+          L.circleMarker(roadToDraw.points[i], {
+            radius: 4,
+            color: OBSIDIAN_GOLD_PRO_PALETTE.cardBg,
+            weight: 1.5,
+            fillColor: OBSIDIAN_GOLD_PRO_PALETTE.accent,
+            fillOpacity: 1,
+            interactive: false,
+          }).addTo(layers.routeLayer);
+        }
+
+        const mid = roadToDraw.points[Math.floor(roadToDraw.points.length / 2)];
+        if (mid) {
+          L.marker(mid, {
+            icon: createEtaChipIcon(
+              `${travelMode === 'walking' ? '🚶' : '🚗'} ${roadToDraw.distanceKm} km • ${roadToDraw.durationMinutes} ${t('map.etaMin')}`,
+              'amber'
+            ),
+            interactive: false,
+          }).addTo(layers.routeLayer);
+        }
+      }
+    }
+
+    if (isWorker && selectedWorkerMarketCoords) {
+      const mktRoad = workerMarketRoadRoute;
+      if (mktRoad && mktRoad.isRoadAccurate && mktRoad.points.length >= 2) {
+        L.polyline(mktRoad.points, {
+          color: '#10B981',
+          weight: 8,
+          opacity: 0.25,
+        }).addTo(layers.routeLayer);
+        L.polyline(mktRoad.points, {
+          color: '#10B981',
+          weight: 3.5,
+          opacity: 0.95,
+        }).addTo(layers.routeLayer);
+
+        const mktMid = mktRoad.points[Math.floor(mktRoad.points.length / 2)];
+        if (mktMid) {
+          L.marker(mktMid, {
+            icon: createEtaChipIcon(
+              `🏪 ${mktRoad.distanceKm} km • ${mktRoad.durationMinutes ?? estimateRideMinutes(mktRoad.distanceKm)} ${t('map.etaMin')}`,
+              'sky'
+            ),
+            interactive: false,
+          }).addTo(layers.routeLayer);
+        }
+      }
     }
   }, [
+    allMarketStores,
     routeTargetEntry,
     activeRoadRoute,
+    workerMarketRoadRoute,
+    selectedWorkerMarketCoords,
+    employerApprovedWorkers,
+    employerApprovedWorkerRoutes,
+    marketSelectedOrderRouteTarget,
+    marketOrderRoadRoute,
     travelMode,
     courierCallouts,
     courierDispatchedOrders,
     courierRoadRoutes,
     deliveryOrderRoutes,
     isDelivery,
+    isEmployer,
+    isMarket,
     isOnline,
     isWorker,
     layersRef,
+    locale,
     mapReadyVersion,
     selectedCourierCalloutStoreId,
     t,
@@ -755,6 +1312,7 @@ export function CustomWorkLifeMap({
         paymentMethods: draft.paymentMethods,
         urgent: draft.urgent,
         photoDataUrl: draft.photoDataUrl,
+        photoDataUrls: draft.photoDataUrls,
         employerId: currentUid,
         employerName: currentName,
         countryCode: country.code,
@@ -770,13 +1328,135 @@ export function CustomWorkLifeMap({
     }
   };
 
+  const workerNearestMarkets = useMemo(() => {
+    if (!isWorker) return [];
+    const approvedJob = workerApprovedMarketJobs[0];
+    const origin = approvedJob?.exactCoords ?? userPos;
+    return registeredMarketStores
+      .map((store) => {
+        const roadKm = estimateRoadDistanceKm(origin, store.coords, 'driving');
+        return {
+          store,
+          roadKm,
+          roadMin: estimateRideMinutes(roadKm),
+        };
+      })
+      .sort((a, b) => a.roadKm - b.roadKm)
+      .slice(0, 5);
+  }, [currentUid, isWorker, registeredMarketStores, userPos, workerApprovedMarketJobs]);
+
+  const handleChangeMapViewMode = useCallback(
+    (mode: 'google' | 'waze') => {
+      setMapViewMode(mode);
+      if (mode === 'waze' && !effectivePickingAnyLocation) {
+        setWazeHeadingUp(true);
+      }
+    },
+    [effectivePickingAnyLocation, setMapViewMode]
+  );
+
+  const activeExternalNavTarget = useMemo<{ lat: number; lng: number; label?: string }>(() => {
+    if (effectivePickingAnyLocation) {
+      return { lat: pickedCenter.lat, lng: pickedCenter.lng, label: t('map.selectedLocation') };
+    }
+    if (isWorker && routeTargetEntry) {
+      return {
+        lat: routeTargetEntry.displayCoords.lat,
+        lng: routeTargetEntry.displayCoords.lng,
+        label: routeTargetEntry.job.title,
+      };
+    }
+    if (isEmployer && employerMyJobs.length > 0) {
+      const targetJob =
+        employerMyJobs.find((j) => j.status === 'assigned' || j.status === 'open') ??
+        employerMyJobs[0];
+      return {
+        lat: targetJob.exactCoords.lat,
+        lng: targetJob.exactCoords.lng,
+        label: targetJob.title,
+      };
+    }
+    if (isDelivery) {
+      const activeCall =
+        courierCallouts.find((c) => c.storeId === selectedCourierCalloutStoreId) ??
+        courierCallouts.find((c) => c.status !== 'arrived');
+      if (activeCall) {
+        return {
+          lat: activeCall.storeCoords.lat,
+          lng: activeCall.storeCoords.lng,
+          label: activeCall.storeName,
+        };
+      }
+      if (courierDispatchedOrders.length > 0) {
+        const ord = courierDispatchedOrders[0];
+        if (ord.jobCoords) {
+          return { lat: ord.jobCoords.lat, lng: ord.jobCoords.lng, label: ord.workerName };
+        }
+      }
+    }
+    if (isMarket) {
+      const store = allMarketStores.find((s) => s.id === selectedStoreId) ?? allMarketStores[0];
+      if (store) {
+        return { lat: store.coords.lat, lng: store.coords.lng, label: store.name };
+      }
+    }
+    return { lat: userPos.lat, lng: userPos.lng };
+  }, [
+    allMarketStores,
+    courierCallouts,
+    courierDispatchedOrders,
+    effectivePickingAnyLocation,
+    employerMyJobs,
+    isDelivery,
+    isEmployer,
+    isMarket,
+    isWorker,
+    pickedCenter.lat,
+    pickedCenter.lng,
+    routeTargetEntry,
+    selectedCourierCalloutStoreId,
+    selectedStoreId,
+    t,
+    userPos.lat,
+    userPos.lng,
+  ]);
+
   const renderCanvas = () => (
     <MapCanvas
+      viewportElRef={viewportElRef}
       mapElRef={mapElRef}
       theme={theme}
       mapStyle={mapStyle}
-      pickingBoltLocation={effectivePickingBoltLocation}
-      onToggleMapStyle={() => setMapStyle((s) => (s === 'obsidian' ? 'daylight' : 'obsidian'))}
+      mapTheme={mapTheme}
+      tallMode={!showOperations}
+      splitMode={isDesktopSplit}
+      mapViewMode={mapViewMode}
+      onChangeMapViewMode={handleChangeMapViewMode}
+      externalNavTarget={activeExternalNavTarget}
+      isFullscreen={isMapFullscreen}
+      onToggleFullscreen={() => setIsMapFullscreen((v) => !v)}
+      pickingBoltLocation={effectivePickingAnyLocation}
+      onToggleMapStyle={() => {
+        const nextTheme = getNextMapTheme(mapTheme);
+        saveMapTheme(nextTheme);
+        setMapTheme(nextTheme);
+        const def = MAP_THEMES.find((m) => m.id === nextTheme);
+        if (def) onShowToast(`Xəritə teması: ${def.names[locale] ?? def.names.az}`);
+      }}
+      onSelectMapTheme={(themeId) => {
+        saveMapTheme(themeId);
+        setMapTheme(themeId);
+        const def = MAP_THEMES.find((m) => m.id === themeId);
+        if (def) onShowToast(`Xəritə teması: ${def.names[locale] ?? def.names.az}`);
+      }}
+      onRefreshRoute={() => {
+        refreshRoutes();
+        onShowToast('Nəqliyyat yolu marşrutu yenilənir...');
+      }}
+      mapBearingDeg={activeMapBearing}
+      wazeHeadingUp={wazeHeadingUp}
+      isFollowingUser={isFollowingUser}
+      onToggleHeadingMode={handleToggleHeadingMode}
       onZoomIn={zoomIn}
       onZoomOut={zoomOut}
       onRecenter={handleRecenter}
@@ -784,7 +1464,17 @@ export function CustomWorkLifeMap({
   );
 
   if (isCompany) {
-    return <CompanyMapView renderMapCanvas={renderCanvas} onShowToast={onShowToast} />;
+    return (
+      <CompanyMapView
+        showMap={showMap}
+        showOperations={showOperations}
+        isDesktopSplit={isDesktopSplit}
+        onOpenMapTab={onOpenMapTab}
+        onOpenOperationsTab={onOpenOperationsTab}
+        renderMapCanvas={renderCanvas}
+        onShowToast={onShowToast}
+      />
+    );
   }
 
   if (isEmployer) {
@@ -799,7 +1489,34 @@ export function CustomWorkLifeMap({
         pickedCenter={pickedCenter}
         pendingDraft={effectivePendingDraft}
         showCreateWizard={showCreateWizard}
-        onOpenCreateWizard={() => setShowCreateWizard(true)}
+        editingJob={editingJob}
+        onOpenCreateWizard={() => {
+          setEditingJob(null);
+          setShowCreateWizard(true);
+        }}
+        onEditJob={(job) => {
+          setEditingJob(job);
+          setShowCreateWizard(false);
+        }}
+        onSaveEditedJob={(jobId, draft, coords) => {
+          const next = updateJobListing(jobId, currentUid, {
+            professionId: draft.professionId,
+            title: draft.title,
+            exactAddressNote: draft.exactAddressNote,
+            exactCoords: coords,
+            price: draft.price,
+            priceNegotiable: draft.priceNegotiable,
+            paymentMethod: draft.paymentMethod,
+            paymentMethods: draft.paymentMethods,
+            urgent: draft.urgent,
+            photoDataUrl: draft.photoDataUrl,
+            photoDataUrls: draft.photoDataUrls,
+          });
+          onJobsChanged(next);
+          setEditingJob(null);
+          setShowCreateWizard(false);
+          onShowToast('Elan yeniləndi!');
+        }}
         onOpenCreateJobInMenu={onOpenMenuSubView ? () => onOpenMenuSubView('create_job') : undefined}
         onOpenInProgressInMenu={
           onOpenMenuSubView ? (jobId) => onOpenMenuSubView('in_progress_jobs', jobId) : undefined
@@ -808,11 +1525,15 @@ export function CustomWorkLifeMap({
           onJobsChanged(acknowledgeWorkerArrivalByEmployer(jobId, currentUid));
           onShowToast(t('emp.workerArrivedAckToast'));
         }}
-        onCloseCreateWizard={() => setShowCreateWizard(false)}
+        onCloseCreateWizard={() => {
+          setShowCreateWizard(false);
+          setEditingJob(null);
+        }}
         onStartBoltMapPick={(draft) => {
           setPendingDraft(draft);
           setShowCreateWizard(false);
           setPickingBoltLocation(true);
+          if (!showMap && onOpenMapTab) onOpenMapTab();
           onShowToast(t('map.pickCenterHint'));
         }}
         onCancelBoltMapPick={() => {
@@ -820,18 +1541,32 @@ export function CustomWorkLifeMap({
           setPendingDraft(null);
           onClearExternalBoltPick?.();
         }}
-        onConfirmBoltLocation={() => {
-          if (effectivePendingDraft) publishDraft(effectivePendingDraft, pickedCenter);
+        onConfirmBoltLocation={(resolvedAddress) => {
+          // Item #10: Save picked address & coords to draft only (do NOT publish immediately)
+          const addressText = (resolvedAddress || '').trim() || 'Bakı, Azərbaycan';
+          const draftKey = `${persistenceScope}:create_job_draft`;
+          const existing = loadPersistedDraft<Record<string, unknown>>(draftKey, {});
+          savePersistedDraft(draftKey, {
+            ...existing,
+            addressNote: addressText,
+            resolvedCoords: pickedCenter,
+          });
+          const cameFromExternalMenu = Boolean(externalPickingBoltLocation);
+          setPickingBoltLocation(false);
+          setPendingDraft(null);
+          onClearExternalBoltPick?.();
+          if (cameFromExternalMenu && onOpenMenuSubView) {
+            onOpenMenuSubView('create_job');
+          } else {
+            setShowCreateWizard(true);
+          }
+          onShowToast(`Ünvan yadda saxlanıldı: ${addressText}`);
         }}
         onConfirmAndPublish={publishDraft}
         onCancelJob={(jobId) => {
-          const marked = markJobCancelled(jobId, currentUid);
-          onJobsChanged(marked);
-          onShowToast('Elan ləğv edildi! İşçiyə 5 saniyəlik bildiriş göstərilir...');
-          const tid = window.setTimeout(() => {
-            onJobsChanged(cancelJobListing(jobId, currentUid));
-          }, 5000);
-          cancelTimersRef.current.push(tid);
+          const remaining = cancelJobListing(jobId, currentUid);
+          onJobsChanged(remaining);
+          onShowToast('Elan avtomatik bağlandı və sistemdən silindi.');
         }}
         onApproveWorker={(jobId, workerId) => {
           onJobsChanged(approveWorkerForJob(jobId, workerId, currentUid));
@@ -863,8 +1598,8 @@ export function CustomWorkLifeMap({
               exactAddressNote: payload.exactAddressNote,
               exactCoords: userPos,
               price: payload.price,
-              paymentMethod: 'card',
-              paymentMethods: ['card', 'cash'],
+              paymentMethod: 'cash',
+              paymentMethods: ['cash'],
               urgent: false,
               employerId: currentUid,
               employerName: currentName,
@@ -880,6 +1615,11 @@ export function CustomWorkLifeMap({
             onShowToast(err instanceof Error ? err.message : 'Briqada elanı paylaşıla bilmədi');
           }
         }}
+        showMap={showMap}
+        showOperations={showOperations}
+        isDesktopSplit={isDesktopSplit}
+        onOpenMapTab={onOpenMapTab}
+        onOpenOperationsTab={onOpenOperationsTab}
         renderMapCanvas={renderCanvas}
       />
     );
@@ -893,16 +1633,12 @@ export function CustomWorkLifeMap({
         accountMarketName={account?.marketName}
         accountMarketAddress={account?.marketAddress}
         contactPhone={contactPhone}
-        dailyOrderLimit={
-          (
-            MARKET_SUBSCRIPTION_TIERS[account?.marketSubscriptionTier ?? 'standart'] ??
-            MARKET_SUBSCRIPTION_TIERS.standart
-          ).dailyOrderLimit
-        }
+        dailyOrderLimit={null}
         marketLayer={marketLayer}
         onChangeMarketLayer={setMarketLayer}
         selectedStoreId={selectedStoreId}
         selectedMarketWorkerOrderId={activeMarketWorkerOrderId}
+        selectedOrderRoadRoute={marketOrderRoadRoute}
         onSelectWorkerOrder={(orderId) => setSelectedMarketWorkerOrderId(orderId)}
         onCloseSelectedWorkerOrder={() => {
           setSelectedMarketWorkerOrderId(null);
@@ -927,6 +1663,52 @@ export function CustomWorkLifeMap({
         onOpenMenuArrivedCouriers={
           onOpenMenuSubView ? () => onOpenMenuSubView('hub') : undefined
         }
+        showMap={showMap}
+        showOperations={showOperations}
+        isDesktopSplit={isDesktopSplit}
+        onOpenMapTab={onOpenMapTab}
+        onOpenOperationsTab={onOpenOperationsTab}
+        pickingMarketLocation={effectivePickingMarketLocation}
+        marketPickedAddress={marketPickedAddress}
+        onStartPickMarketLocation={() => {
+          setPickingMarketLocation(true);
+          if (!showMap && onOpenMapTab) onOpenMapTab();
+          onShowToast('Xəritəni sürüşdürüb marketin dəqiq giriş nöqtəsini seçin');
+        }}
+        onConfirmPickMarketLocation={() => {
+          const resolvedAddr = marketPickedAddress || 'Bakı, Azərbaycan';
+          if (externalPickingMarketLocation && onConfirmExternalMarketLocation) {
+            setPickingMarketLocation(false);
+            onConfirmExternalMarketLocation(pickedCenter, resolvedAddr);
+            return;
+          }
+          if (account && account.uid !== 'usr_guest') {
+            updateProfileInfo({
+              displayName: account.displayName,
+              phone: contactPhone,
+              marketCoords: pickedCenter,
+              marketAddress: resolvedAddr,
+            });
+            if (!account.uid.startsWith('demo_')) {
+              upsertRegisteredMarketStore({
+                ownerUid: account.uid,
+                name: account.marketName || account.displayName,
+                address: resolvedAddr,
+                coords: pickedCenter,
+                phone: contactPhone || undefined,
+                whatsapp: whatsappPhone || contactPhone || undefined,
+                workHours: account.marketHours,
+              });
+            }
+          }
+          lastMarketGpsSyncRef.current = { lat: pickedCenter.lat, lng: pickedCenter.lng };
+          setPickingMarketLocation(false);
+          onShowToast(`Marketin dəqiq yeri yadda saxlanıldı: ${resolvedAddr}`);
+        }}
+        onCancelPickMarketLocation={() => {
+          setPickingMarketLocation(false);
+          onCancelExternalMarketLocation?.();
+        }}
         onShowToast={onShowToast}
         renderMapCanvas={renderCanvas}
       />
@@ -945,6 +1727,23 @@ export function CustomWorkLifeMap({
         courierDispatchedOrders={courierDispatchedOrders}
         onOrdersUpdated={setMarketOrders}
         courierRoadRoutes={courierRoadRoutes}
+        onFocusDeliveryRoute={(ord) => {
+          setIsFollowingUser(false);
+          setIsMapFullscreen(true);
+          if (!showMap && onOpenMapTab) onOpenMapTab();
+          if (ord.jobCoords) {
+            window.setTimeout(() => {
+              mapRef.current?.invalidateSize();
+              flyTo(ord.jobCoords!, 15);
+            }, 90);
+            onShowToast(`Təhvil marşrutu tam ekranda açıldı: ${ord.jobAddress || ord.workerName}`);
+          }
+        }}
+        showMap={showMap}
+        showOperations={showOperations}
+        isDesktopSplit={isDesktopSplit}
+        onOpenMapTab={onOpenMapTab}
+        onOpenOperationsTab={onOpenOperationsTab}
         onShowToast={onShowToast}
         renderMapCanvas={renderCanvas}
       />
@@ -975,18 +1774,39 @@ export function CustomWorkLifeMap({
       onSelectProfession={onSelectProfession}
       onChangeSelectedProfessions={setSelectedProfessions}
       allOpenJobsCount={jobs.filter((j) => j.status === 'open').length}
+      workerInProgressCount={
+        jobs.filter(
+          (j) =>
+            (j.status === 'assigned' &&
+              (j.selectedWorkerId === currentUid ||
+                Boolean(j.approvedWorkerIds?.includes(currentUid)) ||
+                (j.reservations ?? []).some(
+                  (r) => r.workerId === currentUid && r.status === 'approved'
+                ))) ||
+            (j.status === 'open' &&
+              (j.reservations ?? []).some(
+                (r) => r.workerId === currentUid && r.status === 'pending'
+              ))
+        ).length
+      }
+      onOpenInProgressInMenu={
+        onOpenMenuSubView ? () => onOpenMenuSubView('in_progress_jobs') : undefined
+      }
       workerVisibleEntries={workerVisibleEntries}
       activeEntry={activeEntry}
       activeRoadRoute={activeRoadRoute}
+      selectedMarketRoadRoute={workerMarketRoadRoute}
+      jobToMarketRoadRoute={jobToMarketRoadRoute}
       travelMode={travelMode}
       onChangeTravelMode={setTravelMode}
       onSelectJobId={setSelectedJobId}
       workerApprovedMarketJobs={workerApprovedMarketJobs}
-      selectedWorkerMarketId={selectedWorkerMarketId}
+      selectedWorkerMarketId={effectiveSelectedWorkerMarketId}
       onCloseSelectedMarket={() => setSelectedWorkerMarketId(null)}
       marketOrders={marketOrders}
       onOrdersUpdated={setMarketOrders}
       onReserveJob={(job, etaMin) => {
+        const latestWorkerPos = getLatestCoords();
         const updated = reserveJobByWorker(job.id, {
           workerId: currentUid,
           workerName: currentName,
@@ -1003,10 +1823,26 @@ export function CustomWorkLifeMap({
           bio: `${t(`prof.${job.professionId}`)} sahəsi üzrə peşəkar xidmət.`,
           maskedProxy: `WL-WRK-${currentUid.slice(-4).toUpperCase()}`,
           workerIdCode: account?.userIdCode,
-          workerCoords: userPos,
+          workerCoords: latestWorkerPos,
         });
         onJobsChanged(updated);
         onShowToast(t('map.reservedWaiting'));
+        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const liveLat = Number(pos.coords.latitude.toFixed(5));
+              const liveLng = Number(pos.coords.longitude.toFixed(5));
+              if (Number.isFinite(liveLat) && Number.isFinite(liveLng)) {
+                const synced = updateWorkerLiveCoords(currentUid, { lat: liveLat, lng: liveLng });
+                onJobsChanged(synced);
+              }
+            },
+            () => {
+              // Ignore if GPS unavailable
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 }
+          );
+        }
       }}
       onSendMaterialOrder={(
         job,
@@ -1052,6 +1888,8 @@ export function CustomWorkLifeMap({
           : undefined
       }
       onNavigateToAddress={(job) => {
+        setIsFollowingUser(false);
+        if (!showMap && onOpenMapTab) onOpenMapTab();
         flyTo(job.exactCoords, 16);
         onShowToast(job.exactAddressNote);
       }}
@@ -1070,6 +1908,20 @@ export function CustomWorkLifeMap({
           return true;
         }
         return false;
+      }}
+      showMap={showMap}
+      showOperations={showOperations}
+      isDesktopSplit={isDesktopSplit}
+      onOpenMapTab={onOpenMapTab}
+      onOpenOperationsTab={onOpenOperationsTab}
+      nearestMarkets={workerNearestMarkets}
+      onSelectWorkerMarketId={(storeId) => {
+        setSelectedWorkerMarketId(storeId);
+        const st = registeredMarketStores.find((s) => s.id === storeId);
+        if (st) {
+          setIsFollowingUser(false);
+          flyTo(st.coords, 15);
+        }
       }}
       onShowToast={onShowToast}
       renderMapCanvas={renderCanvas}

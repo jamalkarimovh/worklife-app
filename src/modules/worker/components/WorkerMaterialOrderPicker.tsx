@@ -1,9 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Store, Truck } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import { calculateDistanceKm } from '../../../services/mobilityService.ts';
+import {
+  estimateRoadDistanceKm,
+  fetchRoadRoute,
+  type RoadRouteResult,
+} from '../../../services/mobilityService.ts';
 import {
   MARKET_STORES,
+  loadAllMarketStores,
   loadCustomMarketProducts,
   type JobListing,
   type MaterialDeliveryMethod,
@@ -33,14 +38,44 @@ export function WorkerMaterialOrderPicker({
   const { locale, t } = useI18n();
   const [showPicker, setShowPicker] = useState(defaultOpen);
 
+  const [roadRoutesByStore, setRoadRoutesByStore] = useState<Record<string, RoadRouteResult>>({});
+
   const storesInRadius = useMemo(() => {
-    const allSorted = MARKET_STORES.map((s) => ({
-      store: s,
-      distKm: calculateDistanceKm(job.exactCoords, s.coords),
-    })).sort((a, b) => a.distKm - b.distKm);
-    const nearby = allSorted.filter((x) => x.distKm <= 12);
+    const allSorted = loadAllMarketStores()
+      .map((s) => ({
+        store: s,
+        distKm:
+          roadRoutesByStore[s.id]?.distanceKm ??
+          estimateRoadDistanceKm(job.exactCoords, s.coords, 'driving'),
+      }))
+      .sort((a, b) => a.distKm - b.distKm);
+    const nearby = allSorted.filter((x) => x.distKm <= 16);
     return nearby.length > 0 ? nearby : allSorted;
-  }, [job.exactCoords]);
+  }, [job.exactCoords, roadRoutesByStore]);
+
+  const exactLat = job.exactCoords.lat;
+  const exactLng = job.exactCoords.lng;
+
+  useEffect(() => {
+    const allStores = loadAllMarketStores();
+    if (allStores.length === 0) return;
+    const controller = new AbortController();
+    allStores.forEach((s) => {
+      void fetchRoadRoute(
+        { lat: exactLat, lng: exactLng },
+        s.coords,
+        controller.signal,
+        'driving'
+      ).then((route) => {
+        if (!controller.signal.aborted) {
+          setRoadRoutesByStore((prev) =>
+            prev[s.id] === route ? prev : { ...prev, [s.id]: route }
+          );
+        }
+      });
+    });
+    return () => controller.abort();
+  }, [exactLat, exactLng]);
 
   const [selectedStoreId, setSelectedStoreId] = useState<string>(() => {
     const match = storesInRadius.find((x) =>

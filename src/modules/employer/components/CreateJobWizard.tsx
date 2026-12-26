@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Banknote, Camera, CreditCard, Handshake, ImagePlus, LocateFixed, Lock, MapPin, Trash2, X } from 'lucide-react';
+import { Banknote, Camera, CreditCard, Handshake, ImagePlus, LocateFixed, Lock, MapPin, Plus, Trash2, X } from 'lucide-react';
 import {
   AZERBAIJAN_REGIONS,
   findNearestAzRegion,
@@ -13,7 +13,8 @@ import {
   savePersistedDraft,
 } from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
-import type { ProfessionId } from '../../../services/worklifeStore.ts';
+import type { JobListing, ProfessionId } from '../../../services/worklifeStore.ts';
+import { JobPhotoLightboxModal } from '../../../shared/components/JobPhotoLightboxModal.tsx';
 import { ModalSheet } from '../../../shared/components/ModalSheet.tsx';
 import { processUploadedImage } from '../../../shared/utils/imageUpload.ts';
 import { PROFESSIONS_LIST } from '../../professions/ProfessionsModule.tsx';
@@ -30,22 +31,26 @@ export interface DraftJobPayload {
   paymentMethods: PaymentMethodId[];
   urgent: boolean;
   photoDataUrl?: string;
+  photoDataUrls?: string[];
 }
 
 interface PersistedWizardDraft {
   professionId?: ProfessionId;
   title?: string;
   addressNote?: string;
+  resolvedCoords?: Coordinates;
   price?: string;
   priceNegotiable?: boolean;
   paymentMethods?: PaymentMethodId[];
   urgent?: boolean;
   photoDataUrl?: string;
+  photoDataUrls?: string[];
 }
 
 interface CreateJobWizardProps {
   currentCoords: Coordinates;
   defaultProfession: ProfessionId;
+  editingJob?: JobListing | null;
   inline?: boolean;
   draftKey?: string;
   onClose: () => void;
@@ -53,7 +58,7 @@ interface CreateJobWizardProps {
   onStartBoltMapPick: (draft: DraftJobPayload) => void;
 }
 
-const ALLOWED_CREATE_PROFESSIONS: ProfessionId[] = [
+export const ALLOWED_CREATE_PROFESSIONS: ProfessionId[] = [
   'electrician',
   'plumber',
   'cleaning',
@@ -61,9 +66,16 @@ const ALLOWED_CREATE_PROFESSIONS: ProfessionId[] = [
   'it_digital',
 ];
 
+declare global {
+  interface Window {
+    __worklifeOnCameraPhoto?: (dataUrl: string) => void;
+  }
+}
+
 export function CreateJobWizard({
   currentCoords,
   defaultProfession,
+  editingJob = null,
   inline = false,
   draftKey = 'create_job_wizard_default',
   onClose,
@@ -72,50 +84,118 @@ export function CreateJobWizard({
 }: CreateJobWizardProps) {
   const { locale, t } = useI18n();
   const country = getActiveCountry('AZ');
-  const savedDraft = loadPersistedDraft<PersistedWizardDraft>(draftKey, {});
+  const isEditing = Boolean(editingJob);
+  const savedDraft = isEditing ? {} : loadPersistedDraft<PersistedWizardDraft>(draftKey, {});
 
   const initialProfession =
-    savedDraft.professionId && ALLOWED_CREATE_PROFESSIONS.includes(savedDraft.professionId)
-      ? savedDraft.professionId
-      : ALLOWED_CREATE_PROFESSIONS.includes(defaultProfession)
-        ? defaultProfession
-        : 'electrician';
+    editingJob && ALLOWED_CREATE_PROFESSIONS.includes(editingJob.professionId)
+      ? editingJob.professionId
+      : savedDraft.professionId && ALLOWED_CREATE_PROFESSIONS.includes(savedDraft.professionId)
+        ? savedDraft.professionId
+        : ALLOWED_CREATE_PROFESSIONS.includes(defaultProfession)
+          ? defaultProfession
+          : 'electrician';
 
   const [professionId, setProfessionId] = useState<ProfessionId>(initialProfession);
   const allowedProfessionsList = PROFESSIONS_LIST.filter((p) =>
     ALLOWED_CREATE_PROFESSIONS.includes(p.id)
   );
-  const [title, setTitle] = useState(savedDraft.title ?? '');
-  const [addressNote, setAddressNote] = useState(savedDraft.addressNote ?? '');
-  const [resolvedCoords, setResolvedCoords] = useState<Coordinates>(currentCoords);
-  const [selectedRegionId, setSelectedRegionId] = useState<string>(() => findNearestAzRegion(currentCoords).id);
-  const [sharedCurrentLocation, setSharedCurrentLocation] = useState(false);
-  const [price, setPrice] = useState(savedDraft.price ?? '50');
-  const [priceNegotiable, setPriceNegotiable] = useState(savedDraft.priceNegotiable ?? false);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodId[]>(
-    savedDraft.paymentMethods && savedDraft.paymentMethods.length > 0
-      ? savedDraft.paymentMethods
-      : ['card', 'cash']
+  const [title, setTitle] = useState(editingJob?.title ?? savedDraft.title ?? '');
+  const [addressNote, setAddressNote] = useState(
+    editingJob?.exactAddressNote ?? savedDraft.addressNote ?? ''
   );
-  const [urgent, setUrgent] = useState(savedDraft.urgent ?? false);
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(savedDraft.photoDataUrl);
+  const [resolvedCoords, setResolvedCoords] = useState<Coordinates>(
+    editingJob?.exactCoords ?? savedDraft.resolvedCoords ?? currentCoords
+  );
+  const [selectedRegionId, setSelectedRegionId] = useState<string>(
+    () => findNearestAzRegion(editingJob?.exactCoords ?? savedDraft.resolvedCoords ?? currentCoords).id
+  );
+  const [sharedCurrentLocation, setSharedCurrentLocation] = useState(false);
+  const [price, setPrice] = useState(
+    editingJob
+      ? String(editingJob.price > 0 ? editingJob.price : 50)
+      : savedDraft.price ?? '50'
+  );
+  const [priceNegotiable, setPriceNegotiable] = useState(
+    editingJob ? Boolean(editingJob.priceNegotiable) : savedDraft.priceNegotiable ?? false
+  );
+  const urgent = editingJob ? Boolean(editingJob.urgent) : false;
+  // Only Cash ("Nağd") is auto-selected by default
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodId[]>(
+    editingJob
+      ? editingJob.paymentMethods && editingJob.paymentMethods.length > 0
+        ? editingJob.paymentMethods
+        : [editingJob.paymentMethod]
+      : savedDraft.paymentMethods && savedDraft.paymentMethods.length > 0
+        ? savedDraft.paymentMethods
+        : ['cash']
+  );
+  const [photos, setPhotos] = useState<string[]>(() => {
+    if (editingJob?.photoDataUrls && editingJob.photoDataUrls.length > 0) {
+      return editingJob.photoDataUrls.slice(0, 4);
+    }
+    if (editingJob?.photoDataUrl) return [editingJob.photoDataUrl];
+    if (savedDraft.photoDataUrls && savedDraft.photoDataUrls.length > 0) {
+      return savedDraft.photoDataUrls.slice(0, 4);
+    }
+    if (savedDraft.photoDataUrl) return [savedDraft.photoDataUrl];
+    return [];
+  });
   const [formError, setFormError] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
+    if (isEditing) return;
     savePersistedDraft<PersistedWizardDraft>(draftKey, {
       professionId,
       title,
       addressNote,
+      resolvedCoords,
       price,
       priceNegotiable,
-      paymentMethods,
       urgent,
-      photoDataUrl,
+      paymentMethods,
+      photoDataUrl: photos[0],
+      photoDataUrls: photos,
     });
-  }, [draftKey, professionId, title, addressNote, price, priceNegotiable, paymentMethods, urgent, photoDataUrl]);
+  }, [
+    isEditing,
+    draftKey,
+    professionId,
+    title,
+    addressNote,
+    resolvedCoords,
+    price,
+    priceNegotiable,
+    urgent,
+    paymentMethods,
+    photos,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.__worklifeOnCameraPhoto = (dataUrl: string) => {
+      if (dataUrl && dataUrl.startsWith('data:image/')) {
+        setFormError(null);
+        setPhotos((prev) => [...prev, dataUrl].slice(0, 4));
+      }
+    };
+    return () => {
+      delete window.__worklifeOnCameraPhoto;
+    };
+  }, []);
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+
+  const openCameraCapture = () => {
+    if (photos.length >= 4) return;
+    if (typeof window !== 'undefined' && window.WorkLifeNativeBridge?.openDirectCamera) {
+      window.WorkLifeNativeBridge.openDirectCamera();
+    } else {
+      cameraInputRef.current?.click();
+    }
+  };
 
   const { locating, gpsError, resolveCurrentAddress, cancelPending } =
     useGeolocationAddress(currentCoords);
@@ -133,13 +213,17 @@ export function CreateJobWizard({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (photos.length >= 4) {
+      setFormError('Maksimum 4 şəkil əlavə edə bilərsiniz.');
+      return;
+    }
     setFormError(null);
     const res = await processUploadedImage(file, { maxDimension: 960, quality: 0.78 });
     if (!res.ok || !res.dataUrl) {
       setFormError(res.error || 'Şəkil yüklənə bilmədi.');
       return;
     }
-    setPhotoDataUrl(res.dataUrl);
+    setPhotos((prev) => [...prev, res.dataUrl!].slice(0, 4));
   };
 
   const handleShareCurrentAddress = () => {
@@ -165,20 +249,21 @@ export function CreateJobWizard({
     return {
       professionId,
       title: chosenTitle,
-      exactAddressNote: addressNote.trim() || `Mövcud ünvan (${nearestReg.nameAz}, Azərbaycan)`,
+      exactAddressNote: addressNote.trim() || `${nearestReg.nameAz}, mərkəzi küçə`,
       price: numericPrice,
       priceNegotiable,
-      paymentMethod: paymentMethods[0] ?? 'card',
+      paymentMethod: paymentMethods[0] ?? 'cash',
       paymentMethods,
       urgent,
-      photoDataUrl,
+      photoDataUrl: photos[0],
+      photoDataUrls: photos.length > 0 ? photos : undefined,
     };
   };
 
   const handlePublishConfirm = () => {
     const draft = buildDraft();
     if (!draft) return;
-    clearPersistedDraft(draftKey);
+    if (!isEditing) clearPersistedDraft(draftKey);
     onConfirmAndPublish(draft, resolvedCoords);
   };
 
@@ -264,10 +349,10 @@ export function CreateJobWizard({
           />
         </div>
 
-        {/* 3. Optional Photo Attachment */}
+        {/* 3. Optional Multi-Photo Attachment (up to 4) */}
         <div className="space-y-1.5">
           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-            3. Şəkil əlavə et (istəyə bağlı)
+            3. Şəkil əlavə et (istəyə bağlı · {photos.length}/4)
           </p>
           <input
             ref={cameraInputRef}
@@ -284,36 +369,99 @@ export function CreateJobWizard({
             className="hidden"
             onChange={(e) => void handlePhotoSelected(e)}
           />
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              className="min-h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              data-testid="create-job-camera-btn"
+              disabled={photos.length >= 4}
+              onClick={openCameraCapture}
+              className="flex-1 min-h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 disabled:opacity-50 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5 text-teal-600" />
               <span>Şəkil çək</span>
             </button>
+            {photos.length > 0 && photos.length < 4 && (
+              <button
+                type="button"
+                data-testid="create-job-camera-plus-btn"
+                onClick={openCameraCapture}
+                aria-label="Əlavə şəkil çək"
+                title="Əlavə şəkil çək"
+                className="min-w-9 min-h-9 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white border border-teal-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
+              disabled={photos.length >= 4}
               onClick={() => galleryInputRef.current?.click()}
-              className="min-h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 disabled:opacity-50 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5 text-indigo-500" />
               <span>Qalereyadan seç</span>
             </button>
           </div>
-          {photoDataUrl && (
-            <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-              <img src={photoDataUrl} alt="İş şəkli" className="w-full h-24 object-cover" />
-              <button
-                type="button"
-                aria-label="Şəkli sil"
-                onClick={() => setPhotoDataUrl(undefined)}
-                className="absolute top-1.5 right-1.5 w-8 h-8 rounded-full bg-slate-900/80 text-white flex items-center justify-center cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+          {photos.length > 0 && (
+            <div className="grid grid-cols-2 gap-1.5" data-testid="create-job-photos-grid">
+              {photos.map((url, idx) => (
+                <div
+                  key={`${idx}-${url.slice(0, 20)}`}
+                  className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700"
+                >
+                  <button
+                    type="button"
+                    data-testid={`wizard-photo-preview-btn-${idx}`}
+                    onClick={() => setLightboxIndex(idx)}
+                    aria-label={idx === 0 ? 'İş şəkli böyüt' : `İş şəkli ${idx + 1} böyüt`}
+                    className="block w-full cursor-pointer"
+                  >
+                    <img
+                      src={url}
+                      alt={idx === 0 ? 'İş şəkli' : `İş şəkli ${idx + 1}`}
+                      className="w-full h-24 object-cover"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Şəkli sil"
+                    onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                    className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-slate-900/80 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              {photos.length < 4 && (
+                <button
+                  type="button"
+                  data-testid="create-job-add-more-photo-btn"
+                  onClick={openCameraCapture}
+                  aria-label="Növbəti şəkli çək"
+                  className="h-24 rounded-xl border-2 border-dashed border-teal-400 dark:border-teal-600 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100/70 dark:hover:bg-teal-950/50 text-teal-700 dark:text-teal-300 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-6 h-6" />
+                  <span className="text-[10.5px] font-extrabold">
+                    +{photos.length + 1}-ci şəkil çək
+                  </span>
+                </button>
+              )}
             </div>
+          )}
+
+          {lightboxIndex !== null && (
+            <JobPhotoLightboxModal
+              photos={photos}
+              initialIndex={lightboxIndex}
+              title={title.trim() || 'Elan şəkli'}
+              canAddPhoto
+              maxPhotos={4}
+              onAddPhoto={(dataUrl) =>
+                setPhotos((prev) => (prev.length < 4 ? [...prev, dataUrl] : prev))
+              }
+              onShowError={(err) => setFormError(err)}
+              onClose={() => setLightboxIndex(null)}
+            />
           )}
         </div>
 
@@ -342,7 +490,7 @@ export function CreateJobWizard({
           >
             {AZERBAIJAN_REGIONS.map((reg) => (
               <option key={reg.id} value={reg.id}>
-                {reg.nameAz} ({reg.coords.lat.toFixed(2)}, {reg.coords.lng.toFixed(2)})
+                {reg.nameAz}
               </option>
             ))}
           </select>
@@ -456,6 +604,7 @@ export function CreateJobWizard({
               <button
                 type="button"
                 data-testid="payment-method-card"
+                aria-pressed={paymentMethods.includes('card')}
                 onClick={() => togglePaymentMethod('card')}
                 className={`min-h-9 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 shadow-none cursor-pointer ${
                   paymentMethods.includes('card')
@@ -469,6 +618,7 @@ export function CreateJobWizard({
               <button
                 type="button"
                 data-testid="payment-method-cash"
+                aria-pressed={paymentMethods.includes('cash')}
                 onClick={() => togglePaymentMethod('cash')}
                 className={`min-h-9 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1 shadow-none cursor-pointer ${
                   paymentMethods.includes('cash')
@@ -490,21 +640,14 @@ export function CreateJobWizard({
               <span>{t('emp.morePaymentsSoon')}</span>
             </button>
           </div>
-
-          <label className="flex items-center gap-2 pt-1 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={urgent}
-              onChange={(e) => setUrgent(e.target.checked)}
-              className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-            />
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              {t('emp.urgentLabel')}
-            </span>
-          </label>
         </div>
       </div>
   );
+
+  const wizardTitle = isEditing
+    ? `#${editingJob?.jobNumber} Elanı redaktə et`
+    : t('emp.createTitle');
+  const submitLabel = isEditing ? 'Dəyişiklikləri yadda saxla' : t('emp.confirmAndPublishBtn');
 
   if (inline) {
     return (
@@ -514,7 +657,7 @@ export function CreateJobWizard({
       >
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
           <h3 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
-            {t('emp.createTitle')}
+            {wizardTitle}
           </h3>
           <button
             type="button"
@@ -534,7 +677,7 @@ export function CreateJobWizard({
           onClick={handlePublishConfirm}
           className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold shadow-none cursor-pointer"
         >
-          {t('emp.confirmAndPublishBtn')}
+          {submitLabel}
         </button>
       </div>
     );
@@ -542,7 +685,7 @@ export function CreateJobWizard({
 
   return (
     <ModalSheet
-      title={t('emp.createTitle')}
+      title={wizardTitle}
       closeLabel={t('common.close')}
       onClose={onClose}
       footer={
@@ -552,7 +695,7 @@ export function CreateJobWizard({
           onClick={handlePublishConfirm}
           className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold shadow-none cursor-pointer"
         >
-          {t('emp.confirmAndPublishBtn')}
+          {submitLabel}
         </button>
       }
     >

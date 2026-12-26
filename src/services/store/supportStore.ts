@@ -28,6 +28,49 @@ export interface AppendSupportMediaOptions {
   imageDataUrl?: string;
   audioDataUrl?: string;
   audioDurationSec?: number;
+  ticketId?: string;
+}
+
+export function generateSupportTicketId(): string {
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `WL-${num}`;
+}
+
+export function buildSmartSupportReply(userText: string, fallbackReply: string): {
+  ticketId: string;
+  reply: string;
+} {
+  const ticketId = generateSupportTicketId();
+  const q = userText.toLowerCase();
+
+  if (/(şifrə|sifre|parol|password|giriş|giris|hesab|account)/.test(q)) {
+    return {
+      ticketId,
+      reply: `Müraciət #${ticketId} qeydə alındı. Şifrənizi Profil → "Şifrəni dəyiş" bölməsindən və ya giriş ekranındakı "Şifrəni unutdum?" linki ilə telefon nömrəniz vasitəsilə yeniləyə bilərsiniz.`,
+    };
+  }
+  if (/(ödəniş|odenis|balans|pul|kart|m10|escrow|komissiya|payment|wallet)/.test(q)) {
+    return {
+      ticketId,
+      reply: `Müraciət #${ticketId} qeydə alındı. Kart ödənişləri Escrow hesabında qorunur və yalnız 4 rəqəmli təhvil PIN-i təsdiqləndikdə ustanın balansına köçürülür. Balans əməliyyatlarını Ödənişlər bölməsindən izləyə bilərsiniz.`,
+    };
+  }
+  if (/(kuryer|çatdırılma|catdirilma|delivery|qr|barkod|market|mağaza|magaza)/.test(q)) {
+    return {
+      ticketId,
+      reply: `Müraciət #${ticketId} qeydə alındı. Market sifarişlərində kuryer təhvili QR kod skanı ilə təsdiqlənir. Sifariş statusunu Market → Kuryerlər və ya Profil bölməsindən canlı izləyə bilərsiniz.`,
+    };
+  }
+  if (/(xəritə|xerite|gps|ünvan|unvan|konum|location|map)/.test(q)) {
+    return {
+      ticketId,
+      reply: `Müraciət #${ticketId} qeydə alındı. Dəqiq ünvan üçün telefonun GPS icazəsini aktiv edin və ya xəritədəki "Xəritədən seç" / rayon seçimi funksiyasından istifadə edin.`,
+    };
+  }
+  return {
+    ticketId,
+    reply: `Müraciət #${ticketId} · ${fallbackReply}`,
+  };
 }
 
 export function appendSupportMessage(
@@ -58,6 +101,7 @@ export function appendSupportMessage(
     imageDataUrl: hasImage ? media?.imageDataUrl : undefined,
     audioDataUrl: hasAudio ? media?.audioDataUrl : undefined,
     audioDurationSec: hasAudio ? Math.max(1, media?.audioDurationSec ?? 3) : undefined,
+    ticketId: media?.ticketId,
   };
   const updated = [...loadSupportMessages(), next].slice(-50);
   storageSet(SUPPORT_CHAT_KEY, updated);
