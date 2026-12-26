@@ -340,10 +340,15 @@ export function NotificationsModule({
   };
 
   return (
-    <div className="p-4 lg:p-6 lg:max-w-6xl lg:mx-auto space-y-3">
+    <div className="p-4 lg:p-7 xl:p-8 lg:max-w-6xl lg:mx-auto space-y-3 lg:space-y-4">
+      <div className="hidden lg:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <span>{locale === 'en' ? 'Home' : locale === 'ru' ? 'Главная' : locale === 'tr' ? 'Ana sayfa' : 'Əsas səhifə'}</span>
+        <span className="text-slate-400 dark:text-slate-600">/</span>
+        <span className="text-slate-700 dark:text-slate-200">{t('nav.notifications')}</span>
+      </div>
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-400/35 flex items-center justify-center shrink-0">
             <Bell className="w-4.5 h-4.5" />
           </div>
           <div className="min-w-0">

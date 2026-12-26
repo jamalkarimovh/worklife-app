@@ -393,9 +393,9 @@ export function MessagesHubView({
     return (
       <div
         data-testid="whatsapp-chat-room"
-        className="flex flex-col min-h-[calc(100dvh-7.5rem)] lg:max-w-5xl lg:mx-auto lg:my-4 lg:rounded-2xl lg:border lg:border-slate-200 dark:lg:border-white/10 lg:overflow-hidden bg-slate-50 dark:bg-[#0B1120]"
+        className="flex flex-col min-h-[calc(100dvh-7.5rem)] lg:max-w-5xl lg:mx-auto lg:my-4 lg:rounded-2xl lg:border lg:border-slate-200 dark:lg:border-slate-800 lg:overflow-hidden bg-slate-50 dark:bg-[#0D1523]"
       >
-        <div className="sticky top-0 z-10 px-3 py-2.5 bg-white dark:bg-[#1E293B] border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+        <div className="sticky top-0 z-10 px-3 py-2.5 bg-white dark:bg-[#111A2B] border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
           <button
             type="button"
             data-testid="messages-back-to-list-btn"
@@ -525,10 +525,15 @@ export function MessagesHubView({
   }
 
   return (
-    <div data-testid="messages-hub-view" className="p-4 lg:p-6 lg:max-w-6xl lg:mx-auto space-y-3">
+    <div data-testid="messages-hub-view" className="p-4 lg:p-7 xl:p-8 lg:max-w-6xl lg:mx-auto space-y-3 lg:space-y-4">
+      <div className="hidden lg:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <span>{locale === 'en' ? 'Home' : locale === 'ru' ? 'Главная' : locale === 'tr' ? 'Ana sayfa' : 'Əsas səhifə'}</span>
+        <span className="text-slate-400 dark:text-slate-600">/</span>
+        <span className="text-slate-700 dark:text-slate-200">{headingLabel}</span>
+      </div>
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-400/35 flex items-center justify-center shrink-0">
             <MessageCircle className="w-4.5 h-4.5" />
           </div>
           <div className="min-w-0">

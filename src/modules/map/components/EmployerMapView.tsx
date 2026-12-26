@@ -50,6 +50,7 @@ interface EmployerMapViewProps {
   showMap?: boolean;
   showOperations?: boolean;
   isDesktopSplit?: boolean;
+  nearbyWorkersCount?: number;
   focusedJobId?: string | null;
   onFocusJobOnMap?: (job: JobListing) => void;
   onOpenMapTab?: () => void;
@@ -88,6 +89,7 @@ export function EmployerMapView({
   showMap = true,
   showOperations = true,
   isDesktopSplit = false,
+  nearbyWorkersCount = 0,
   focusedJobId = null,
   onFocusJobOnMap,
   onOpenMapTab,
@@ -117,15 +119,23 @@ export function EmployerMapView({
 
   return (
     <div
-      data-testid={isDesktopSplit ? 'desktop-map-split-view' : undefined}
+      data-testid={
+        isDesktopSplit
+          ? 'desktop-map-split-view'
+          : !showMap && showOperations
+            ? 'desktop-operations-standalone'
+            : undefined
+      }
       className={
         isDesktopSplit
-          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,1fr)] gap-4 p-4 lg:h-[calc(100dvh-4.25rem)] lg:overflow-hidden'
-          : 'space-y-3 pb-4'
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(420px,1fr)] gap-0 lg:h-[calc(100dvh-4rem)] lg:overflow-hidden'
+          : !showMap && showOperations
+            ? 'space-y-4 pb-8 lg:max-w-5xl lg:mx-auto lg:p-6'
+            : 'space-y-3 pb-4'
       }
     >
-      <div className={isDesktopSplit ? 'flex flex-col gap-2.5 lg:h-full lg:min-h-0' : 'space-y-3'}>
-      <div data-testid="employer-map-top-slot" className={isDesktopSplit ? 'min-h-1' : 'mx-3 min-h-2'} />
+      <div className={isDesktopSplit ? 'flex flex-col lg:h-full lg:min-h-0' : showMap ? 'space-y-3' : 'hidden'}>
+      <div data-testid="employer-map-top-slot" className={isDesktopSplit ? 'hidden' : 'mx-3 min-h-2'} />
 
       {pickingBoltLocation && pendingDraft && (
         <div
@@ -168,7 +178,7 @@ export function EmployerMapView({
       <div className={showMap ? (isDesktopSplit ? 'flex-1 min-h-[480px] lg:min-h-0' : 'block') : 'hidden'}>{renderMapCanvas()}</div>
       </div>
 
-      <div className={isDesktopSplit ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto wl-desktop-scroll pr-1 space-y-3' : 'space-y-3'}>
+      <div className={isDesktopSplit ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto wl-desktop-scroll bg-slate-50/70 dark:bg-[#0D1523]/85 lg:border-l lg:border-slate-200 dark:lg:border-slate-800/80 lg:py-4 lg:px-1 space-y-3' : 'space-y-3'}>
 
       {!showOperations && onOpenOperationsTab && (
         <div className="px-3">
@@ -189,19 +199,31 @@ export function EmployerMapView({
       {showOperations && (
         <>
           {!showMap && onOpenMapTab && (
-            <div className="px-3 pt-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                Əməliyyatlar · İşsahibi
-              </span>
-              <button
-                type="button"
-                data-testid="operations-open-map-btn"
-                onClick={onOpenMapTab}
-                className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <MapPin className="w-3.5 h-3.5 text-teal-600" />
-                <span>Xəritəyə bax</span>
-              </button>
+            <div className="px-3 pt-2 flex flex-col gap-2">
+              <div className="hidden lg:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <span>Əsas səhifə</span>
+                <span className="text-slate-400 dark:text-slate-600">/</span>
+                <span className="text-slate-700 dark:text-slate-200">Əməliyyatlar</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="font-display text-xs lg:text-2xl font-extrabold text-slate-900 dark:text-white block truncate">
+                    Əməliyyatlar · İşsahibi
+                  </span>
+                  <span className="hidden lg:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Elanlar, rezervasiyalar və aktiv əməliyyatların xəritəsiz idarəetmə paneli.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="operations-open-map-btn"
+                  onClick={onOpenMapTab}
+                  className="min-h-9 px-3.5 rounded-xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-700 hover:border-teal-500/60 text-slate-700 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-teal-500" />
+                  <span>Xəritəyə bax</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -232,6 +254,8 @@ export function EmployerMapView({
           currentCoords={userPos}
           selectedProfession={selectedProfession}
           focusedJobId={focusedJobId}
+          isDesktopSplit={isDesktopSplit}
+          nearbyWorkersCount={nearbyWorkersCount}
           onFocusJobOnMap={onFocusJobOnMap}
           onSelectProfession={onSelectProfession}
           onCreateNewClick={onOpenCreateJobInMenu ?? onOpenCreateWizard}

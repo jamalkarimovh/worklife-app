@@ -13,6 +13,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Search,
   Sun,
 } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
@@ -43,6 +44,9 @@ interface MapCanvasProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onRecenter: () => void;
+  statusSummary?: string;
+  mapSearchQuery?: string;
+  onChangeMapSearchQuery?: (q: string) => void;
 }
 
 export function MapCanvas({
@@ -69,6 +73,9 @@ export function MapCanvas({
   onZoomIn,
   onZoomOut,
   onRecenter,
+  statusSummary,
+  mapSearchQuery = '',
+  onChangeMapSearchQuery,
 }: MapCanvasProps) {
   const { t, locale } = useI18n();
   void _externalNavTarget;
@@ -191,7 +198,7 @@ export function MapCanvas({
         isFullscreen
           ? 'fixed inset-0 z-[950] h-[100dvh] w-full rounded-none border-0'
           : splitMode
-            ? 'relative isolate z-0 mx-0 h-full min-h-[520px] w-full rounded-2xl border border-[#27272A]'
+            ? 'relative isolate z-0 mx-0 h-full min-h-[520px] w-full rounded-none lg:rounded-none border-0'
             : tallMode
               ? 'relative isolate z-0 mx-3 h-[clamp(360px,calc(100dvh-15rem),640px)] rounded-2xl border border-[#27272A]'
               : 'relative isolate z-0 mx-3 h-[clamp(240px,36dvh,360px)] rounded-2xl border border-[#27272A]'
@@ -218,19 +225,50 @@ export function MapCanvas({
             data-testid="map-fullscreen-toggle"
             onClick={onToggleFullscreen}
             aria-label={fullscreenLabel}
-            className={`min-h-9 px-3 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-md cursor-pointer transition-colors ${
+            className={`min-h-9 px-3 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1.5 backdrop-blur-md cursor-pointer transition-colors ${
               isFullscreen
                 ? 'bg-rose-600 hover:bg-rose-700 border-rose-500 text-white'
-                : 'bg-[#18181B]/95 border-[#27272A] text-[#F8FAFC] hover:border-[#F59E0B]'
+                : 'bg-[#0E1624]/90 border-slate-700/80 text-slate-100 hover:border-teal-400/70'
             }`}
           >
             {isFullscreen ? (
               <Minimize2 className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <Maximize2 className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+              <Maximize2 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
             )}
             <span>{fullscreenLabel}</span>
           </button>
+        </div>
+      )}
+
+      {/* Floating Desktop Map Search Pill */}
+      {splitMode && onChangeMapSearchQuery && !pickingBoltLocation && (
+        <div
+          data-map-control="true"
+          className="hidden md:flex items-center absolute left-1/2 -translate-x-1/2 top-14 lg:top-14 z-[800] w-[min(360px,calc(100%-9rem))]"
+        >
+          <div className="relative w-full">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              data-testid="map-floating-search-input"
+              value={mapSearchQuery}
+              onChange={(e) => onChangeMapSearchQuery(e.target.value)}
+              placeholder={
+                locale === 'en'
+                  ? 'Search address or worker...'
+                  : locale === 'ru'
+                    ? 'Поиск адреса или мастера...'
+                    : locale === 'tr'
+                      ? 'Adres veya usta ara...'
+                      : 'Ünvan və ya usta axtar...'
+              }
+              className="w-full h-9 pl-8 pr-10 rounded-xl bg-[#0E1624]/88 backdrop-blur-md border border-slate-700/80 text-xs font-semibold text-slate-100 placeholder:text-slate-400 focus:border-teal-400/80"
+            />
+            <span className="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-[9.5px] font-mono text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
+              ⌘K
+            </span>
+          </div>
         </div>
       )}
 
@@ -239,7 +277,7 @@ export function MapCanvas({
         <div
           data-map-control="true"
           data-testid="map-engine-switcher"
-          className="absolute right-2.5 top-2.5 z-[800] inline-flex items-center rounded-full bg-[#18181B]/95 border border-[#27272A] p-0.5 shadow-md"
+          className="absolute right-2.5 top-2.5 z-[800] inline-flex items-center rounded-full bg-[#0E1624]/90 backdrop-blur-md border border-slate-700/80 p-0.5"
         >
           <button
             type="button"
@@ -272,7 +310,7 @@ export function MapCanvas({
 
       <div
         data-map-control="true"
-        className="absolute left-2.5 bottom-2.5 z-[800] flex flex-col items-start gap-1.5"
+        className={`absolute left-2.5 ${splitMode && statusSummary && !pickingBoltLocation ? 'bottom-12' : 'bottom-2.5'} z-[800] flex flex-col items-start gap-1.5`}
       >
         {showLegend && (
           <div
@@ -345,7 +383,10 @@ export function MapCanvas({
         </div>
       )}
 
-      <div data-map-control="true" className="absolute right-2.5 bottom-2.5 z-[800] flex flex-col items-end gap-1.5">
+      <div
+        data-map-control="true"
+        className={`absolute right-2.5 ${splitMode && statusSummary && !pickingBoltLocation ? 'bottom-12' : 'bottom-2.5'} z-[800] flex flex-col items-end gap-1.5`}
+      >
         {showThemePopover && onSelectMapTheme && (
           <div
             data-testid="map-theme-popover"
@@ -476,6 +517,17 @@ export function MapCanvas({
           <Crosshair className="w-4 h-4" />
         </button>
       </div>
+
+      {splitMode && statusSummary && !pickingBoltLocation && (
+        <div
+          data-map-control="true"
+          data-testid="map-status-strip"
+          className="hidden md:flex items-center justify-center gap-2 absolute left-2.5 right-2.5 bottom-2.5 z-[790] h-8 px-3 rounded-xl bg-[#0E1624]/88 backdrop-blur-md border border-slate-700/75 text-[11px] font-semibold text-slate-200 pointer-events-none"
+        >
+          <MapPin className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+          <span className="truncate">{statusSummary}</span>
+        </div>
+      )}
     </div>
   );
 }

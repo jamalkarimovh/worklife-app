@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { QrScannerModal } from '../../components/ui/QrTools.tsx';
+import { MenuBlueprintArt } from '../../components/desktop/DesktopCardIllustrations.tsx';
 import { getActiveCountry, type Coordinates, type PortalId } from '../../core/countryConfig.ts';
 import { usePersistedState } from '../../core/draftPersistence.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
@@ -2180,12 +2181,17 @@ export function MenuScreen({
     .sort((a, b) => a.distKm - b.distKm);
 
   return (
-    <div className="p-4 space-y-4">
-      <div className="space-y-1">
-        <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
+    <div className="p-4 lg:p-7 xl:p-8 space-y-4 lg:space-y-5">
+      <div className="space-y-1.5">
+        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+          <span>{locale === 'en' ? 'Home' : locale === 'ru' ? 'Главная' : locale === 'tr' ? 'Ana sayfa' : 'Əsas səhifə'}</span>
+          <span className="text-slate-400 dark:text-slate-600">/</span>
+          <span className="text-slate-700 dark:text-slate-200">{t('menu.heading')}</span>
+        </div>
+        <h1 className="font-display text-lg lg:text-[26px] font-extrabold tracking-tight text-slate-900 dark:text-white">
           {t('menu.heading')}
         </h1>
-        <p className="text-xs text-slate-600 dark:text-slate-400">{t('menu.subheading')}</p>
+        <p className="text-xs lg:text-sm text-slate-600 dark:text-slate-400">{t('menu.subheading')}</p>
       </div>
 
       {activePortal === 'worker' && approvedMarketJob && nearbyMarkets.length > 0 && (
@@ -2302,34 +2308,47 @@ export function MenuScreen({
         </div>
       )}
 
-      <div data-wl-zone={`app:menu_hub_${activePortal}`} className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:gap-4">
+      <div data-wl-zone={`app:menu_hub_${activePortal}`} className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4">
         {activePortal === 'employer' && (
           <>
             <button
               type="button"
               data-testid="menu-employer-published-jobs-card"
               onClick={() => onChangeSubView('published_jobs')}
-              className="w-full text-left p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/30 border-2 border-emerald-300 dark:border-emerald-700 hover:border-emerald-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
+              className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-emerald-50/90 dark:bg-[#0F1E25] dark:bg-gradient-to-br dark:from-emerald-950/55 dark:via-[#0F2024] dark:to-[#0F1926] border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-emerald-700 text-white border-emerald-600 flex items-center justify-center shrink-0">
+              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+                <MenuBlueprintArt kind="published" />
+              </div>
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-emerald-500/15 text-emerald-700 border-emerald-400/50 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/40 flex items-center justify-center shrink-0">
                   <BriefcaseBusiness className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                       {t('menu.publishedJobsCard')}
                     </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-600/20 dark:bg-emerald-500/25 border border-emerald-500/40 text-emerald-800 dark:text-emerald-200 text-[10.5px] font-black">
                       {employerOpenJobs.length}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85 leading-relaxed">
                     {t('menu.publishedJobsDesc')}
                   </p>
+                  <div className="hidden md:flex flex-wrap gap-1.5 pt-0.5">
+                    <span className="px-2 py-0.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200 text-[10px] font-bold">
+                      Yeni elan
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200 text-[10px] font-bold">
+                      Aktiv status
+                    </span>
+                  </div>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+              <span className="relative z-10 w-8 h-8 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                <ArrowRight className="w-4 h-4" />
+              </span>
             </button>
 
             <button
@@ -2339,29 +2358,42 @@ export function MenuScreen({
                 onClearFocusedJobId?.();
                 onChangeSubView('in_progress_jobs');
               }}
-              className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
+              className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+                <MenuBlueprintArt kind="in_progress" />
+              </div>
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-amber-500/15 text-amber-700 border-amber-400/50 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/40 flex items-center justify-center shrink-0">
                   <BriefcaseBusiness className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                       {t('menu.inProgressJobsCard')}
                     </h2>
                     {employerInProgressJobs.length > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/45 text-amber-800 dark:text-amber-200 text-[10.5px] font-black">
                         {employerInProgressJobs.length} · {t('emp.jobInProgressBtn')}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85 leading-relaxed">
                     {t('menu.inProgressJobsDesc')}
                   </p>
+                  <div className="hidden md:flex flex-wrap gap-1.5 pt-0.5">
+                    <span className="px-2 py-0.5 rounded-full border border-amber-400/35 bg-amber-500/10 text-amber-700 dark:text-amber-200 text-[10px] font-bold">
+                      Usta ilə əlaqə
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full border border-amber-400/35 bg-amber-500/10 text-amber-700 dark:text-amber-200 text-[10px] font-bold">
+                      PIN nəzarəti
+                    </span>
+                  </div>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+              <span className="relative z-10 w-8 h-8 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <ArrowRight className="w-4 h-4" />
+              </span>
             </button>
           </>
         )}
@@ -2372,27 +2404,32 @@ export function MenuScreen({
               type="button"
               data-testid="menu-worker-published-jobs-card"
               onClick={() => onChangeSubView('published_jobs')}
-              className="w-full text-left p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/30 border-2 border-emerald-300 dark:border-emerald-700 hover:border-emerald-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
+              className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-emerald-50/90 dark:bg-[#0F1E25] dark:bg-gradient-to-br dark:from-emerald-950/55 dark:via-[#0F2024] dark:to-[#0F1926] border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-emerald-700 text-white border-emerald-600 flex items-center justify-center shrink-0">
+              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+                <MenuBlueprintArt kind="published" />
+              </div>
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-emerald-500/15 text-emerald-700 border-emerald-400/50 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/40 flex items-center justify-center shrink-0">
                   <BriefcaseBusiness className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                       {publishedAdsLabel}
                     </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-600/20 dark:bg-emerald-500/25 border border-emerald-500/40 text-emerald-800 dark:text-emerald-200 text-[10.5px] font-black">
                       {workerOpenJobs.length}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85">
                     Paylaşılan açıq iş elanlarına baxın
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+              <span className="relative z-10 w-8 h-8 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                <ArrowRight className="w-4 h-4" />
+              </span>
             </button>
 
             <button
@@ -2402,27 +2439,32 @@ export function MenuScreen({
                 onClearFocusedJobId?.();
                 onChangeSubView('in_progress_jobs');
               }}
-              className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
+              className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+                <MenuBlueprintArt kind="in_progress" />
+              </div>
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-amber-500/15 text-amber-700 border-amber-400/50 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/40 flex items-center justify-center shrink-0">
                   <Wrench className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                       {inProgressLabel}
                     </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/45 text-amber-800 dark:text-amber-200 text-[10.5px] font-black">
                       {workerTotalActiveCount}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85">
                     Hazırda icra etdiyiniz işlər və sifarişlər
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+              <span className="relative z-10 w-8 h-8 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <ArrowRight className="w-4 h-4" />
+              </span>
             </button>
           </>
         )}
@@ -2435,27 +2477,32 @@ export function MenuScreen({
               onClearFocusedJobId?.();
               onChangeSubView('in_progress_jobs');
             }}
-            className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 shadow-none cursor-pointer"
+            className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
           >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+            <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <MenuBlueprintArt kind="in_progress" />
+            </div>
+            <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+              <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-amber-500/15 text-amber-700 border-amber-400/50 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/40 flex items-center justify-center shrink-0">
                 <Package className="w-5 h-5" />
               </div>
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                     {inProgressLabel}
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/45 text-amber-800 dark:text-amber-200 text-[10.5px] font-black">
                     {marketInProgressCount}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85">
                   Aktiv sifarişlər və kuryer çağırışları
                 </p>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+            <span className="relative z-10 w-8 h-8 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <ArrowRight className="w-4 h-4" />
+            </span>
           </button>
         )}
 
@@ -2744,49 +2791,59 @@ export function MenuScreen({
               type="button"
               data-testid="menu-market-personal-couriers-card"
               onClick={() => onChangeSubView('personal_couriers')}
-              className="w-full text-left p-4 rounded-2xl bg-sky-50/90 dark:bg-sky-950/30 border-2 border-sky-300 dark:border-sky-700 hover:border-sky-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+              className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-sky-50/90 dark:bg-[#0F1B2B] dark:bg-gradient-to-br dark:from-sky-950/50 dark:via-[#0F1B2B] dark:to-[#101827] border border-sky-300/90 dark:border-sky-500/45 hover:border-sky-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-sky-600 text-white border-sky-500 flex items-center justify-center shrink-0">
+              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+                <MenuBlueprintArt kind="couriers" />
+              </div>
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-sky-500/15 text-sky-700 border-sky-400/50 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-400/40 flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                    <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                       {t('mkt.personalCouriersTitle')}
                     </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/45 text-sky-800 dark:text-sky-200 text-[10.5px] font-black">
                       {personalCouriers.length}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85">
                     {t('mkt.personalCouriersDesc')}
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-sky-700 dark:text-sky-300 shrink-0" />
+              <span className="relative z-10 w-8 h-8 rounded-full border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+                <ArrowRight className="w-4 h-4" />
+              </span>
             </button>
 
             <button
               type="button"
               data-testid="menu-market-archive-card"
               onClick={() => onChangeSubView('market_archive')}
-              className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+              className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+                <MenuBlueprintArt kind="archive" />
+              </div>
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-amber-500/15 text-amber-700 border-amber-400/50 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/40 flex items-center justify-center shrink-0">
                   <Archive className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
-                  <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                     Tarixçə / Arxiv (Yalnız Market)
                   </h2>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85">
                     Sifarişlər, göndərilən mallar, kuryerlər, ustalar və tarix/saat filtri.
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+              <span className="relative z-10 w-8 h-8 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <ArrowRight className="w-4 h-4" />
+              </span>
             </button>
           </>
         )}
@@ -2830,27 +2887,40 @@ export function MenuScreen({
           type="button"
           data-testid="menu-reviews-card"
           onClick={() => onChangeSubView('reviews')}
-          className="w-full text-left p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border-2 border-amber-300 dark:border-amber-700 hover:border-amber-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+          className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-orange-50/90 dark:bg-[#1C1615] dark:bg-gradient-to-br dark:from-orange-950/45 dark:via-[#1D1615] dark:to-[#111926] border border-orange-300/90 dark:border-orange-500/45 hover:border-orange-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
         >
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl border bg-amber-500 text-slate-950 border-amber-400 flex items-center justify-center shrink-0">
+          <div className="hidden md:block absolute right-10 bottom-0 z-0">
+            <MenuBlueprintArt kind="reviews" />
+          </div>
+          <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-orange-500/15 text-orange-700 border-orange-400/50 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-400/40 flex items-center justify-center shrink-0">
               <MessageSquareQuote className="w-5 h-5" />
             </div>
-            <div className="min-w-0 space-y-0.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                   Rəylər
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                <span className="px-2 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/45 text-orange-800 dark:text-orange-200 text-[10.5px] font-black">
                   {totalReviewsCount}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85 leading-relaxed">
                 Bütün ustalar haqqında iş sahiblərinin yazdığı rəylərə baxın
               </p>
+              <div className="hidden md:flex flex-wrap gap-1.5 pt-0.5">
+                <span className="px-2 py-0.5 rounded-full border border-orange-400/35 bg-orange-500/10 text-orange-700 dark:text-orange-200 text-[10px] font-bold">
+                  Reytinqlər
+                </span>
+                <span className="px-2 py-0.5 rounded-full border border-orange-400/35 bg-orange-500/10 text-orange-700 dark:text-orange-200 text-[10px] font-bold">
+                  Usta rəyləri
+                </span>
+              </div>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+          <span className="relative z-10 w-8 h-8 rounded-full border border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300 flex items-center justify-center shrink-0">
+            <ArrowRight className="w-4 h-4" />
+          </span>
         </button>
 
         {/* Dedicated History Section Card for Worker & Employer (Market has Tarixçə / Arxiv above) */}
@@ -2859,29 +2929,42 @@ export function MenuScreen({
             type="button"
             data-testid="menu-history-card"
             onClick={() => onChangeSubView('history')}
-            className="w-full text-left p-4 rounded-2xl bg-teal-50/90 dark:bg-teal-950/30 border-2 border-teal-300 dark:border-teal-700 hover:border-teal-500 transition-all flex items-center justify-between gap-3 cursor-pointer"
+            className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-sky-50/90 dark:bg-[#0F1B2B] dark:bg-gradient-to-br dark:from-sky-950/50 dark:via-[#0F1B2B] dark:to-[#101827] border border-sky-300/90 dark:border-sky-500/45 hover:border-sky-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
           >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl border bg-teal-600 text-white border-teal-500 flex items-center justify-center shrink-0">
+            <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <MenuBlueprintArt kind="history" />
+            </div>
+            <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+              <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-sky-500/15 text-sky-700 border-sky-400/50 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-400/40 flex items-center justify-center shrink-0">
                 <History className="w-5 h-5" />
               </div>
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="font-display text-sm font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="font-display text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">
                     Tarixçə
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/45 text-sky-800 dark:text-sky-200 text-[10.5px] font-black">
                     {portalHistoryCount}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-300/85 leading-relaxed">
                   {activePortal === 'worker'
                     ? 'Tamamlanmış işlər və təhvil alınmış material sifarişləri'
                     : 'Tamamlanmış iş elanlarınızın tarixçəsi'}
                 </p>
+                <div className="hidden md:flex flex-wrap gap-1.5 pt-0.5">
+                  <span className="px-2 py-0.5 rounded-full border border-sky-400/35 bg-sky-500/10 text-sky-700 dark:text-sky-200 text-[10px] font-bold">
+                    Arxiv
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full border border-sky-400/35 bg-sky-500/10 text-sky-700 dark:text-sky-200 text-[10px] font-bold">
+                    Bitmiş işlər
+                  </span>
+                </div>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-teal-700 dark:text-teal-300 shrink-0" />
+            <span className="relative z-10 w-8 h-8 rounded-full border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+              <ArrowRight className="w-4 h-4" />
+            </span>
           </button>
         )}
 
@@ -2938,45 +3021,54 @@ export function MenuScreen({
                 }
                 onChangeSubView(c.id);
               }}
-              className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
+              className={`relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl border transition-[border-color] flex items-center justify-between gap-3 cursor-pointer ${
                 isCompanyDeactivated
-                  ? 'bg-slate-100/80 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 opacity-80'
-                  : 'bg-white dark:bg-[#1E293B] border-slate-200/90 dark:border-slate-800 hover:border-teal-400'
+                  ? 'bg-indigo-50/40 dark:bg-[#12192B] dark:bg-gradient-to-br dark:from-indigo-950/40 dark:via-[#12192B] dark:to-[#101827] border-indigo-200/80 dark:border-indigo-500/30 opacity-95'
+                  : 'bg-white dark:bg-[#111A2B] border-slate-200/90 dark:border-slate-800/90 hover:border-teal-400/70'
               }`}
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${c.tone}`}>
-                  <Icon className="w-5 h-5" />
+              {isCompanyDeactivated && (
+                <div className="hidden md:block absolute right-4 bottom-0 z-0">
+                  <MenuBlueprintArt kind="company" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
+              )}
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className={`w-10 h-10 md:w-11 md:h-11 rounded-xl border flex items-center justify-center shrink-0 ${
+                  isCompanyDeactivated
+                    ? 'bg-indigo-500/15 text-indigo-600 border-indigo-300/60 dark:text-indigo-300 dark:border-indigo-400/35'
+                    : c.tone
+                }`}>
+                  {isCompanyDeactivated ? <Lock className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
+                </div>
+                <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                    <h2 className="font-display text-sm md:text-[15px] font-bold text-slate-900 dark:text-white">
                       {c.title}
                     </h2>
-                    {isCompanyDeactivated && (
-                      <span
-                        data-testid="menu-company-coming-soon-badge"
-                        className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1"
-                      >
-                        <Lock className="w-2.5 h-2.5" />
-                        <span>{t('company.comingSoonBadge')}</span>
-                      </span>
-                    )}
                     {!isCompanyDeactivated && c.badge !== undefined && c.badge > 0 && (
                       <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold">
                         {c.badge}
                       </span>
                     )}
                   </div>
+                  {isCompanyDeactivated && (
+                    <span
+                      data-testid="menu-company-coming-soon-badge"
+                      className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-300/70 dark:border-amber-500/35 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1"
+                    >
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>{t('company.comingSoonBadge')}</span>
+                    </span>
+                  )}
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     {isCompanyDeactivated ? t('company.menuSoonDesc') : c.desc}
                   </p>
                 </div>
               </div>
               {isCompanyDeactivated ? (
-                <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+                <Lock className="relative z-10 w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               ) : (
-                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                <ArrowRight className="relative z-10 w-4 h-4 text-slate-400 shrink-0" />
               )}
             </button>
           );
@@ -2987,28 +3079,31 @@ export function MenuScreen({
             type="button"
             disabled
             data-testid="menu-employer-professions-disabled"
-            className="w-full text-left p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 opacity-80 flex items-center justify-between gap-3 shadow-none cursor-not-allowed"
+            className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-slate-100/80 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 opacity-90 flex items-center justify-between gap-3 shadow-none cursor-not-allowed"
           >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
+            <div className="hidden md:block absolute right-4 bottom-0 z-0">
+              <MenuBlueprintArt kind="professions" />
+            </div>
+            <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+              <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800/90 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
                 <Wrench className="w-5 h-5" />
               </div>
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
+                  <h2 className="font-display text-sm md:text-[15px] font-bold text-slate-800 dark:text-slate-100">
                     {t('menu.professionsCard')}
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
-                    <Lock className="w-2.5 h-2.5" />
-                    <span>{t('company.comingSoonBadge')}</span>
-                  </span>
                 </div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-300/70 dark:border-amber-500/35 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
+                  <Lock className="w-2.5 h-2.5" />
+                  <span>{t('company.comingSoonBadge')}</span>
+                </span>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {t('emp.professionsComingSoonDesc')}
                 </p>
               </div>
             </div>
-            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+            <Lock className="relative z-10 w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
           </button>
         )}
 
@@ -3019,28 +3114,31 @@ export function MenuScreen({
           aria-disabled="true"
           data-locked="true"
           data-testid="menu-receipts-invoices-card"
-          className="w-full text-left p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 opacity-80 flex items-center justify-between gap-3 cursor-not-allowed"
+          className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-slate-100/80 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 opacity-90 flex items-center justify-between gap-3 cursor-not-allowed"
         >
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
+          <div className="hidden md:block absolute right-4 bottom-0 z-0">
+            <MenuBlueprintArt kind="receipts" />
+          </div>
+          <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl border bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800/90 dark:text-slate-400 dark:border-slate-700 flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
-            <div className="min-w-0 space-y-0.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
+                <h2 className="font-display text-sm md:text-[15px] font-bold text-slate-800 dark:text-slate-100">
                   Qaimə və Çeklər
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
-                  <Lock className="w-2.5 h-2.5" />
-                  <span>{comingSoonText}</span>
-                </span>
               </div>
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-300/70 dark:border-amber-500/35 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
+                <Lock className="w-2.5 h-2.5" />
+                <span>{comingSoonText}</span>
+              </span>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                 {receiptsLockedDesc}
               </p>
             </div>
           </div>
-          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+          <Lock className="relative z-10 w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
         </button>
       </div>
 

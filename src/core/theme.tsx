@@ -215,6 +215,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (cfg.updatedAtIso !== DEFAULT_ADMIN_CONFIG.updatedAtIso) {
       return getAdminAppThemeDef(cfg.activeAppTheme).baseMode;
     }
+    if (typeof window !== 'undefined') {
+      const isNative = Boolean(
+        (window as unknown as { WorkLifeNativeBridge?: unknown }).WorkLifeNativeBridge
+      );
+      if (!isNative && window.innerWidth >= 1024) {
+        return 'dark';
+      }
+    }
     return 'light';
   });
 

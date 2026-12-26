@@ -657,10 +657,10 @@ export function WebLandingPage({
   return (
     <div
       data-testid="web-landing-page"
-      className="min-h-screen w-full bg-[#F8FAFC] dark:bg-[#071529] text-slate-900 dark:text-slate-100 wl-desktop-shell overflow-x-hidden"
+      className="min-h-screen w-full bg-[#F8FAFC] dark:bg-[#09111E] text-slate-900 dark:text-slate-100 wl-desktop-shell wl-desktop-blueprint-bg overflow-x-hidden"
     >
       {/* Sticky Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0B1F3A]/95 backdrop-blur-md border-b border-slate-200 dark:border-white/10">
+      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0D1523]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <a href="#top" className="flex items-center gap-2.5 shrink-0 no-underline">
             <WorkLifeLogo69 className="w-9 h-9" />
@@ -698,7 +698,7 @@ export function WebLandingPage({
           <div className="flex items-center gap-2 shrink-0">
             <div
               data-testid="landing-lang-switcher"
-              className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#071529] p-0.5"
+              className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0D1523] p-0.5"
             >
               {LANGS.map((code) => (
                 <button
@@ -721,7 +721,7 @@ export function WebLandingPage({
               data-testid="landing-theme-btn"
               onClick={toggleTheme}
               aria-label="Tema"
-              className="w-9 h-9 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#071529] text-slate-700 dark:text-amber-300 flex items-center justify-center cursor-pointer hover:bg-slate-50 dark:hover:bg-white/10"
+              className="w-9 h-9 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D1523] text-slate-700 dark:text-amber-300 flex items-center justify-center cursor-pointer hover:bg-slate-50 dark:hover:bg-white/10"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -910,8 +910,8 @@ export function WebLandingPage({
                 aria-disabled={isLocked ? 'true' : undefined}
                 className={`rounded-2xl border p-6 flex flex-col justify-between gap-4 ${
                   isLocked
-                    ? 'bg-slate-100/90 dark:bg-[#0B1F3A]/50 border-dashed border-slate-300 dark:border-slate-700 opacity-85'
-                    : 'bg-white dark:bg-[#0B1F3A] border-slate-200 dark:border-white/10'
+                    ? 'bg-slate-100/90 dark:bg-[#111A2B]/50 border-dashed border-slate-300 dark:border-slate-700 opacity-85'
+                    : 'bg-white dark:bg-[#111A2B] border-slate-200 dark:border-slate-800/80'
                 }`}
               >
                 <div className="space-y-3">
@@ -992,7 +992,7 @@ export function WebLandingPage({
       {/* Services & Live Map Infrastructure */}
       <section
         id="services"
-        className="w-full bg-white dark:bg-[#0B1F3A]/60 border-y border-slate-200 dark:border-white/10"
+        className="w-full bg-white dark:bg-[#111A2B]/60 border-y border-slate-200 dark:border-slate-800/80"
       >
         <div className="max-w-7xl mx-auto px-6 py-16 space-y-8">
           <div className="max-w-2xl space-y-2">
@@ -1011,7 +1011,7 @@ export function WebLandingPage({
               return (
                 <div
                   key={svc.title}
-                  className="rounded-2xl border border-slate-200 dark:border-white/10 bg-[#F8FAFC] dark:bg-[#071529] p-5 space-y-3"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-[#F8FAFC] dark:bg-[#0D1523] p-5 space-y-3"
                 >
                   <div className="w-10 h-10 rounded-xl bg-[#0D9488]/12 border border-[#0D9488]/30 text-[#0D9488] flex items-center justify-center">
                     <Icon className="w-5 h-5" />
@@ -1055,7 +1055,7 @@ export function WebLandingPage({
               value={regionQuery}
               onChange={(e) => setRegionQuery(e.target.value)}
               placeholder={copy.regionsSearchPlaceholder}
-              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0B1F3A] text-xs font-semibold"
+              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111A2B] text-xs font-semibold"
             />
           </div>
         </div>
@@ -1070,7 +1070,7 @@ export function WebLandingPage({
                 className={`px-3.5 h-9 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                   regionFilter === key
                     ? 'bg-[#0B1F3A] text-white border-[#0B1F3A] dark:bg-[#0D9488] dark:border-[#0D9488]'
-                    : 'bg-white dark:bg-[#0B1F3A] border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0D9488]'
+                    : 'bg-white dark:bg-[#111A2B] border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0D9488]'
                 }`}
               >
                 {copy.regionFilters[key]}
@@ -1090,7 +1090,7 @@ export function WebLandingPage({
               <div
                 key={region.id}
                 data-testid={`landing-region-${region.id}`}
-                className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B1F3A] flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111A2B] flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
                 <MapPin className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
                 <span className="truncate">{getRegionName(region, locale)}</span>
@@ -1159,7 +1159,7 @@ export function WebLandingPage({
       {/* Contact & Footer */}
       <footer
         id="contact"
-        className="w-full bg-white dark:bg-[#050F1E] border-t border-slate-200 dark:border-white/10"
+        className="w-full bg-white dark:bg-[#050F1E] border-t border-slate-200 dark:border-slate-800/80"
       >
         <div className="max-w-7xl mx-auto px-6 py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -1178,7 +1178,7 @@ export function WebLandingPage({
             <a
               data-testid="landing-contact-email"
               href="mailto:worklife.information@gmail.com"
-              className="px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1F3A] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white hover:border-[#0D9488] transition-colors no-underline"
+              className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-[#F8FAFC] dark:bg-[#111A2B] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white hover:border-[#0D9488] transition-colors no-underline"
             >
               <Mail className="w-4 h-4 text-[#0D9488] shrink-0" />
               <div>
@@ -1189,7 +1189,7 @@ export function WebLandingPage({
               </div>
             </a>
 
-            <div className="px-4 py-3 rounded-xl border border-slate-200 dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1F3A] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white">
+            <div className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-[#F8FAFC] dark:bg-[#111A2B] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white">
               <Phone className="w-4 h-4 text-[#D97706] shrink-0" />
               <div>
                 <span className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
@@ -1201,7 +1201,7 @@ export function WebLandingPage({
           </div>
         </div>
 
-        <div className="border-t border-slate-200/80 dark:border-white/10 py-4 px-6">
+        <div className="border-t border-slate-200/80 dark:border-slate-800/80 py-4 px-6">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <span>{copy.footerNote}</span>
             <span className="font-mono">AZ · TR · RU · EN</span>

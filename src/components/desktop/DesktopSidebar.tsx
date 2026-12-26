@@ -33,6 +33,8 @@ interface DesktopSidebarProps {
   onOpenAdminPanel?: () => void;
   onSignOut: () => void;
   userDisplayName: string;
+  userIdCode?: string;
+  avatarUrl?: string;
 }
 
 const PORTAL_BADGE_MAP: Record<PortalId, { az: string; tr: string; ru: string; en: string; cls: string }> = {
@@ -41,35 +43,35 @@ const PORTAL_BADGE_MAP: Record<PortalId, { az: string; tr: string; ru: string; e
     tr: 'İşveren',
     ru: 'Заказчик',
     en: 'Employer',
-    cls: 'bg-sky-500/20 text-sky-200 border-sky-400/30',
+    cls: 'bg-teal-500/15 text-teal-700 border-teal-500/35 dark:bg-teal-500/20 dark:text-teal-200 dark:border-teal-400/40',
   },
   worker: {
     az: 'Usta',
     tr: 'Usta',
     ru: 'Мастер',
     en: 'Craftsman',
-    cls: 'bg-[#0D9488]/25 text-teal-200 border-teal-400/40',
+    cls: 'bg-[#0D9488]/15 text-teal-700 border-teal-500/35 dark:bg-[#0D9488]/25 dark:text-teal-200 dark:border-teal-400/40',
   },
   market: {
     az: 'Market',
     tr: 'Market',
     ru: 'Маркет',
     en: 'Market',
-    cls: 'bg-[#D97706]/25 text-amber-200 border-amber-400/40',
+    cls: 'bg-[#D97706]/15 text-amber-700 border-amber-500/35 dark:bg-[#D97706]/25 dark:text-amber-200 dark:border-amber-400/40',
   },
   delivery: {
     az: 'Kuryer',
     tr: 'Kurye',
     ru: 'Курьер',
     en: 'Courier',
-    cls: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30',
+    cls: 'bg-sky-500/15 text-sky-700 border-sky-500/35 dark:bg-cyan-500/20 dark:text-cyan-200 dark:border-cyan-400/30',
   },
   company: {
     az: 'Şirkət',
     tr: 'Şirket',
     ru: 'Компания',
     en: 'Company',
-    cls: 'bg-slate-600/30 text-slate-300 border-slate-500/40',
+    cls: 'bg-slate-200/80 text-slate-600 border-slate-300 dark:bg-slate-600/30 dark:text-slate-300 dark:border-slate-500/40',
   },
 };
 
@@ -87,6 +89,8 @@ export function DesktopSidebar({
   onOpenAdminPanel,
   onSignOut,
   userDisplayName,
+  userIdCode,
+  avatarUrl,
 }: DesktopSidebarProps) {
   const { t, locale } = useI18n();
   const [, setTick] = useState(0);
@@ -172,22 +176,24 @@ export function DesktopSidebar({
         onClick={() => onSelectTab(item.id)}
         aria-current={active ? 'page' : undefined}
         title={item.label}
-        className={`relative w-full h-11 rounded-xl flex items-center gap-3 px-3 transition-colors cursor-pointer ${
+        className={`relative w-full h-11 rounded-xl flex items-center gap-3 px-3 transition-colors duration-100 cursor-pointer border ${
           collapsed ? 'justify-center px-0' : ''
         } ${
           active
-            ? 'bg-[#0D9488] text-white font-extrabold'
-            : 'text-slate-300 hover:bg-white/10 hover:text-white font-semibold'
+            ? 'border-teal-500/70 dark:border-teal-400/70 bg-teal-50 dark:bg-[#102A34] text-teal-800 dark:text-white font-extrabold wl-nav-active-ring'
+            : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-white font-semibold'
         }`}
       >
-        <Icon className="w-5 h-5 shrink-0" />
+        <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-teal-600 dark:text-teal-400' : ''}`} />
         {!collapsed && <span className="text-sm truncate flex-1 text-left">{item.label}</span>}
         {item.badge !== undefined && item.badge > 0 && (
           <span
             className={`${
               collapsed ? 'absolute -top-1 -right-1' : ''
             } min-w-[19px] h-[19px] px-1 rounded-full text-[9.5px] font-extrabold inline-flex items-center justify-center ${
-              active ? 'bg-white text-[#0B1F3A]' : 'bg-rose-600 text-white'
+              active
+                ? 'bg-teal-600 text-white dark:bg-teal-400 dark:text-[#09111E]'
+                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border border-slate-300/70 dark:border-slate-700'
             }`}
           >
             {item.badge > 99 ? '99+' : item.badge}
@@ -197,23 +203,30 @@ export function DesktopSidebar({
     );
   };
 
+  const initials = userDisplayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || 'WL';
+
   return (
     <aside
       data-testid="desktop-sidebar"
-      className={`shrink-0 h-full bg-[#0B1F3A] text-white border-r border-white/10 flex flex-col transition-[width] duration-200 select-none ${
+      className={`shrink-0 h-full bg-white dark:bg-[#0D1523] text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-800/80 flex flex-col transition-[width] duration-200 select-none ${
         collapsed ? 'w-[76px]' : 'w-[268px]'
       }`}
     >
       {/* Brand Header */}
       <div
-        className={`h-16 px-4 border-b border-white/10 flex items-center gap-2.5 shrink-0 ${
+        className={`h-16 px-4 border-b border-slate-200/80 dark:border-slate-800/70 flex items-center gap-2.5 shrink-0 ${
           collapsed ? 'justify-center px-0' : ''
         }`}
       >
-        <WorkLifeLogo69 className="w-8 h-8 shrink-0" />
+        <WorkLifeLogo69 className="w-9 h-9 shrink-0" />
         {!collapsed && (
           <div className="min-w-0 flex-1">
-            <span className="block font-display text-base font-extrabold tracking-tight text-white truncate">
+            <span className="block font-display text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
               WorkLife
             </span>
             <span
@@ -230,18 +243,18 @@ export function DesktopSidebar({
         aria-label="Main navigation"
         className="flex-1 min-h-0 overflow-y-auto wl-desktop-scroll p-3 space-y-5"
       >
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           {!collapsed && (
-            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               {locale === 'en' ? 'Workspace' : locale === 'ru' ? 'Рабочая область' : locale === 'tr' ? 'Çalışma Alanı' : 'Əsas bölmələr'}
             </p>
           )}
           {visiblePrimary.map(renderItem)}
         </div>
 
-        <div className="space-y-1 pt-3 border-t border-white/10">
+        <div className="space-y-1.5 pt-3 border-t border-slate-200/80 dark:border-slate-800/70">
           {!collapsed && (
-            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               {locale === 'en' ? 'Communication' : locale === 'ru' ? 'Связь и профиль' : locale === 'tr' ? 'İletişim' : 'Əlaqə və hesab'}
             </p>
           )}
@@ -249,13 +262,13 @@ export function DesktopSidebar({
         </div>
 
         {isManagementAccount && onOpenAdminPanel && (
-          <div className="pt-3 border-t border-white/10">
+          <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800/70">
             <button
               type="button"
               data-testid="desktop-nav-admin"
               onClick={onOpenAdminPanel}
               title="Admin / Super Admin"
-              className={`w-full h-11 rounded-xl border border-[#F59E0B]/50 bg-[#D97706]/20 hover:bg-[#D97706]/30 text-amber-200 flex items-center gap-3 px-3 cursor-pointer transition-colors ${
+              className={`w-full h-11 rounded-xl border border-amber-500/45 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-200 flex items-center gap-3 px-3 cursor-pointer transition-colors ${
                 collapsed ? 'justify-center px-0' : ''
               }`}
             >
@@ -271,13 +284,36 @@ export function DesktopSidebar({
       </nav>
 
       {/* Bottom Controls */}
-      <div className="p-3 border-t border-white/10 space-y-2 shrink-0">
+      <div className="p-3 border-t border-slate-200/80 dark:border-slate-800/70 space-y-2.5 shrink-0">
         {!collapsed && (
-          <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/10">
-            <p className="text-xs font-bold text-white truncate">{userDisplayName}</p>
-            <p className="text-[10px] text-teal-300 font-semibold mt-0.5">
-              ● {locale === 'en' ? 'Live Sync' : locale === 'ru' ? 'Онлайн синк' : locale === 'tr' ? 'Canlı Senkron' : 'Canlı sinxron'}
-            </p>
+          <div className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#111B2B] border border-slate-200 dark:border-slate-800/90 flex items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                {userDisplayName}
+              </p>
+              {userIdCode && (
+                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  ID: {userIdCode}
+                </p>
+              )}
+              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span className="truncate">
+                  {locale === 'en' ? 'Live Sync' : locale === 'ru' ? 'Онлайн синк' : locale === 'tr' ? 'Canlı Senkron' : 'Canlı sinxron'}
+                </span>
+              </p>
+            </div>
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={userDisplayName}
+                className="w-9 h-9 rounded-full object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+              />
+            ) : (
+              <span className="w-9 h-9 rounded-full bg-slate-200 dark:bg-[#1A263A] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-extrabold flex items-center justify-center shrink-0">
+                {initials}
+              </span>
+            )}
           </div>
         )}
 
@@ -288,7 +324,7 @@ export function DesktopSidebar({
             onClick={onToggleCollapse}
             title={collapsed ? 'Genişləndir' : 'Yığ'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="h-9 flex-1 w-full rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-colors"
+            className="h-9 flex-1 w-full rounded-xl bg-slate-100 dark:bg-[#111B2B] hover:bg-slate-200 dark:hover:bg-[#172438] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-colors"
           >
             {collapsed ? (
               <PanelLeftOpen className="w-4 h-4" />
@@ -306,7 +342,7 @@ export function DesktopSidebar({
             onClick={onSignOut}
             title={locale === 'en' ? 'Sign out' : locale === 'ru' ? 'Выйти' : locale === 'tr' ? 'Çıkış' : 'Çıxış'}
             aria-label="Sign out"
-            className="h-9 w-9 shrink-0 rounded-xl bg-rose-500/15 hover:bg-rose-600 border border-rose-400/30 text-rose-200 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+            className="h-9 w-9 shrink-0 rounded-xl bg-slate-100 dark:bg-[#111B2B] hover:bg-rose-600 border border-slate-200 dark:border-slate-800 hover:border-rose-500 text-slate-600 dark:text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
           >
             <LogOut className="w-4 h-4" />
           </button>

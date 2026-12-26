@@ -26,10 +26,10 @@ export function DesktopAuthWrapper({
   return (
     <div
       data-testid="desktop-auth-wrapper"
-      className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(440px,520px)] bg-[#F8FAFC] dark:bg-[#071529]"
+      className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(440px,520px)] bg-[#F8FAFC] dark:bg-[#09111E] wl-desktop-blueprint-bg"
     >
       {/* Left Brand & Trust Panel */}
-      <aside className="hidden lg:flex flex-col justify-between bg-[#0B1F3A] text-white p-10 border-r border-white/10">
+      <aside className="hidden lg:flex flex-col justify-between bg-[#0D1523] text-white p-10 border-r border-slate-800/80">
         <div className="space-y-8">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -135,7 +135,7 @@ export function DesktopAuthWrapper({
         </div>
 
         <div className="flex-1 flex items-center justify-center p-4 lg:p-8">
-          <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B1120] overflow-hidden">
+          <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2B] overflow-hidden">
             <AuthScreen initialRegisterMode={initialRegisterMode} />
           </div>
         </div>

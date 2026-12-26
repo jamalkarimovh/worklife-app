@@ -201,14 +201,22 @@ export function DeliveryMapView({
 
   return (
     <div
-      data-testid={isDesktopSplit ? 'desktop-map-split-view' : undefined}
+      data-testid={
+        isDesktopSplit
+          ? 'desktop-map-split-view'
+          : !showMap && showOperations
+            ? 'desktop-operations-standalone'
+            : undefined
+      }
       className={
         isDesktopSplit
-          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,1fr)] gap-4 p-4 lg:h-[calc(100dvh-4.25rem)] lg:overflow-hidden'
-          : 'space-y-3 pb-4'
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(420px,1fr)] gap-0 lg:h-[calc(100dvh-4rem)] lg:overflow-hidden'
+          : !showMap && showOperations
+            ? 'space-y-4 pb-8 lg:max-w-5xl lg:mx-auto lg:p-6'
+            : 'space-y-3 pb-4'
       }
     >
-      <div className={isDesktopSplit ? 'flex flex-col gap-2.5 lg:h-full lg:min-h-0' : 'space-y-3'}>
+      <div className={isDesktopSplit ? 'flex flex-col gap-2.5 lg:h-full lg:min-h-0' : showMap ? 'space-y-3' : 'hidden'}>
       {(showMap || !onOpenMapTab) && (
         <div className="mx-3 p-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-600 text-white flex items-center justify-between gap-2 shadow-sm">
           <div className="min-w-0">
@@ -306,19 +314,31 @@ export function DeliveryMapView({
       {showOperations && (
         <div className="px-3 space-y-2.5">
           {!showMap && onOpenMapTab && (
-            <div className="flex items-center justify-between gap-2 pb-1">
-              <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                Əməliyyatlar · Kuryer
-              </span>
-              <button
-                type="button"
-                data-testid="operations-open-map-btn"
-                onClick={onOpenMapTab}
-                className="min-h-8 px-2.5 rounded-lg bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <MapPin className="w-3.5 h-3.5 text-sky-600" />
-                <span>Xəritəyə bax</span>
-              </button>
+            <div className="flex flex-col gap-2 pb-2">
+              <div className="hidden lg:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <span>Əsas səhifə</span>
+                <span className="text-slate-400 dark:text-slate-600">/</span>
+                <span className="text-slate-700 dark:text-slate-200">Əməliyyatlar</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="font-display text-xs lg:text-2xl font-extrabold text-slate-900 dark:text-white block truncate">
+                    Əməliyyatlar · Kuryer
+                  </span>
+                  <span className="hidden lg:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Aktiv çağırışlar, təhvil sifarişləri və QR nəzarətinin xəritəsiz idarəetməsi.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="operations-open-map-btn"
+                  onClick={onOpenMapTab}
+                  className="min-h-9 px-3.5 rounded-xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-700 hover:border-sky-500/60 text-slate-700 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-sky-500" />
+                  <span>Xəritəyə bax</span>
+                </button>
+              </div>
             </div>
           )}
         {/* Subscription Status Banner (Item #1) — hidden on clean Operations-only tab */}

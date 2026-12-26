@@ -1,4 +1,5 @@
 import {
+  Camera,
   ChevronRight,
   CreditCard,
   FileText,
@@ -6,11 +7,15 @@ import {
   Lock,
   LogOut,
   Mail,
+  MessageCircle,
+  Pencil,
   Phone,
   Settings,
   ShieldCheck,
+  Upload,
   UserRound,
 } from 'lucide-react';
+import { AccountWatermarkArt } from '../../components/desktop/DesktopCardIllustrations.tsx';
 import type { PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { type WalletState } from '../../services/worklifeStore.ts';
@@ -206,10 +211,45 @@ export function AccountScreen({
     },
   ];
 
+  const portalLabels: Record<PortalId, string> = {
+    employer: 'İşsahibi',
+    worker: 'Usta',
+    market: 'Market',
+    delivery: 'Kuryer',
+    company: 'Şirkət',
+  };
+  const futureBadgeText =
+    locale === 'en' ? 'Future' : locale === 'ru' ? 'Скоро' : locale === 'tr' ? 'Gelecekte' : 'Future';
+  const accountDisplayPhone = summaryPhone || '+994 XX XXX XX XX';
+  const accountDisplayEmail = summaryEmail || 'Qeyd edilməyib';
+  const accountCityLabel =
+    (account as { city?: string; address?: string; marketAddress?: string } | null)?.marketAddress ||
+    (account as { city?: string } | null)?.city ||
+    '';
+
   return (
-    <div className="p-4 lg:p-6 space-y-4">
+    <div className="p-4 lg:p-7 xl:p-8 space-y-4 lg:space-y-5">
+      {/* Desktop Breadcrumb & Heading */}
       {account && (
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+        <div className="hidden md:block space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+            <span>{locale === 'en' ? 'Home' : locale === 'ru' ? 'Главная' : locale === 'tr' ? 'Ana sayfa' : 'Əsas səhifə'}</span>
+            <span className="text-slate-400 dark:text-slate-600">/</span>
+            <span className="text-slate-700 dark:text-slate-200">{t('nav.account')}</span>
+          </div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+            <UserRound className="w-6 h-6 text-slate-500 dark:text-slate-400" />
+            <span>Hesab və Şəxsi Məlumatlar</span>
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Hesabınızın tənzimlənməsi, əlaqə vasitələri və şəxsi məlumatların idarə edilməsi.
+          </p>
+        </div>
+      )}
+
+      {/* Mobile Compact Profile Summary (preserved untouched) */}
+      {account && (
+        <div className="md:hidden p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 flex items-center gap-3">
           <AvatarBadge
             name={account.displayName}
             avatarUrl={account.avatarUrl}
@@ -246,9 +286,271 @@ export function AccountScreen({
         </div>
       )}
 
+      {/* Desktop Profile Hero Banner (Reference Image #4) */}
+      {account && (
+        <div
+          data-testid="desktop-account-hero-card"
+          className="hidden md:flex flex-wrap xl:flex-nowrap items-center justify-between gap-5 p-5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90"
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="relative shrink-0 mb-1.5">
+              <AvatarBadge
+                name={account.displayName}
+                avatarUrl={account.avatarUrl}
+                verified={account.verified}
+                sizeClassName="w-16 h-16 rounded-full"
+              />
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-extrabold whitespace-nowrap border border-white dark:border-[#111A2B]">
+                ● Aktiv
+              </span>
+              <button
+                type="button"
+                aria-label="Profil şəklini dəyiş"
+                onClick={() => onChangeSubView('profile')}
+                className="!min-w-7 !min-h-7 w-7 h-7 rounded-full bg-slate-100 dark:bg-[#1C283B] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center absolute -top-1 -right-1 cursor-pointer hover:border-teal-400"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <p className="font-display text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                  {account.displayName}
+                </p>
+                {account.verified && <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 dark:text-slate-400">
+                {account.userIdCode && (
+                  <span className="font-mono font-semibold">ID: {account.userIdCode}</span>
+                )}
+                <span className="px-2 py-0.5 rounded-full bg-teal-500/15 border border-teal-500/35 text-teal-700 dark:text-teal-300 text-[10.5px] font-extrabold">
+                  {portalLabels[activePortal]}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Profil Şəkli (Məcburi) • Bütün rollarda görünür
+              </p>
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeSubView('profile')}
+                  className="!min-h-8 h-8 px-3 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Dəyiş</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeSubView('profile')}
+                  className="!min-h-8 h-8 px-3 rounded-lg bg-slate-100 dark:bg-[#192438] hover:bg-slate-200 dark:hover:bg-[#22314A] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Düzəliş et</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 w-full xl:w-auto xl:min-w-[430px]">
+            <div className="relative overflow-hidden p-3.5 rounded-xl bg-slate-50 dark:bg-[#152034] border border-slate-200 dark:border-slate-800/90 min-h-[86px] flex flex-col justify-center">
+              <div className="absolute right-1 bottom-0 z-0">
+                <AccountWatermarkArt kind="completed" />
+              </div>
+              <p className="relative z-10 font-display text-xl font-extrabold text-slate-900 dark:text-white">
+                {account.completedJobs ?? 0}
+              </p>
+              <p className="relative z-10 text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
+                Tamamlanmış iş
+              </p>
+            </div>
+
+            <div
+              data-testid="desktop-account-package-locked"
+              className="relative overflow-hidden p-3.5 rounded-xl bg-slate-50 dark:bg-[#152034] border border-slate-200 dark:border-slate-800/90 min-h-[86px] flex flex-col justify-center"
+            >
+              <div className="absolute right-1 bottom-0 z-0">
+                <AccountWatermarkArt kind="package" />
+              </div>
+              <p className="relative z-10 font-display text-base font-extrabold text-slate-900 dark:text-white">
+                Paket
+              </p>
+              <p className="relative z-10 text-[10.5px] text-slate-500 dark:text-slate-400 font-semibold">
+                Gələcəkdə aktiv olacaq
+              </p>
+              <span className="relative z-10 mt-1.5 w-fit px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-300/70 dark:border-amber-500/35 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold inline-flex items-center gap-1">
+                <Lock className="w-2.5 h-2.5" />
+                <span>{futureBadgeText}</span>
+              </span>
+            </div>
+
+            <div className="relative overflow-hidden p-3.5 rounded-xl bg-emerald-50 dark:bg-[#112627] dark:bg-gradient-to-br dark:from-emerald-950/60 dark:to-[#12262A] border border-emerald-300 dark:border-emerald-500/40 min-h-[86px] flex flex-col justify-center">
+              <div className="absolute right-1 bottom-0 z-0">
+                <AccountWatermarkArt kind="status" />
+              </div>
+              <p className="relative z-10 font-display text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
+                Aktiv
+              </p>
+              <p className="relative z-10 text-[11px] text-emerald-800/80 dark:text-slate-300 font-semibold mt-0.5">
+                Hesab Statusu
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop 2-column Contact & Personal Details Cards */}
+      {account && (
+        <div className="hidden md:grid md:grid-cols-2 gap-4">
+          <div className="relative overflow-hidden p-5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-4">
+            <div className="absolute right-2 top-2 z-0">
+              <AccountWatermarkArt kind="contact" />
+            </div>
+            <div className="relative z-10 space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Əlaqə vasitələri
+              </p>
+              <h2 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <Phone className="w-4 h-4 text-teal-500" />
+                <span>Əlaqə Vasitələri</span>
+              </h2>
+            </div>
+
+            <div className="relative z-10 divide-y divide-slate-200/80 dark:divide-slate-800/80">
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-600 dark:text-sky-300 flex items-center justify-center shrink-0">
+                    <Phone className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                      Mobil nömrə
+                    </p>
+                    <p className="text-xs font-mono font-bold text-sky-700 dark:text-sky-300 truncate">
+                      {accountDisplayPhone}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <MessageCircle className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                      WhatsApp
+                    </p>
+                    <p className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 truncate">
+                      {accountDisplayPhone}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <MessageCircle className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                      WhatsApp Business
+                    </p>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">
+                      {summaryWaBiz || 'Qeyd edilməyib'}
+                    </p>
+                  </div>
+                </div>
+                {!summaryWaBiz && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeSubView('profile')}
+                    className="!min-w-0 !min-h-7 px-2.5 rounded-lg text-[11px] font-bold text-teal-600 dark:text-teal-300 hover:bg-teal-500/10 cursor-pointer shrink-0"
+                  >
+                    + Əlavə et
+                  </button>
+                )}
+              </div>
+
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/35 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                      Gmail
+                    </p>
+                    <p className="text-xs font-bold text-sky-700 dark:text-sky-300 truncate">
+                      {accountDisplayEmail}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative overflow-hidden p-5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-4">
+            <div className="absolute right-2 top-2 z-0">
+              <AccountWatermarkArt kind="personal" />
+            </div>
+            <div className="relative z-10 flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Şəxsi məlumatlar
+                </p>
+                <h2 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <UserRound className="w-4 h-4 text-teal-500" />
+                  <span>Şəxsi Məlumatlar</span>
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onChangeSubView('profile')}
+                className="!min-h-8 h-8 px-3 rounded-lg bg-slate-100 dark:bg-[#192438] hover:bg-slate-200 dark:hover:bg-[#22314A] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Düzəliş et</span>
+              </button>
+            </div>
+
+            <div className="relative z-10 divide-y divide-slate-200/80 dark:divide-slate-800/80 text-xs">
+              {[
+                { label: 'Ad və Soyad', value: account.displayName, empty: false },
+                { label: 'Telefon', value: accountDisplayPhone, empty: !summaryPhone },
+                { label: 'WhatsApp', value: accountDisplayPhone, empty: !summaryPhone },
+                { label: 'WhatsApp Business', value: summaryWaBiz || 'Qeyd edilməyib', empty: !summaryWaBiz, addable: true },
+                { label: 'E-poçt', value: accountDisplayEmail, empty: !summaryEmail },
+                { label: 'Şəhər / Ünvan', value: accountCityLabel || 'Qeyd edilməyib', empty: !accountCityLabel, addable: true },
+                { label: 'Əlavə qeyd', value: 'Qeyd edilməyib', empty: true, addable: true },
+              ].map((row) => (
+                <div key={row.label} className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-slate-500 dark:text-slate-400 font-semibold w-36 shrink-0">
+                    {row.label}
+                  </span>
+                  <span className={`flex-1 truncate font-semibold ${row.empty ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
+                    {row.value}
+                  </span>
+                  {row.addable && row.empty && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeSubView('profile')}
+                      className="!min-w-0 !min-h-6 px-2 rounded-md border border-slate-300 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-teal-400 hover:text-teal-300 cursor-pointer shrink-0"
+                    >
+                      + Əlavə et
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div
         data-wl-zone="app:account_hub"
-        className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 overflow-hidden divide-y md:divide-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3 md:p-3 md:bg-transparent md:dark:bg-transparent md:border-0"
+        className="rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 overflow-hidden divide-y md:divide-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3 md:p-0 md:bg-transparent md:dark:bg-transparent md:border-0"
       >
         {menuItems.map((item) => {
           const Icon = item.icon;
@@ -266,10 +568,10 @@ export function AccountScreen({
                 if (isLocked) return;
                 onChangeSubView(item.id);
               }}
-              className={`w-full px-3.5 py-3 flex items-center justify-between gap-3 transition-colors md:rounded-2xl md:border md:border-slate-200 md:dark:border-slate-800 md:bg-white md:dark:bg-[#1E293B] ${
+              className={`w-full px-3.5 py-3.5 flex items-center justify-between gap-3 transition-colors md:rounded-2xl md:border md:border-slate-200 md:dark:border-slate-800/90 md:bg-white md:dark:bg-[#111A2B] ${
                 isLocked
-                  ? 'opacity-75 cursor-not-allowed bg-slate-50/70 dark:bg-slate-900/40'
-                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer'
+                  ? 'opacity-80 cursor-not-allowed bg-slate-50/70 dark:bg-[#0F1726]'
+                  : 'hover:bg-slate-50 dark:hover:bg-[#162238] md:hover:border-teal-500/50 cursor-pointer'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">

@@ -239,4 +239,57 @@ describe('WorkLife Desktop Web Platform', () => {
     expect(onEditJob).toHaveBeenCalledTimes(1);
     expect(onFocusOnMap).toHaveBeenCalledTimes(1);
   });
+
+  it('shows map-free Operations view on desktop Əməliyyatlar tab and keeps Split-View on Xəritə tab', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('landing-demo-employer'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-sidebar')).toBeInTheDocument();
+      expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
+    });
+
+    // Switch to Operations tab -> must be map-free!
+    fireEvent.click(screen.getByTestId('desktop-nav-operations'));
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-operations-standalone')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('desktop-map-split-view')).not.toBeInTheDocument();
+    expect(screen.getByTestId('operations-open-map-btn')).toBeInTheDocument();
+
+    // Jump back to map -> Split-View returns
+    fireEvent.click(screen.getByTestId('operations-open-map-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
+    });
+  });
+
+  it('keeps sidebar collapse icon (not phone) and renders locked Paket and Receipts in Account Hub', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('landing-demo-employer'));
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-sidebar-toggle')).toBeInTheDocument();
+    });
+
+    const toggleBtn = screen.getByTestId('desktop-sidebar-toggle');
+    expect(toggleBtn.querySelector('.lucide-phone')).toBeNull();
+    expect(toggleBtn.querySelector('.lucide-panel-left-close')).not.toBeNull();
+
+    // Collapse toggles width cleanly and swaps to PanelLeftOpen
+    const sidebar = screen.getByTestId('desktop-sidebar');
+    expect(sidebar.className).toContain('w-[268px]');
+    fireEvent.click(toggleBtn);
+    expect(sidebar.className).toContain('w-[76px]');
+    expect(toggleBtn.querySelector('.lucide-panel-left-open')).not.toBeNull();
+
+    // Account Hub shows locked Paket (Future) and locked Receipts
+    fireEvent.click(screen.getByTestId('desktop-nav-profile'));
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-account-hero-card')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('desktop-account-package-locked')).toHaveTextContent(/Future/i);
+    expect(screen.getByTestId('account-menu-receipts')).toBeDisabled();
+  });
 });

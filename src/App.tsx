@@ -904,7 +904,7 @@ function WorkLifeWorkspace({
         key="user-shell"
         className={
           isWebShell
-            ? 'h-screen w-full flex flex-row overflow-hidden bg-[#F8FAFC] dark:bg-[#081326] wl-desktop-shell relative'
+            ? 'h-screen w-full flex flex-row overflow-hidden bg-[#F8FAFC] dark:bg-[#09111E] wl-desktop-shell relative'
             : isNativeLayout
               ? 'h-full max-h-full w-full max-w-full flex flex-col overflow-hidden bg-[#F8FAFC] dark:bg-[#0B1120] relative'
               : 'min-h-full w-full flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120] relative'
@@ -925,6 +925,8 @@ function WorkLifeWorkspace({
           onOpenAdminPanel={isManagementAccount ? () => setPreviewUserView(false) : undefined}
           onSignOut={() => void signOut()}
           userDisplayName={account.displayName}
+          userIdCode={account.userIdCode}
+          avatarUrl={account.avatarUrl}
         />
       )}
 
@@ -976,7 +978,7 @@ function WorkLifeWorkspace({
         ref={mainScrollRef}
         className={
           isWebShell
-            ? 'flex-1 min-h-0 w-full overflow-y-auto lg:overflow-y-scroll overflow-x-hidden wl-desktop-scroll'
+            ? 'flex-1 min-h-0 w-full overflow-y-auto lg:overflow-y-scroll overflow-x-hidden wl-desktop-scroll wl-desktop-blueprint-bg'
             : isNativeLayout
               ? 'flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden wl-scroll-area pb-4'
               : 'flex-1 w-full'
@@ -1022,6 +1024,13 @@ function WorkLifeWorkspace({
             <ErrorBoundary key={`home:${activePortal}`}>
               <HomeModule
                 activePortal={activePortal}
+                activeJobsCount={
+                  jobs.filter(
+                    (j) =>
+                      j.employerId === account.uid &&
+                      (j.status === 'open' || j.status === 'assigned')
+                  ).length
+                }
                 onSelectPortal={(portal) => {
                   const res = setActivePortal(portal);
                   if (!res.ok) {
@@ -1082,7 +1091,7 @@ function WorkLifeWorkspace({
                 onClearFocusedMarketOrder={() => setFocusedMarketOrderId(null)}
                 onOpenMenuSubView={openMenuSubView}
                 viewMode={
-                  isDesktopWeb && (activeTab === 'map' || activeTab === 'operations')
+                  isDesktopWeb && activeTab === 'map'
                     ? 'split'
                     : activeTab === 'operations'
                       ? 'operations'

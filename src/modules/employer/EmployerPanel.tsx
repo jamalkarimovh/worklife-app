@@ -1,5 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellRing, Lock, Plus, Search } from 'lucide-react';
+import {
+  Activity,
+  BellRing,
+  BriefcaseBusiness,
+  HardHat,
+  Lock,
+  Map as MapIcon,
+  PaintRoller,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Users,
+  Wrench,
+  Zap,
+} from 'lucide-react';
 import type { Coordinates } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import {
@@ -40,6 +54,8 @@ interface EmployerPublishedSectionProps {
     price: number;
     requiredWorkers: number;
   }) => void;
+  isDesktopSplit?: boolean;
+  nearbyWorkersCount?: number;
 }
 
 export function EmployerControlSection({
@@ -56,12 +72,15 @@ export function EmployerControlSection({
   onReopenJob,
   onToggleShowMarkets,
   onRateWorker: _onRateWorker,
+  isDesktopSplit = false,
+  nearbyWorkersCount = 0,
 }: EmployerPublishedSectionProps) {
   const { t } = useI18n();
   const [confirmCancelJobId, setConfirmCancelJobId] = useState<string | null>(null);
   const [selectedInProgressJobId, setSelectedInProgressJobId] = useState<string | null>(null);
   const [openSearchQuery, setOpenSearchQuery] = useState('');
   const [openUrgentOnly, setOpenUrgentOnly] = useState(false);
+  const [desktopMapMode, setDesktopMapMode] = useState<'workers' | 'orders' | 'couriers'>('workers');
   const [inspectingRef, setInspectingRef] = useState<{ jobId: string; workerId: string } | null>(
     null
   );
@@ -149,11 +168,34 @@ export function EmployerControlSection({
         type="button"
         data-testid="employer-create-job-btn"
         onClick={onCreateNewClick}
-        className="w-full min-h-11 px-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-display text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-none transition-colors cursor-pointer"
+        className="w-full min-h-11 px-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 lg:bg-gradient-to-r lg:from-emerald-500 lg:to-teal-500 lg:hover:from-emerald-400 lg:hover:to-teal-400 text-white font-display text-xs md:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-none transition-colors cursor-pointer"
       >
         <Plus className="w-4 h-4 shrink-0" />
         <span>{t('emp.quickCreateBtn')}</span>
       </button>
+
+      {isDesktopSplit && (
+        <div className="hidden lg:grid grid-cols-2 gap-2">
+          <div className="px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold truncate">
+              <BriefcaseBusiness className="w-3.5 h-3.5 shrink-0" />
+              <span>Aktiv elanlar:</span>
+            </span>
+            <span className="font-mono font-extrabold text-slate-900 dark:text-white">
+              {openJobs.length}
+            </span>
+          </div>
+          <div className="px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold truncate">
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span>Yaxınlıqdakı ustalar:</span>
+            </span>
+            <span className="font-mono font-extrabold text-slate-900 dark:text-white">
+              {nearbyWorkersCount}
+            </span>
+          </div>
+        </div>
+      )}
 
       {openJobs.length > 0 && (() => {
         const q = openSearchQuery.trim().toLowerCase();
@@ -225,19 +267,97 @@ export function EmployerControlSection({
       {/* Future Notice replacing Profession buttons in Employer Portal */}
       <div
         data-testid="employer-professions-coming-soon"
-        className="p-4 rounded-2xl bg-slate-50 dark:bg-[#1E293B] border-2 border-dashed border-amber-300 dark:border-amber-700 text-center space-y-1.5"
+        className="p-4 lg:p-5 rounded-2xl bg-amber-50/40 dark:bg-[#151A28] dark:bg-gradient-to-b dark:from-amber-500/[0.06] dark:to-[#111A2B] border border-amber-300/80 dark:border-amber-500/40 text-center space-y-2.5"
       >
-        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold">
+        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-300/70 dark:border-amber-500/35 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold">
           <Lock className="w-3 h-3" />
           <span>{t('company.comingSoonBadge')}</span>
         </div>
-        <h3 className="font-display text-xs font-extrabold text-slate-900 dark:text-white">
+        <h3 className="font-display text-xs lg:text-sm font-extrabold text-slate-900 dark:text-white">
           {t('emp.professionsComingSoonTitle')}
         </h3>
         <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
           {t('emp.professionsComingSoonDesc')}
         </p>
+        {isDesktopSplit && (
+          <div className="hidden lg:grid grid-cols-4 gap-2 pt-2">
+            {[Wrench, Zap, HardHat, PaintRoller].map((Icon, i) => (
+              <div
+                key={i}
+                aria-hidden="true"
+                className="h-12 rounded-xl bg-slate-200/70 dark:bg-[#0D1523]/80 border border-slate-300/70 dark:border-slate-700/70 text-slate-400 dark:text-slate-500 flex items-center justify-center"
+              >
+                <Icon className="w-5 h-5" />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      {isDesktopSplit && (
+        <div className="hidden lg:block space-y-2.5">
+          {/* Locked Filters preview */}
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-2.5">
+            <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+              <span>Usta Filtrləri (Tezliklə)</span>
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {['Təmir', 'Elektrik', 'Santexnika', 'Tikinti'].map((lbl) => (
+                <span
+                  key={lbl}
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#0D1523] border border-slate-200 dark:border-slate-800 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"
+                >
+                  <Lock className="w-2.5 h-2.5 shrink-0" />
+                  <span>{lbl}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Map Mode Segmented Switcher */}
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-2.5">
+            <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <MapIcon className="w-3.5 h-3.5 text-slate-400" />
+              <span>Xəritə rejimləri</span>
+            </p>
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0D1523] border border-slate-200 dark:border-slate-800">
+              {(
+                [
+                  { id: 'workers', label: 'Usta xəritəsi' },
+                  { id: 'orders', label: 'Sifariş xəritəsi' },
+                  { id: 'couriers', label: 'Kuryerlər' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setDesktopMapMode(m.id)}
+                  className={`!min-w-0 !min-h-8 px-2 rounded-lg text-[10.5px] font-bold cursor-pointer transition-colors truncate ${
+                    desktopMapMode === m.id
+                      ? 'bg-slate-900 text-white dark:bg-[#1C2A40] dark:text-white'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Live Activity Card */}
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-1.5">
+            <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-sky-500" />
+              <span>Canlı fəaliyyət</span>
+            </p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse shrink-0" />
+              <span>Yaxınlıqdakı aktiv fəaliyyət izlənilir...</span>
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Item #9: Employer worker reviews & star ratings appear strictly in Menyu -> Rəylər, never on the Map */}
 

@@ -1421,6 +1421,27 @@ export function CustomWorkLifeMap({
     userPos.lng,
   ]);
 
+  const [mapSearchQuery, setMapSearchQuery] = useState('');
+  const employerApprovedCount = getEmployerApprovedWorkerMarkers(
+    employerMyJobs,
+    peerPosition
+  ).length;
+  const nearbyLiveCount = isEmployer
+    ? employerApprovedCount
+    : isWorker
+      ? workerVisibleEntries.length
+      : isMarket
+        ? marketOrders.length + courierCallouts.length
+        : courierCallouts.length;
+  const regionLabel = country.code === 'AZ' ? 'Bakı' : country.code;
+  const mapStatusSummary = isEmployer
+    ? `${regionLabel} ətrafı · ${nearbyLiveCount} aktiv qeyd yaxınlıqdadır`
+    : isWorker
+      ? `${regionLabel} ətrafı · ${workerVisibleEntries.length} açıq iş elanı`
+      : isMarket
+        ? `${regionLabel} ətrafı · ${marketOrders.length} sifariş · ${courierCallouts.length} çağırış`
+        : `${regionLabel} ətrafı · ${courierCallouts.length} aktiv çağırış`;
+
   const renderCanvas = () => (
     <MapCanvas
       viewportElRef={viewportElRef}
@@ -1460,6 +1481,9 @@ export function CustomWorkLifeMap({
       onZoomIn={zoomIn}
       onZoomOut={zoomOut}
       onRecenter={handleRecenter}
+      statusSummary={isDesktopSplit ? mapStatusSummary : undefined}
+      mapSearchQuery={mapSearchQuery}
+      onChangeMapSearchQuery={isDesktopSplit ? setMapSearchQuery : undefined}
     />
   );
 
@@ -1638,6 +1662,7 @@ export function CustomWorkLifeMap({
         showMap={showMap}
         showOperations={showOperations}
         isDesktopSplit={isDesktopSplit}
+        nearbyWorkersCount={employerApprovedCount}
         onOpenMapTab={onOpenMapTab}
         onOpenOperationsTab={onOpenOperationsTab}
         renderMapCanvas={renderCanvas}
