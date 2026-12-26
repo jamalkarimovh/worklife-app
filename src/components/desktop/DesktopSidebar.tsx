@@ -180,8 +180,8 @@ export function DesktopSidebar({
             : 'text-slate-300 hover:bg-white/10 hover:text-white font-semibold'
         }`}
       >
-        <Icon className="w-[18px] h-[18px] shrink-0" />
-        {!collapsed && <span className="text-xs truncate flex-1 text-left">{item.label}</span>}
+        <Icon className="w-5 h-5 shrink-0" />
+        {!collapsed && <span className="text-sm truncate flex-1 text-left">{item.label}</span>}
         {item.badge !== undefined && item.badge > 0 && (
           <span
             className={`${
@@ -200,8 +200,8 @@ export function DesktopSidebar({
   return (
     <aside
       data-testid="desktop-sidebar"
-      className={`shrink-0 h-full bg-[#0B1F3A] text-white border-r border-white/10 flex flex-col transition-[width] duration-150 select-none ${
-        collapsed ? 'w-[76px]' : 'w-[248px]'
+      className={`shrink-0 h-full bg-[#0B1F3A] text-white border-r border-white/10 flex flex-col transition-[width] duration-200 select-none ${
+        collapsed ? 'w-[76px]' : 'w-[268px]'
       }`}
     >
       {/* Brand Header */}

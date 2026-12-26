@@ -871,9 +871,11 @@ function WorkLifeWorkspace({
         key="admin-shell"
         data-testid="management-standalone-shell"
         className={
-          isNativeLayout
-            ? 'wl-admin-cockpit h-full min-h-screen w-full max-w-full flex flex-col overflow-y-auto bg-[#060B15] text-slate-100 p-1 relative'
-            : 'wl-admin-cockpit min-h-screen w-full flex flex-col bg-[#060B15] text-slate-100 p-2 relative'
+          isWebShell
+            ? 'wl-admin-cockpit h-screen max-h-screen w-full flex flex-col overflow-hidden bg-[#060B15] text-slate-100 p-2 relative'
+            : isNativeLayout
+              ? 'wl-admin-cockpit h-full min-h-screen w-full max-w-full flex flex-col overflow-y-auto bg-[#060B15] text-slate-100 p-1 relative'
+              : 'wl-admin-cockpit min-h-screen w-full flex flex-col bg-[#060B15] text-slate-100 p-2 relative'
         }
       >
         <NetworkStatusBanner />
@@ -974,7 +976,7 @@ function WorkLifeWorkspace({
         ref={mainScrollRef}
         className={
           isWebShell
-            ? 'flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden wl-desktop-scroll'
+            ? 'flex-1 min-h-0 w-full overflow-y-auto lg:overflow-y-scroll overflow-x-hidden wl-desktop-scroll'
             : isNativeLayout
               ? 'flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden wl-scroll-area pb-4'
               : 'flex-1 w-full'

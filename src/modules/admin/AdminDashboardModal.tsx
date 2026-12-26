@@ -1896,30 +1896,30 @@ export function AdminDashboardModal({
       <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
         <aside
           data-testid="admin-left-sidebar"
-          className={`shrink-0 bg-[#0B1220] border-r-2 border-[#293A57] flex flex-col min-h-0 select-none transition-[width] duration-150 ${
-            sidebarExpanded ? 'w-[144px] lg:w-[240px]' : 'w-[70px] sm:w-[132px] lg:w-[220px]'
+          className={`shrink-0 bg-[#0B1220] border-r-2 border-[#293A57] flex flex-col min-h-0 select-none transition-[width] duration-200 ${
+            sidebarExpanded ? 'w-[144px] lg:w-[290px]' : 'w-[70px] sm:w-[132px] lg:w-[110px]'
           }`}
         >
           <div
             data-testid="admin-bottom-nav-shell"
             className="flex flex-col flex-1 min-h-0 w-full"
           >
-            <div className="flex items-center justify-between gap-1 px-1 py-1 border-b border-[#293A57]/80 shrink-0">
+            <div className="flex items-center justify-between gap-1 px-1 lg:px-2 py-1 lg:py-2 border-b border-[#293A57]/80 shrink-0">
               <button
                 type="button"
                 data-testid="admin-sidebar-toggle"
                 aria-label={sidebarExpanded ? 'Sol menyunu yığ' : 'Sol menyunu genişləndir'}
                 title={sidebarExpanded ? 'Menyunu yığ' : 'Menyunu genişləndir'}
                 onClick={() => setSidebarExpanded((v) => !v)}
-                className="!min-w-0 !min-h-7 flex-1 h-7 rounded-lg bg-[#111B2E] border border-[#293A57] text-amber-300 flex items-center justify-center gap-1 cursor-pointer"
+                className="!min-w-0 !min-h-7 lg:!min-h-10 flex-1 h-7 lg:h-10 lg:px-3 rounded-lg lg:rounded-xl bg-[#111B2E] border border-[#293A57] hover:border-amber-400 text-amber-300 flex items-center justify-center gap-1 lg:gap-2 cursor-pointer transition-colors"
               >
                 {sidebarExpanded ? (
-                  <PanelLeftClose className="w-3.5 h-3.5 shrink-0" />
+                  <PanelLeftClose className="w-3.5 h-3.5 lg:w-5 lg:h-5 shrink-0" />
                 ) : (
-                  <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
+                  <PanelLeftOpen className="w-3.5 h-3.5 lg:w-5 lg:h-5 shrink-0" />
                 )}
                 {sidebarExpanded && (
-                  <span className="text-[8.5px] font-black uppercase truncate">Menyu</span>
+                  <span className="text-[8.5px] lg:text-xs font-black uppercase truncate">Menyu</span>
                 )}
               </button>
               <button
@@ -1929,9 +1929,9 @@ export function AdminDashboardModal({
                 onClick={() =>
                   bottomNavScrollRef.current?.scrollBy({ top: -140, behavior: 'smooth' })
                 }
-                className="!min-w-0 !min-h-7 w-6 h-7 rounded-lg bg-[#111B2E] border border-[#293A57] text-sky-300 flex items-center justify-center shrink-0 cursor-pointer"
+                className="!min-w-0 !min-h-7 lg:!min-h-9 w-6 lg:w-9 h-7 lg:h-9 rounded-lg lg:rounded-xl bg-[#111B2E] border border-[#293A57] hover:border-sky-400 text-sky-300 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
-                <ChevronUp className="w-3.5 h-3.5" />
+                <ChevronUp className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
               </button>
             </div>
 
@@ -1979,8 +1979,8 @@ export function AdminDashboardModal({
                     className="flex flex-col justify-between gap-0.5 min-h-0"
                   >
                     <p
-                      className={`text-[7.5px] font-black uppercase tracking-wider text-slate-400 px-1 truncate shrink-0 ${
-                        sidebarExpanded ? 'text-left' : 'text-center sm:text-left'
+                      className={`text-[7.5px] lg:text-xs font-black uppercase tracking-wider text-slate-400 px-1 lg:px-2.5 lg:pt-2 lg:pb-1 truncate shrink-0 ${
+                        sidebarExpanded ? 'text-left' : 'text-center sm:text-left lg:text-center'
                       }`}
                     >
                       {group.title}
@@ -2040,10 +2040,11 @@ export function AdminDashboardModal({
                               }
                               selectBottomSection(item.id);
                             }}
-                            className={`wl-drop-slot-shift !min-w-0 w-full flex-1 min-h-[34px] relative flex items-center rounded-lg transition-colors cursor-pointer ${
+                            title={item.label}
+                            className={`wl-drop-slot-shift !min-w-0 w-full flex-1 min-h-[34px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
                               sidebarExpanded
-                                ? 'flex-row justify-start px-2 py-1 gap-2'
-                                : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 justify-center px-0.5 py-1 gap-0.5'
+                                ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[48px] lg:px-3.5 lg:py-2.5 lg:gap-3.5'
+                                : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[54px] lg:px-1.5 lg:py-1.5 lg:gap-1 justify-center px-0.5 py-1 gap-0.5'
                             } ${
                               active
                                 ? 'wl-nav-active-glow border-l-2 border-amber-400 bg-[#17233B] text-amber-300 font-extrabold'
@@ -2061,12 +2062,16 @@ export function AdminDashboardModal({
                                 : ''
                             }`}
                           >
-                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <Icon
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                sidebarExpanded ? 'lg:w-6 lg:h-6' : 'lg:w-5 lg:h-5'
+                              }`}
+                            />
                             <span
-                              className={`text-[7.5px] sm:text-[9.5px] leading-tight truncate ${
+                              className={`truncate ${
                                 sidebarExpanded
-                                  ? 'text-left text-[10px]'
-                                  : 'text-center sm:text-left w-full'
+                                  ? 'text-left text-[10px] leading-tight lg:text-[15px] lg:font-bold'
+                                  : 'text-[7.5px] sm:text-[9.5px] leading-tight lg:text-[11px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
                               }`}
                             >
                               {item.label}
@@ -2080,7 +2085,7 @@ export function AdminDashboardModal({
               })}
             </nav>
 
-            <div className="px-1 py-1 border-t border-[#293A57]/80 shrink-0">
+            <div className="px-1 lg:px-2 py-1 lg:py-2 border-t border-[#293A57]/80 shrink-0">
               <button
                 type="button"
                 data-testid="admin-nav-slide-right"
@@ -2088,9 +2093,9 @@ export function AdminDashboardModal({
                 onClick={() =>
                   bottomNavScrollRef.current?.scrollBy({ top: 140, behavior: 'smooth' })
                 }
-                className="!min-w-0 !min-h-7 w-full h-7 rounded-lg bg-[#111B2E] border border-[#293A57] text-sky-300 flex items-center justify-center cursor-pointer"
+                className="!min-w-0 !min-h-7 lg:!min-h-9 w-full h-7 lg:h-9 rounded-lg lg:rounded-xl bg-[#111B2E] border border-[#293A57] hover:border-sky-400 text-sky-300 flex items-center justify-center cursor-pointer transition-colors"
               >
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
               </button>
             </div>
           </div>
@@ -2099,7 +2104,7 @@ export function AdminDashboardModal({
         {/* RIGHT SCROLLABLE MAIN CONTENT */}
         <div
           data-testid="admin-main-content"
-          className="flex-1 min-w-0 p-2 sm:p-2.5 lg:p-5 space-y-2 lg:space-y-3 overflow-y-auto wl-desktop-scroll"
+          className="flex-1 min-w-0 p-2 sm:p-2.5 lg:p-5 space-y-2 lg:space-y-3 overflow-y-auto lg:overflow-y-scroll wl-desktop-scroll"
         >
 
         {superAdminView === 'create_admin' && isSuperAdmin && (

@@ -2,6 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App.tsx';
 import { AZERBAIJAN_REGIONS } from '../../core/countryConfig.ts';
+import { I18nProvider } from '../../core/locales/i18n.tsx';
+import { ThemeProvider } from '../../core/theme.tsx';
+import { AdminDashboardModal } from '../../modules/admin/AdminDashboardModal.tsx';
+import { AdminSpeedometerGauge } from '../../modules/admin/AdminSpeedometerGauge.tsx';
 
 describe('WorkLife Desktop Web Platform', () => {
   const originalWidth = window.innerWidth;
@@ -119,5 +123,65 @@ describe('WorkLife Desktop Web Platform', () => {
     expect(screen.queryByTestId('web-landing-page')).not.toBeInTheDocument();
     expect(screen.queryByTestId('desktop-sidebar')).not.toBeInTheDocument();
     expect(screen.getByTestId('auth-screen-root')).toBeInTheDocument();
+  });
+
+  it('renders wide semicircle speedometers only on desktop web and keeps mobile APK unchanged', () => {
+    const { container, unmount } = render(
+      <AdminSpeedometerGauge
+        score={8.6}
+        activeUsersCount={4}
+        newUsers24hCount={2}
+        systemErrorsCount={0}
+        missingReceiptsCount={0}
+        latencyMs={42}
+      />
+    );
+    expect(container.querySelectorAll('svg[data-wide-semicircle="true"]').length).toBeGreaterThanOrEqual(6);
+    unmount();
+
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    });
+    (window as unknown as { WorkLifeNativeBridge?: Record<string, unknown> }).WorkLifeNativeBridge =
+      {};
+    const mobileRender = render(
+      <AdminSpeedometerGauge
+        score={8.6}
+        activeUsersCount={4}
+        newUsers24hCount={2}
+        systemErrorsCount={0}
+        missingReceiptsCount={0}
+        latencyMs={42}
+      />
+    );
+    expect(mobileRender.container.querySelectorAll('svg[data-wide-semicircle="true"]')).toHaveLength(0);
+  });
+
+  it('expands and collapses Admin left sidebar noticeably on desktop (110px <-> 290px) while keeping mobile classes', () => {
+    render(
+      <ThemeProvider>
+        <I18nProvider>
+          <AdminDashboardModal
+            accountUid="usr_superadmin_test"
+            accountType="super_admin"
+            standalone
+            onSwitchToUserView={vi.fn()}
+            onSignOut={vi.fn()}
+            onClose={vi.fn()}
+            onShowToast={vi.fn()}
+          />
+        </I18nProvider>
+      </ThemeProvider>
+    );
+
+    const sidebar = screen.getByTestId('admin-left-sidebar');
+    expect(sidebar.className).toContain('w-[70px]');
+    expect(sidebar.className).toContain('lg:w-[110px]');
+
+    fireEvent.click(screen.getByTestId('admin-sidebar-toggle'));
+    expect(sidebar.className).toContain('w-[144px]');
+    expect(sidebar.className).toContain('lg:w-[290px]');
   });
 });

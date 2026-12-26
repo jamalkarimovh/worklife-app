@@ -131,6 +131,69 @@
     color: #F1F5F9;
   }
 
+  @media (min-width: 1024px) {
+    .wl-desktop-scroll {
+      scrollbar-width: auto;
+      scrollbar-color: #64748B rgba(148, 163, 184, 0.14);
+    }
+
+    .wl-desktop-scroll::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+
+    .wl-desktop-scroll::-webkit-scrollbar-track {
+      background: rgba(148, 163, 184, 0.14);
+      border-left: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .wl-desktop-scroll::-webkit-scrollbar-thumb {
+      background: #64748B;
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    .wl-desktop-scroll::-webkit-scrollbar-thumb:hover {
+      background: #0D9488;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    .wl-admin-cockpit .wl-desktop-scroll,
+    .wl-admin-cockpit .wl-admin-scroll {
+      scrollbar-width: auto;
+      scrollbar-color: #38BDF8 #0B1220;
+    }
+
+    .wl-admin-cockpit .wl-desktop-scroll::-webkit-scrollbar,
+    .wl-admin-cockpit .wl-admin-scroll::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+
+    .wl-admin-cockpit .wl-desktop-scroll::-webkit-scrollbar-track,
+    .wl-admin-cockpit .wl-admin-scroll::-webkit-scrollbar-track {
+      background: #0B1220;
+      border-left: 1px solid #1E293B;
+    }
+
+    .wl-admin-cockpit .wl-desktop-scroll::-webkit-scrollbar-thumb,
+    .wl-admin-cockpit .wl-admin-scroll::-webkit-scrollbar-thumb {
+      background: #38BDF8;
+      border-radius: 9999px;
+      border: 2px solid #0B1220;
+      background-clip: content-box;
+    }
+
+    .wl-admin-cockpit .wl-desktop-scroll::-webkit-scrollbar-thumb:hover,
+    .wl-admin-cockpit .wl-admin-scroll::-webkit-scrollbar-thumb:hover {
+      background: #7DD3FC;
+      border: 2px solid #0B1220;
+      background-clip: content-box;
+    }
+  }
+
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
