@@ -17,10 +17,18 @@ import {
   UserRound,
   Wrench,
 } from 'lucide-react';
-import type { LanguageCode, PortalId } from '../../core/countryConfig.ts';
+import {
+  AZERBAIJAN_REGIONS,
+  type Coordinates,
+  type LanguageCode,
+  type PortalId,
+} from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { useTheme } from '../../core/theme.tsx';
-import type { JobListing } from '../../services/worklifeStore.ts';
+import {
+  loadRegisteredMarketStores,
+  type JobListing,
+} from '../../services/worklifeStore.ts';
 import type { MainTab } from '../layout/BottomNav.tsx';
 import { getDesktopInitials, isRealUploadedAvatar } from './desktopAvatar.ts';
 
@@ -32,6 +40,7 @@ interface DesktopTopHeaderProps {
   onNavigateTab: (tab: MainTab) => void;
   jobs: JobListing[];
   onFocusJobOnMap: (jobId: string) => void;
+  onFocusCoordsOnMap?: (coords: Coordinates, zoom: number, label: string) => void;
   unreadNotificationsCount?: number;
   unreadChatCount?: number;
   pendingReservationsCount?: number;
@@ -65,6 +74,7 @@ export function DesktopTopHeader({
   onNavigateTab,
   jobs,
   onFocusJobOnMap,
+  onFocusCoordsOnMap,
   unreadNotificationsCount = 0,
   unreadChatCount = 0,
   pendingReservationsCount = 0,
@@ -113,21 +123,73 @@ export function DesktopTopHeader({
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    const jobHits = jobs
+    type SearchHit =
+      | { kind: 'job'; id: string; label: string; sub: string }
+      | { kind: 'market'; id: string; label: string; sub: string; coords: Coordinates; zoom: number }
+      | { kind: 'region'; id: string; label: string; sub: string; coords: Coordinates; zoom: number }
+      | { kind: 'nav'; id: MainTab; label: string; sub: string };
+
+    const jobHits: SearchHit[] = jobs
       .filter(
         (j) =>
           j.title.toLowerCase().includes(q) ||
           String(j.jobNumber).includes(q) ||
           j.exactAddressNote.toLowerCase().includes(q)
       )
-      .slice(0, 5)
+      .slice(0, 4)
       .map((j) => ({
-        kind: 'job' as const,
+        kind: 'job',
         id: j.id,
         label: `#${j.jobNumber} · ${j.title}`,
         sub: j.exactAddressNote,
       }));
-    const navHits: Array<{ kind: 'nav'; id: MainTab; label: string; sub: string }> = (
+
+    const marketHits: SearchHit[] = loadRegisteredMarketStores()
+      .filter(
+        (st) =>
+          st.name.toLowerCase().includes(q) ||
+          st.address.toLowerCase().includes(q)
+      )
+      .slice(0, 3)
+      .map((st) => ({
+        kind: 'market',
+        id: st.id,
+        label: st.name,
+        sub: st.address,
+        coords: st.coords,
+        zoom: 15,
+      }));
+
+    const regionHits: SearchHit[] = AZERBAIJAN_REGIONS.filter(
+      (reg) =>
+        reg.nameAz.toLowerCase().includes(q) ||
+        reg.nameEn.toLowerCase().includes(q) ||
+        reg.nameRu.toLowerCase().includes(q) ||
+        reg.nameTr.toLowerCase().includes(q)
+    )
+      .slice(0, 4)
+      .map((reg) => ({
+        kind: 'region',
+        id: reg.id,
+        label:
+          locale === 'en'
+            ? reg.nameEn
+            : locale === 'ru'
+              ? reg.nameRu
+              : locale === 'tr'
+                ? reg.nameTr
+                : reg.nameAz,
+        sub:
+          locale === 'en'
+            ? 'Azerbaijan · City / District'
+            : locale === 'ru'
+              ? 'Азербайджан · Город / Район'
+              : 'Azərbaycan · Şəhər / Rayon',
+        coords: reg.coords,
+        zoom: 12,
+      }));
+
+    const navHits: SearchHit[] = (
       [
         { id: 'home', label: t('nav.home') },
         { id: 'map', label: t('nav.map') },
@@ -141,12 +203,12 @@ export function DesktopTopHeader({
       .filter((n) => n.label.toLowerCase().includes(q))
       .slice(0, 3)
       .map((n) => ({
-        kind: 'nav' as const,
+        kind: 'nav',
         id: n.id,
         label: n.label,
         sub: locale === 'en' ? 'Section' : locale === 'ru' ? 'Раздел' : 'Bölmə',
       }));
-    return [...jobHits, ...navHits];
+    return [...jobHits, ...marketHits, ...regionHits, ...navHits].slice(0, 10);
   }, [jobs, locale, searchQuery, t]);
 
   const activePortalMeta = PORTAL_ITEMS.find((p) => p.id === activePortal) ?? PORTAL_ITEMS[0];
@@ -204,7 +266,10 @@ export function DesktopTopHeader({
         </span>
 
         {searchOpen && searchQuery.trim().length > 0 && (
-          <div className="absolute left-0 right-0 top-11 z-50 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2B] p-1.5 space-y-1">
+          <div
+            data-testid="desktop-global-search-results"
+            className="absolute left-0 right-0 top-11 z-50 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2B] p-1.5 space-y-1 max-h-80 overflow-y-auto"
+          >
             {searchResults.length === 0 ? (
               <p className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
                 {locale === 'en' ? 'No results found' : 'Nəticə tapılmadı'}
@@ -214,9 +279,16 @@ export function DesktopTopHeader({
                 <button
                   key={`${res.kind}-${res.id}`}
                   type="button"
+                  data-testid={`desktop-search-hit-${res.kind}-${res.id}`}
                   onClick={() => {
                     if (res.kind === 'job') {
                       onFocusJobOnMap(res.id);
+                    } else if (res.kind === 'region' || res.kind === 'market') {
+                      if (onFocusCoordsOnMap) {
+                        onFocusCoordsOnMap(res.coords, res.zoom, res.label);
+                      } else {
+                        onNavigateTab('map');
+                      }
                     } else {
                       onNavigateTab(res.id);
                     }

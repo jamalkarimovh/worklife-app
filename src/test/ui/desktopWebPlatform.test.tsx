@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App.tsx';
 import { AZERBAIJAN_REGIONS } from '../../core/countryConfig.ts';
@@ -7,6 +7,7 @@ import { ThemeProvider } from '../../core/theme.tsx';
 import { AdminDashboardModal } from '../../modules/admin/AdminDashboardModal.tsx';
 import { AdminSpeedometerGauge } from '../../modules/admin/AdminSpeedometerGauge.tsx';
 import { OpenJobCard } from '../../modules/employer/components/OpenJobCard.tsx';
+import { useLiveGeolocation } from '../../modules/map/hooks/useLiveGeolocation.ts';
 import type { JobListing } from '../../services/worklifeStore.ts';
 
 describe('WorkLife Desktop Web Platform', () => {
@@ -68,12 +69,17 @@ describe('WorkLife Desktop Web Platform', () => {
     expect(pageText).not.toMatch(/\d+\s*(AZN|₼)/i);
   });
 
-  it('switches from Landing Page to DesktopAuthWrapper and back', () => {
+  it('switches from Landing Page to centered DesktopAuthWrapper (no left aside) and back', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('landing-login-btn'));
-    expect(screen.getByTestId('desktop-auth-wrapper')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('landing-register-btn'));
+    const wrapper = screen.getByTestId('desktop-auth-wrapper');
+    expect(wrapper).toBeInTheDocument();
+    expect(wrapper.querySelector('aside')).toBeNull();
     expect(screen.getByTestId('auth-screen-root')).toBeInTheDocument();
+    expect(screen.getByTestId('register-platform-grid').children).toHaveLength(5);
+    expect(screen.getByTestId('second-role-none')).toHaveTextContent('Yalnız İşsahibi');
+    expect(screen.getByTestId('second-role-none').textContent).not.toMatch(/Active Indigo/i);
 
     fireEvent.click(screen.getByTestId('desktop-auth-back-landing'));
     expect(screen.getByTestId('web-landing-page')).toBeInTheDocument();
@@ -265,20 +271,95 @@ describe('WorkLife Desktop Web Platform', () => {
     fireEvent.click(screen.getByTestId('desktop-map-mode-orders'));
     expect(screen.getByTestId('desktop-map-mode-orders')).toHaveAttribute('aria-pressed', 'true');
 
-    // Jump back to map -> Split-View returns with synced mode and live map search
+    // Jump back to map -> Split-View returns with synced mode and NO floating map search bar
     fireEvent.click(screen.getByTestId('operations-open-map-btn'));
     await waitFor(() => {
       expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
     });
     expect(screen.getByTestId('desktop-map-mode-orders')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('map-floating-search-input')).not.toBeInTheDocument();
 
-    const mapSearchInput = screen.getByTestId('map-floating-search-input');
-    fireEvent.focus(mapSearchInput);
-    fireEvent.change(mapSearchInput, { target: { value: 'Gəncə' } });
+    // Top Header global search finds Gəncə region cleanly and routes to map
+    const globalSearch = screen.getByTestId('desktop-global-search');
+    fireEvent.focus(globalSearch);
+    fireEvent.change(globalSearch, { target: { value: 'Gəncə' } });
     await waitFor(() => {
-      expect(screen.getByTestId('map-floating-search-results')).toBeInTheDocument();
-      expect(screen.getByTestId('map-search-hit-region-ganja')).toBeInTheDocument();
+      expect(screen.getByTestId('desktop-global-search-results')).toBeInTheDocument();
+      expect(screen.getByTestId('desktop-search-hit-region-ganja')).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByTestId('desktop-search-hit-region-ganja'));
+    await waitFor(() => {
+      expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
+    });
+  });
+
+  it('falls back from high-accuracy GPS error to low-accuracy fix and refreshes on handleRecenter without premature fallback', () => {
+    const onFly = vi.fn();
+    const onErr = vi.fn();
+    const originalGeo = navigator.geolocation;
+    const mockGetCurrentPosition = vi.fn(
+      (
+        success: PositionCallback,
+        error: PositionErrorCallback | null | undefined,
+        options?: PositionOptions
+      ) => {
+        if (options?.enableHighAccuracy) {
+          error?.({ code: 3, message: 'timeout', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
+        } else {
+          success({
+            coords: {
+              latitude: 40.6828,
+              longitude: 46.3606,
+              accuracy: 35,
+              altitude: null,
+              altitudeAccuracy: null,
+              heading: null,
+              speed: null,
+              toJSON: () => ({}),
+            },
+            timestamp: Date.now(),
+            toJSON: () => ({}),
+          } as GeolocationPosition);
+        }
+      }
+    );
+    const mockWatchPosition = vi.fn(() => 77);
+    const mockClearWatch = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: mockGetCurrentPosition,
+        watchPosition: mockWatchPosition,
+        clearWatch: mockClearWatch,
+      },
+    });
+
+    try {
+      const { result } = renderHook(() =>
+        useLiveGeolocation({ lat: 40.4093, lng: 49.8671 }, undefined, onFly, onErr)
+      );
+
+      expect(result.current.hasLiveGps).toBe(true);
+      expect(result.current.gpsStatus).toBe('live');
+      expect(result.current.userPos.lat).toBeCloseTo(40.6828, 3);
+      expect(onFly).toHaveBeenCalledWith({ lat: 40.6828, lng: 46.3606 }, 16);
+
+      const callsBeforeRecenter = mockGetCurrentPosition.mock.calls.length;
+      onFly.mockClear();
+      act(() => {
+        result.current.handleRecenter();
+      });
+      // Must NOT jump to Baku fallback; must trigger a fresh getCurrentPosition check!
+      expect(mockGetCurrentPosition.mock.calls.length).toBeGreaterThan(callsBeforeRecenter);
+      expect(onFly).not.toHaveBeenCalledWith({ lat: 40.4093, lng: 49.8671 }, 13);
+      expect(onFly).toHaveBeenCalledWith({ lat: 40.6828, lng: 46.3606 }, 16);
+      expect(onErr).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: originalGeo,
+      });
+    }
   });
 
   it('keeps sidebar collapse icon (not phone) and renders locked Paket and Receipts in Account Hub', async () => {

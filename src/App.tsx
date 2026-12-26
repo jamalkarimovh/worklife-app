@@ -164,6 +164,12 @@ function WorkLifeWorkspace({
   const [activeMarketChatOrderId, setActiveMarketChatOrderId] = useState<string | null>(null);
   const [focusedMarketOrderId, setFocusedMarketOrderId] = useState<string | null>(null);
   const [mapFocusedJobId, setMapFocusedJobId] = useState<string | null>(null);
+  const [mapFocusedExternalTarget, setMapFocusedExternalTarget] = useState<{
+    coords: Coordinates;
+    zoom?: number;
+    label?: string;
+    nonce: number;
+  } | null>(null);
   const [menuFocusedJobId, setMenuFocusedJobId] = useState<string | null>(null);
   const [pendingMenuBoltDraft, setPendingMenuBoltDraft] = useState<DraftJobPayload | null>(null);
   const [pickingBoltFromMenu, setPickingBoltFromMenu] = useState(false);
@@ -949,6 +955,10 @@ function WorkLifeWorkspace({
             setMapFocusedJobId(jobId);
             navigateToTab('map');
           }}
+          onFocusCoordsOnMap={(coords, zoom, label) => {
+            setMapFocusedExternalTarget({ coords, zoom, label, nonce: Date.now() });
+            navigateToTab('map');
+          }}
           unreadNotificationsCount={unreadNotificationsCount}
           unreadChatCount={unreadChatCount}
           pendingReservationsCount={pendingReservationsCount}
@@ -1073,6 +1083,8 @@ function WorkLifeWorkspace({
                 focusedMarketOrderId={focusedMarketOrderId}
                 focusedJobId={mapFocusedJobId}
                 onClearFocusedJobId={() => setMapFocusedJobId(null)}
+                focusedExternalTarget={mapFocusedExternalTarget}
+                onClearFocusedExternalTarget={() => setMapFocusedExternalTarget(null)}
                 initialSharedJobId={sharedDeepLinkJob?.id ?? null}
                 externalPendingDraft={pendingMenuBoltDraft}
                 externalPickingBoltLocation={pickingBoltFromMenu}

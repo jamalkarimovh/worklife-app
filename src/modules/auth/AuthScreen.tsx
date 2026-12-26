@@ -22,15 +22,25 @@ import {
 interface AuthScreenProps {
   initialRegisterMode?: boolean;
   onExitPreview?: () => void;
+  desktopWide?: boolean;
+  onModeChange?: (isRegister: boolean) => void;
 }
 
-export function AuthScreen({ initialRegisterMode = false, onExitPreview }: AuthScreenProps = {}) {
+export function AuthScreen({
+  initialRegisterMode = false,
+  onExitPreview,
+  desktopWide = false,
+  onModeChange,
+}: AuthScreenProps = {}) {
   const { signInWithCredentials, resetPasswordWithPhone } = useAuth();
   const { locale, setLocale, t } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const country = getActiveCountry('AZ');
 
   const [isRegisterMode, setIsRegisterMode] = useState(initialRegisterMode);
+  useEffect(() => {
+    onModeChange?.(isRegisterMode);
+  }, [isRegisterMode, onModeChange]);
   const selectedRegisterPortal: PortalId = 'employer';
   const [showPhoneForm, setShowPhoneForm] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -223,7 +233,11 @@ export function AuthScreen({ initialRegisterMode = false, onExitPreview }: AuthS
   return (
     <div
       data-testid="auth-screen-root"
-      className="min-h-full flex flex-col justify-between p-4 bg-[#F8FAFC] dark:bg-[#0B1120]"
+      className={
+        desktopWide
+          ? 'w-full flex flex-col justify-between p-5 sm:p-6 bg-transparent'
+          : 'min-h-full flex flex-col justify-between p-4 bg-[#F8FAFC] dark:bg-[#0B1120]'
+      }
     >
       {onExitPreview && (
         <div
@@ -243,83 +257,122 @@ export function AuthScreen({ initialRegisterMode = false, onExitPreview }: AuthS
           </button>
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 pb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <WorkLifeLogo69 dataTestId="auth-logo-69" className="w-9 h-9 shrink-0" />
-          <span className="font-display font-extrabold text-base text-slate-900 dark:text-white tracking-tight truncate">
-            {t('app.name')}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div ref={langMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setShowLangMenu((v) => !v)}
-              aria-expanded={showLangMenu}
-              aria-label={t('acc.language')}
-              className="min-h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Globe className="w-3.5 h-3.5 text-teal-600" />
-              <span>{locale.toUpperCase()}</span>
-            </button>
-            {showLangMenu && (
-              <div className="absolute right-0 mt-1 w-32 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg z-40 overflow-hidden">
-                {(['az', 'tr', 'ru', 'en'] as LanguageCode[]).map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => {
-                      setLocale(code);
-                      setShowLangMenu(false);
-                    }}
-                    className={`w-full px-3 py-2 text-left text-xs font-bold cursor-pointer ${
-                      locale === code
-                        ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {code === 'az'
-                      ? 'Azərbaycan'
-                      : code === 'tr'
-                        ? 'Türkçe'
-                        : code === 'ru'
-                          ? 'Русский'
-                          : 'English'}
-                  </button>
-                ))}
-              </div>
-            )}
+      {!desktopWide && (
+        <div className="flex items-center justify-between gap-2 pb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <WorkLifeLogo69 dataTestId="auth-logo-69" className="w-9 h-9 shrink-0" />
+            <span className="font-display font-extrabold text-base text-slate-900 dark:text-white tracking-tight truncate">
+              {t('app.name')}
+            </span>
           </div>
 
-          <button
-            type="button"
-            data-testid="auth-theme-toggle-btn"
-            onClick={toggleTheme}
-            aria-label={t('acc.theme')}
-            className="min-w-9 min-h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shadow-none cursor-pointer"
-          >
-            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-      </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div ref={langMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setShowLangMenu((v) => !v)}
+                aria-expanded={showLangMenu}
+                aria-label={t('acc.language')}
+                className="min-h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Globe className="w-3.5 h-3.5 text-teal-600" />
+                <span>{locale.toUpperCase()}</span>
+              </button>
+              {showLangMenu && (
+                <div className="absolute right-0 mt-1 w-32 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg z-40 overflow-hidden">
+                  {(['az', 'tr', 'ru', 'en'] as LanguageCode[]).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => {
+                        setLocale(code);
+                        setShowLangMenu(false);
+                      }}
+                      className={`w-full px-3 py-2 text-left text-xs font-bold cursor-pointer ${
+                        locale === code
+                          ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {code === 'az'
+                        ? 'Azərbaycan'
+                        : code === 'tr'
+                          ? 'Türkçe'
+                          : code === 'ru'
+                            ? 'Русский'
+                            : 'English'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-      <div className="my-auto py-3">
-        <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 space-y-4">
+            <button
+              type="button"
+              data-testid="auth-theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={t('acc.theme')}
+              className="min-w-9 min-h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shadow-none cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className={desktopWide ? 'w-full' : 'my-auto py-3'}>
+        <div
+          className={
+            desktopWide
+              ? 'space-y-5'
+              : 'rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 space-y-4'
+          }
+        >
           {isRegisterMode ? (
             <div
               data-testid="auth-register-hero"
-              className="p-3.5 rounded-2xl bg-gradient-to-br from-teal-600 via-teal-600 to-emerald-600 text-white space-y-1"
+              className={
+                desktopWide
+                  ? 'px-6 py-4 rounded-xl bg-gradient-to-r from-[#0EA597] via-[#0D9488] to-[#059669] text-white space-y-1 shadow-md shadow-teal-950/30'
+                  : 'p-3.5 rounded-2xl bg-gradient-to-br from-teal-600 via-teal-600 to-emerald-600 text-white space-y-1'
+              }
             >
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase tracking-wider">
-                WorkLife
-              </span>
-              <h1 className="font-display text-lg font-extrabold leading-tight">
-                {t('auth.registerHeading')}
-              </h1>
-              <p className="text-[11.5px] text-white/90 leading-relaxed">
+              {desktopWide ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/20 text-[10.5px] font-extrabold uppercase tracking-wider">
+                    WORKLIFE
+                  </span>
+                  <span className="text-white/75 text-sm font-bold">•</span>
+                  <h1 className="font-display text-xl font-extrabold leading-tight">
+                    {t('auth.registerHeading')}
+                  </h1>
+                </div>
+              ) : (
+                <>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase tracking-wider">
+                    WorkLife
+                  </span>
+                  <h1 className="font-display text-lg font-extrabold leading-tight">
+                    {t('auth.registerHeading')}
+                  </h1>
+                </>
+              )}
+              <p className={desktopWide ? 'text-xs text-white/90' : 'text-[11.5px] text-white/90 leading-relaxed'}>
                 {t('auth.subtitle')}
               </p>
+            </div>
+          ) : desktopWide ? (
+            <div className="px-5 py-4 rounded-xl bg-gradient-to-r from-[#0EA597] via-[#0D9488] to-[#059669] text-white space-y-1 shadow-md shadow-teal-950/30">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/20 text-[10.5px] font-extrabold uppercase tracking-wider">
+                  WORKLIFE
+                </span>
+                <span className="text-white/75 text-sm font-bold">•</span>
+                <h1 className="font-display text-lg font-extrabold leading-tight">
+                  {t('auth.welcome')}
+                </h1>
+              </div>
+              <p className="text-xs text-white/90">{t('auth.subtitle')}</p>
             </div>
           ) : (
             <div className="space-y-1">
@@ -344,6 +397,7 @@ export function AuthScreen({ initialRegisterMode = false, onExitPreview }: AuthS
           <StandardAuthForm
             key={selectedRegisterPortal}
             isRegisterMode={isRegisterMode}
+            desktopWide={desktopWide}
             initialPortal={selectedRegisterPortal}
             phonePrefix={country.phonePrefix}
             acceptedRules={acceptedRules}

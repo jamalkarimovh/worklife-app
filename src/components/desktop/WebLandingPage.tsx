@@ -25,6 +25,12 @@ import {
   Wrench,
 } from 'lucide-react';
 import { WorkLifeLogo69 } from '../ui/WorkLifeLogo69.tsx';
+import heroBakuBg from '../../assets/desktop/hero-baku.jpg';
+import portalEmployerBg from '../../assets/desktop/portal-employer.jpg';
+import portalWorkerBg from '../../assets/desktop/portal-worker.jpg';
+import portalMarketBg from '../../assets/desktop/portal-market.jpg';
+import portalDeliveryBg from '../../assets/desktop/portal-delivery.jpg';
+import portalCompanyBg from '../../assets/desktop/portal-company.jpg';
 import {
   AZERBAIJAN_REGIONS,
   type AzerbaijanRegion,
@@ -575,34 +581,49 @@ const PORTAL_META: Array<{
   accentBg: string;
   accentText: string;
   accentBorder: string;
+  hoverBorder: string;
+  badgeBg: string;
+  art: string;
 }> = [
   {
     id: 'employer',
     icon: BriefcaseBusiness,
     accentBg: 'bg-[#0B1F3A]/8 dark:bg-sky-500/15',
     accentText: 'text-[#0B1F3A] dark:text-sky-300',
-    accentBorder: 'border-[#0B1F3A]/20 dark:border-sky-500/30',
+    accentBorder: 'border-[#0B1F3A]/20 dark:border-sky-500/35',
+    hoverBorder: 'hover:border-sky-500/60',
+    badgeBg: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30',
+    art: portalEmployerBg,
   },
   {
     id: 'worker',
     icon: Wrench,
     accentBg: 'bg-[#0D9488]/10 dark:bg-teal-500/15',
     accentText: 'text-[#0D9488] dark:text-teal-300',
-    accentBorder: 'border-[#0D9488]/30 dark:border-teal-500/30',
+    accentBorder: 'border-[#0D9488]/30 dark:border-teal-500/35',
+    hoverBorder: 'hover:border-teal-500/60',
+    badgeBg: 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30',
+    art: portalWorkerBg,
   },
   {
     id: 'market',
     icon: Store,
     accentBg: 'bg-[#D97706]/10 dark:bg-amber-500/15',
     accentText: 'text-[#D97706] dark:text-amber-300',
-    accentBorder: 'border-[#D97706]/30 dark:border-amber-500/30',
+    accentBorder: 'border-[#D97706]/30 dark:border-amber-500/35',
+    hoverBorder: 'hover:border-amber-500/60',
+    badgeBg: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    art: portalMarketBg,
   },
   {
     id: 'delivery',
     icon: Truck,
-    accentBg: 'bg-sky-500/10 dark:bg-sky-500/15',
-    accentText: 'text-sky-700 dark:text-sky-300',
-    accentBorder: 'border-sky-500/30 dark:border-sky-500/30',
+    accentBg: 'bg-cyan-500/10 dark:bg-cyan-500/15',
+    accentText: 'text-cyan-700 dark:text-cyan-300',
+    accentBorder: 'border-cyan-500/30 dark:border-cyan-500/35',
+    hoverBorder: 'hover:border-cyan-500/60',
+    badgeBg: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+    art: portalDeliveryBg,
   },
   {
     id: 'company',
@@ -610,8 +631,52 @@ const PORTAL_META: Array<{
     accentBg: 'bg-slate-200/70 dark:bg-slate-800',
     accentText: 'text-slate-500 dark:text-slate-400',
     accentBorder: 'border-slate-300 dark:border-slate-700',
+    hoverBorder: '',
+    badgeBg: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-400/30',
+    art: portalCompanyBg,
   },
 ];
+
+function renderHeroHeadline(locale: LanguageCode) {
+  if (locale === 'en') {
+    return (
+      <>
+        Azerbaijan’s{' '}
+        <span className="text-[#2DD4BF]">Unified Service,</span>{' '}
+        Craftsman, Market &amp; Courier{' '}
+        <span className="text-[#2DD4BF]">Ecosystem</span>
+      </>
+    );
+  }
+  if (locale === 'ru') {
+    return (
+      <>
+        Единая{' '}
+        <span className="text-[#2DD4BF]">экосистема услуг,</span>{' '}
+        мастеров, маркетов и курьеров{' '}
+        <span className="text-[#2DD4BF]">Азербайджана</span>
+      </>
+    );
+  }
+  if (locale === 'tr') {
+    return (
+      <>
+        Azerbaycan’ın{' '}
+        <span className="text-[#2DD4BF]">Birleşik Hizmet,</span>{' '}
+        Usta, Market ve Kurye{' '}
+        <span className="text-[#2DD4BF]">Ekosistemi</span>
+      </>
+    );
+  }
+  return (
+    <>
+      Azərbaycanın{' '}
+      <span className="text-[#2DD4BF]">Vahid Xidmət,</span>{' '}
+      Usta, Market və Kuryer{' '}
+      <span className="text-[#2DD4BF]">Ekosistemi</span>
+    </>
+  );
+}
 
 const LANGS: LanguageCode[] = ['az', 'tr', 'ru', 'en'];
 
@@ -657,40 +722,41 @@ export function WebLandingPage({
   return (
     <div
       data-testid="web-landing-page"
-      className="min-h-screen w-full bg-[#F8FAFC] dark:bg-[#09111E] text-slate-900 dark:text-slate-100 wl-desktop-shell wl-desktop-blueprint-bg overflow-x-hidden"
+      className="min-h-screen w-full bg-[#F8FAFC] dark:bg-[#07111F] text-slate-900 dark:text-slate-100 wl-desktop-shell wl-desktop-blueprint-bg overflow-x-hidden"
     >
       {/* Sticky Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0D1523]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80">
+      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#07111F]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/70">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <a href="#top" className="flex items-center gap-2.5 shrink-0 no-underline">
-            <WorkLifeLogo69 className="w-9 h-9" />
+            <WorkLifeLogo69 className="w-8 h-8" />
             <div className="leading-tight">
               <span className="block font-display text-lg font-extrabold tracking-tight text-[#0B1F3A] dark:text-white">
-                WorkLife
+                WorkLife{' '}
+                <span className="text-[#0D9488] dark:text-[#2DD4BF] text-sm font-bold">v4.9</span>
               </span>
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-[#0D9488]">
-                v49 Web Platform
+              <span className="block text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                Web Platform
               </span>
             </div>
           </a>
 
           <nav
             aria-label="Landing navigation"
-            className="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-600 dark:text-slate-300"
+            className="hidden lg:flex items-center gap-6 text-xs font-bold text-slate-600 dark:text-slate-300"
           >
-            <a href="#portals" className="hover:text-[#0D9488] transition-colors">
+            <a href="#portals" className="hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors">
               {copy.navPortals}
             </a>
-            <a href="#services" className="hover:text-[#0D9488] transition-colors">
+            <a href="#services" className="hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors">
               {copy.navServices}
             </a>
-            <a href="#regions" className="hover:text-[#0D9488] transition-colors">
+            <a href="#regions" className="hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors">
               {copy.navRegions}
             </a>
-            <a href="#apk" className="hover:text-[#0D9488] transition-colors">
+            <a href="#apk" className="hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors">
               {copy.navApk}
             </a>
-            <a href="#contact" className="hover:text-[#0D9488] transition-colors">
+            <a href="#contact" className="hover:text-[#0D9488] dark:hover:text-[#2DD4BF] transition-colors">
               {copy.navContact}
             </a>
           </nav>
@@ -698,14 +764,14 @@ export function WebLandingPage({
           <div className="flex items-center gap-2 shrink-0">
             <div
               data-testid="landing-lang-switcher"
-              className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0D1523] p-0.5"
+              className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#0D1829] p-0.5"
             >
               {LANGS.map((code) => (
                 <button
                   key={code}
                   type="button"
                   onClick={() => setLocale(code)}
-                  className={`!min-w-0 !min-h-8 px-2 rounded-lg text-[11px] font-extrabold uppercase cursor-pointer transition-colors ${
+                  className={`!min-w-0 !min-h-8 px-2 rounded-lg text-[10.5px] font-extrabold uppercase cursor-pointer transition-colors ${
                     locale === code
                       ? 'bg-[#0B1F3A] text-white dark:bg-[#0D9488]'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10'
@@ -721,7 +787,7 @@ export function WebLandingPage({
               data-testid="landing-theme-btn"
               onClick={toggleTheme}
               aria-label="Tema"
-              className="w-9 h-9 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D1523] text-slate-700 dark:text-amber-300 flex items-center justify-center cursor-pointer hover:bg-slate-50 dark:hover:bg-white/10"
+              className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0D1829] text-slate-700 dark:text-amber-300 flex items-center justify-center cursor-pointer hover:bg-slate-50 dark:hover:bg-white/10"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -732,7 +798,7 @@ export function WebLandingPage({
               onClick={onOpenLogin}
               className={`px-4 h-9 rounded-xl border text-xs font-extrabold cursor-pointer transition-colors ${
                 theme === 'dark'
-                  ? 'border-white/25 bg-[#112A4C] hover:bg-[#193B68] text-white'
+                  ? 'border-slate-700/90 bg-[#101C2F] hover:border-teal-400/70 text-white'
                   : 'border-[#0B1F3A]/20 bg-white hover:bg-slate-100 text-[#0B1F3A]'
               }`}
             >
@@ -743,7 +809,7 @@ export function WebLandingPage({
               type="button"
               data-testid="landing-register-btn"
               onClick={onOpenRegister}
-              className="px-4 h-9 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold cursor-pointer transition-colors"
+              className="px-4 h-9 rounded-xl bg-gradient-to-r from-[#0EA597] to-[#10B981] hover:brightness-105 text-white text-xs font-extrabold cursor-pointer transition-all"
             >
               {copy.registerBtn}
             </button>
@@ -751,63 +817,101 @@ export function WebLandingPage({
         </div>
       </header>
 
-      {/* Hero Section */}
+      {/* Atmospheric Full-Bleed Baku Twilight Hero (Zero right-side info box) */}
       <section
         id="top"
-        className="relative bg-[#0B1F3A] text-white border-b border-white/10 overflow-hidden"
+        className="relative bg-[#07111F] text-white border-b border-slate-800/80 overflow-hidden"
       >
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-20 pointer-events-none"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 18% 20%, #0D9488 0%, transparent 45%), radial-gradient(circle at 82% 75%, #D97706 0%, transparent 40%)',
-          }}
-        />
-        <div className="relative max-w-7xl mx-auto px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.9fr)] gap-10 items-center">
-          <div className="space-y-6">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-[#F59E0B] text-xs font-bold">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{copy.heroBadge}</span>
-            </span>
+        {/* Full-bleed Baku Flame Towers twilight backdrop */}
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
+          <img
+            src={heroBakuBg}
+            alt=""
+            className="w-full h-full object-cover object-right-bottom opacity-90"
+          />
+          {/* Left-to-right seamless dark navy fade so left copy stays razor sharp */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, #07111F 0%, rgba(7,17,31,0.96) 36%, rgba(7,17,31,0.72) 56%, rgba(7,17,31,0.18) 82%, rgba(7,17,31,0.28) 100%)',
+            }}
+          />
+          {/* Soft top & bottom fade into the page */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(7,17,31,0.45) 0%, transparent 25%, transparent 78%, rgba(7,17,31,0.92) 100%)',
+            }}
+          />
+        </div>
 
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-[1.12] tracking-tight text-white">
-              {copy.heroTitle}
+        <div className="relative max-w-7xl mx-auto px-6 py-16 sm:py-20 lg:py-28 min-h-[540px] lg:min-h-[600px] flex items-center">
+          <div className="w-full max-w-[660px] space-y-6">
+            {/* Brand + Official Platform Pill */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center gap-2">
+                <WorkLifeLogo69 className="w-7 h-7" />
+                <span className="font-display text-sm font-extrabold tracking-tight text-white">
+                  WorkLife <span className="text-[#2DD4BF]">v4.9</span>
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/15 backdrop-blur-sm text-slate-200 text-[11px] font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                <span>
+                  {locale === 'en'
+                    ? 'Official Desktop & Mobile Platform'
+                    : locale === 'ru'
+                      ? 'Официальная веб- и мобильная платформа'
+                      : locale === 'tr'
+                        ? 'Resmi Web ve Mobil Platform'
+                        : 'Rəsmi Kompüter və Mobil Platforma'}
+                </span>
+              </span>
+            </div>
+
+            <h1 className="font-display text-3xl sm:text-5xl xl:text-[52px] font-extrabold leading-[1.09] tracking-tight text-white">
+              {renderHeroHeadline(locale)}
             </h1>
 
-            <p className="text-base lg:text-lg text-slate-200/90 leading-relaxed max-w-2xl">
+            <p className="text-sm sm:text-[15.5px] text-slate-300/95 leading-relaxed max-w-xl">
               {copy.heroSubtitle}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3">
+            {/* Primary CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
+                data-testid="landing-hero-login-btn"
                 onClick={onOpenLogin}
-                className="px-6 h-12 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                className="px-6 h-12 rounded-xl bg-gradient-to-r from-[#0EA597] via-[#0D9488] to-[#10B981] hover:brightness-110 text-white text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer transition-all shadow-lg shadow-teal-950/50"
               >
                 <span>{copy.ctaPrimary}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
+                data-testid="landing-hero-register-btn"
                 onClick={onOpenRegister}
-                className="px-6 h-12 rounded-xl bg-white/10 hover:bg-white/15 border border-white/25 text-white text-sm font-extrabold cursor-pointer transition-colors"
+                className="px-6 h-12 rounded-xl bg-[#0F1C2F]/85 hover:bg-[#162742] border border-slate-600/70 hover:border-teal-400/60 backdrop-blur-sm text-white text-sm font-extrabold cursor-pointer transition-colors"
               >
                 {copy.ctaSecondary}
               </button>
             </div>
 
-            <div className="pt-4 border-t border-white/15 space-y-2.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-300">
+            {/* Subtle Divider + 4-Across Demo Buttons */}
+            <div className="pt-6 border-t border-white/12 space-y-3 max-w-[630px]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
                 {copy.demoHeading}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {(
                   [
-                    { id: 'employer', label: copy.demoEmployer, icon: BriefcaseBusiness, cls: 'hover:border-sky-400 hover:bg-sky-500/20' },
-                    { id: 'worker', label: copy.demoWorker, icon: Wrench, cls: 'hover:border-[#0D9488] hover:bg-[#0D9488]/25' },
-                    { id: 'market', label: copy.demoMarket, icon: Store, cls: 'hover:border-[#F59E0B] hover:bg-[#D97706]/25' },
-                    { id: 'delivery', label: copy.demoDelivery, icon: Truck, cls: 'hover:border-cyan-400 hover:bg-cyan-500/20' },
+                    { id: 'employer', label: copy.demoEmployer, icon: BriefcaseBusiness, cls: 'hover:border-sky-400/80 hover:bg-sky-500/15' },
+                    { id: 'worker', label: copy.demoWorker, icon: Wrench, cls: 'hover:border-[#2DD4BF]/80 hover:bg-[#0D9488]/20' },
+                    { id: 'market', label: copy.demoMarket, icon: Store, cls: 'hover:border-amber-400/80 hover:bg-[#D97706]/20' },
+                    { id: 'delivery', label: copy.demoDelivery, icon: Truck, cls: 'hover:border-cyan-400/80 hover:bg-cyan-500/15' },
                   ] as const
                 ).map((item) => {
                   const Icon = item.icon;
@@ -818,9 +922,9 @@ export function WebLandingPage({
                       data-testid={`landing-demo-${item.id}`}
                       disabled={busyDemo !== null}
                       onClick={() => void handleDemo(item.id)}
-                      className={`px-3 h-11 rounded-xl bg-white/8 border border-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 ${item.cls}`}
+                      className={`px-3 h-11 rounded-xl bg-[#101C2F]/80 border border-slate-700/85 backdrop-blur-sm text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 ${item.cls}`}
                     >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <Icon className="w-3.5 h-3.5 shrink-0 text-slate-300" />
                       <span className="truncate">{busyDemo === item.id ? '...' : item.label}</span>
                     </button>
                   );
@@ -828,68 +932,34 @@ export function WebLandingPage({
               </div>
             </div>
           </div>
-
-          {/* Live Ecosystem Flow Card */}
-          <div className="rounded-3xl bg-[#112A4C] border border-white/15 p-6 space-y-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-white">
-                  {copy.flowTitle}
-                </h2>
-                <p className="text-xs text-slate-300 mt-0.5">{copy.flowSubtitle}</p>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#0D9488]/25 border border-[#0D9488]/50 text-teal-200 text-[10px] font-extrabold shrink-0">
-                CRDT · LIVE
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {copy.flowSteps.map((step, idx) => {
-                const icons = [BriefcaseBusiness, Wrench, Store, Truck];
-                const colors = [
-                  'bg-sky-500/20 text-sky-300 border-sky-400/30',
-                  'bg-[#0D9488]/25 text-teal-200 border-teal-400/30',
-                  'bg-[#D97706]/25 text-amber-200 border-amber-400/30',
-                  'bg-cyan-500/20 text-cyan-200 border-cyan-400/30',
-                ];
-                const Icon = icons[idx] ?? BriefcaseBusiness;
-                return (
-                  <div
-                    key={step.title}
-                    className="flex items-start gap-3 p-3 rounded-2xl bg-[#071529]/70 border border-white/10"
-                  >
-                    <div
-                      className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${colors[idx]}`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-white">{step.title}</p>
-                      <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{step.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
-              {copy.metrics.map((m) => (
-                <div
-                  key={m.label}
-                  className="p-3 rounded-2xl bg-white/5 border border-white/10"
-                >
-                  <p className="font-display text-lg font-extrabold text-[#F59E0B]">{m.value}</p>
-                  <p className="text-[11px] text-slate-300 mt-0.5">{m.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* 4+1 Portals Section */}
+      {/* Executive Key Metrics Strip */}
+      <section className="w-full border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-[#0B1525]/90 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto px-6 py-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {copy.metrics.map((m) => (
+            <div
+              key={m.label}
+              className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#101A2B]/80"
+            >
+              <span className="font-display text-xl sm:text-2xl font-extrabold text-[#0D9488] dark:text-[#2DD4BF] shrink-0">
+                {m.value}
+              </span>
+              <span className="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300 leading-tight">
+                {m.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4+1 Portals Section with Bespoke Illustrations */}
       <section id="portals" className="max-w-7xl mx-auto px-6 py-16 space-y-8">
         <div className="max-w-2xl space-y-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D9488]/10 border border-[#0D9488]/30 text-[#0D9488] dark:text-[#2DD4BF] text-[11px] font-extrabold uppercase tracking-wider">
+            {copy.navPortals}
+          </span>
           <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0B1F3A] dark:text-white">
             {copy.portalsTitle}
           </h2>
@@ -898,7 +968,7 @@ export function WebLandingPage({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {PORTAL_META.map((meta) => {
             const Icon = meta.icon;
             const info = copy.portalCards[meta.id];
@@ -908,13 +978,28 @@ export function WebLandingPage({
                 key={meta.id}
                 data-testid={`landing-portal-${meta.id}`}
                 aria-disabled={isLocked ? 'true' : undefined}
-                className={`rounded-2xl border p-6 flex flex-col justify-between gap-4 ${
+                className={`relative overflow-hidden rounded-2xl border p-6 flex flex-col justify-between gap-5 transition-colors ${
                   isLocked
-                    ? 'bg-slate-100/90 dark:bg-[#111A2B]/50 border-dashed border-slate-300 dark:border-slate-700 opacity-85'
-                    : 'bg-white dark:bg-[#111A2B] border-slate-200 dark:border-slate-800/80'
+                    ? 'md:col-span-2 bg-slate-100/90 dark:bg-[#0D1626]/90 border-dashed border-slate-300 dark:border-slate-700/80 opacity-90'
+                    : `bg-white dark:bg-[#101A2B] border-slate-200 dark:border-slate-800/90 ${meta.hoverBorder}`
                 }`}
               >
-                <div className="space-y-3">
+                {/* Right-side Bespoke Blueprint Illustration */}
+                <img
+                  src={meta.art}
+                  alt=""
+                  aria-hidden="true"
+                  className={`pointer-events-none select-none hidden sm:block absolute right-0 top-0 h-full object-cover object-right ${
+                    isLocked ? 'w-[34%] opacity-15 dark:opacity-25' : 'w-[42%] opacity-15 dark:opacity-35'
+                  }`}
+                  style={{
+                    maskImage: 'linear-gradient(to left, rgba(0,0,0,1) 30%, rgba(0,0,0,0) 100%)',
+                    WebkitMaskImage:
+                      'linear-gradient(to left, rgba(0,0,0,1) 30%, rgba(0,0,0,0) 100%)',
+                  }}
+                />
+
+                <div className="relative z-10 space-y-3 max-w-[85%]">
                   <div className="flex items-start justify-between gap-2">
                     <div
                       className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${meta.accentBg} ${meta.accentText} ${meta.accentBorder}`}
@@ -922,7 +1007,7 @@ export function WebLandingPage({
                       <Icon className="w-5 h-5" />
                     </div>
                     {isLocked && (
-                      <span className="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-[10.5px] font-extrabold inline-flex items-center gap-1">
+                      <span className="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700/70 text-amber-800 dark:text-amber-300 text-[10.5px] font-extrabold inline-flex items-center gap-1">
                         <Lock className="w-3 h-3" />
                         <span>{copy.comingSoon}</span>
                       </span>
@@ -938,7 +1023,7 @@ export function WebLandingPage({
                     </p>
                   </div>
 
-                  <ul className="space-y-2 pt-1">
+                  <ul className={`space-y-1.5 pt-1 ${isLocked ? 'sm:flex sm:items-center sm:gap-5 sm:space-y-0' : ''}`}>
                     {info.points.map((pt) => (
                       <li
                         key={pt}
@@ -947,7 +1032,7 @@ export function WebLandingPage({
                         {isLocked ? (
                           <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                         ) : (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#0D9488] shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#2DD4BF] shrink-0 mt-0.5" />
                         )}
                         <span>{pt}</span>
                       </li>
@@ -956,14 +1041,16 @@ export function WebLandingPage({
                 </div>
 
                 {!isLocked && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDemo(meta.id as ActivePortalId)}
-                    className="w-full h-10 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:border-[#0D9488] hover:text-[#0D9488] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <span>Demo</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="relative z-10 flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleDemo(meta.id as ActivePortalId)}
+                      className={`h-9 px-4 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors hover:brightness-110 ${meta.badgeBg}`}
+                    >
+                      <span>Demo</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
             );
@@ -973,16 +1060,16 @@ export function WebLandingPage({
         {/* Transparency Banner (No Demo Monetary Figures) */}
         <div
           data-testid="landing-transparency-banner"
-          className="rounded-2xl border border-[#D97706]/35 bg-amber-50/80 dark:bg-amber-950/30 p-5 flex flex-col sm:flex-row sm:items-center gap-4"
+          className="rounded-2xl border border-[#D97706]/35 bg-amber-50/80 dark:bg-amber-950/25 p-5 flex flex-col sm:flex-row sm:items-center gap-4"
         >
-          <div className="w-10 h-10 rounded-xl bg-[#D97706]/15 border border-[#D97706]/30 text-[#D97706] dark:text-amber-300 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#D97706]/15 border border-[#D97706]/35 text-[#D97706] dark:text-amber-300 flex items-center justify-center shrink-0">
             <Lock className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <h3 className="font-display text-sm font-extrabold text-amber-950 dark:text-amber-200">
               {copy.transparencyTitle}
             </h3>
-            <p className="text-xs sm:text-sm text-amber-900/90 dark:text-amber-100/85 mt-0.5 leading-relaxed">
+            <p className="text-xs sm:text-sm text-amber-900/90 dark:text-amber-100/80 mt-0.5 leading-relaxed">
               {copy.transparencyDesc}
             </p>
           </div>
@@ -992,10 +1079,13 @@ export function WebLandingPage({
       {/* Services & Live Map Infrastructure */}
       <section
         id="services"
-        className="w-full bg-white dark:bg-[#111A2B]/60 border-y border-slate-200 dark:border-slate-800/80"
+        className="w-full bg-white/80 dark:bg-[#0B1525]/85 border-y border-slate-200 dark:border-slate-800/80"
       >
         <div className="max-w-7xl mx-auto px-6 py-16 space-y-8">
           <div className="max-w-2xl space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold uppercase tracking-wider">
+              {copy.navServices}
+            </span>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0B1F3A] dark:text-white">
               {copy.servicesTitle}
             </h2>
@@ -1007,13 +1097,19 @@ export function WebLandingPage({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {copy.services.map((svc, idx) => {
               const icons = [Route, Navigation, Users, QrCode];
+              const accents = [
+                'bg-teal-500/12 border-teal-500/30 text-teal-600 dark:text-[#2DD4BF]',
+                'bg-sky-500/12 border-sky-500/30 text-sky-600 dark:text-sky-300',
+                'bg-indigo-500/12 border-indigo-500/30 text-indigo-600 dark:text-indigo-300',
+                'bg-amber-500/12 border-amber-500/30 text-amber-600 dark:text-amber-300',
+              ];
               const Icon = icons[idx] ?? KeyRound;
               return (
                 <div
                   key={svc.title}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-[#F8FAFC] dark:bg-[#0D1523] p-5 space-y-3"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-[#F8FAFC] dark:bg-[#101A2B] p-5 space-y-3 hover:border-teal-500/40 transition-colors"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-[#0D9488]/12 border border-[#0D9488]/30 text-[#0D9488] flex items-center justify-center">
+                  <div className={`w-10 h-10 rounded-xl border flex items-center justify-center ${accents[idx] ?? accents[0]}`}>
                     <Icon className="w-5 h-5" />
                   </div>
                   <h3 className="font-display text-base font-extrabold text-[#0B1F3A] dark:text-white">
@@ -1033,7 +1129,7 @@ export function WebLandingPage({
       <section id="regions" className="max-w-7xl mx-auto px-6 py-16 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D9488]/10 border border-[#0D9488]/30 text-[#0D9488] text-xs font-extrabold">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D9488]/10 border border-[#0D9488]/30 text-[#0D9488] dark:text-[#2DD4BF] text-xs font-extrabold">
               <MapPin className="w-3.5 h-3.5" />
               <span>
                 {AZERBAIJAN_REGIONS.length} {copy.regionsCountSuffix}
@@ -1055,7 +1151,7 @@ export function WebLandingPage({
               value={regionQuery}
               onChange={(e) => setRegionQuery(e.target.value)}
               placeholder={copy.regionsSearchPlaceholder}
-              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111A2B] text-xs font-semibold"
+              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#101A2B] text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-teal-500/70"
             />
           </div>
         </div>
@@ -1070,7 +1166,7 @@ export function WebLandingPage({
                 className={`px-3.5 h-9 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                   regionFilter === key
                     ? 'bg-[#0B1F3A] text-white border-[#0B1F3A] dark:bg-[#0D9488] dark:border-[#0D9488]'
-                    : 'bg-white dark:bg-[#111A2B] border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0D9488]'
+                    : 'bg-white dark:bg-[#101A2B] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#0D9488]'
                 }`}
               >
                 {copy.regionFilters[key]}
@@ -1090,9 +1186,9 @@ export function WebLandingPage({
               <div
                 key={region.id}
                 data-testid={`landing-region-${region.id}`}
-                className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111A2B] flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#101A2B] hover:border-teal-500/40 transition-colors flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
-                <MapPin className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#2DD4BF] shrink-0" />
                 <span className="truncate">{getRegionName(region, locale)}</span>
               </div>
             ))}
@@ -1104,9 +1200,13 @@ export function WebLandingPage({
       <section id="apk" className="max-w-7xl mx-auto px-6 pb-16">
         <div
           data-testid="landing-apk-section"
-          className="rounded-3xl bg-[#0B1F3A] text-white border border-white/15 p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_auto] gap-8 items-center"
+          className="relative overflow-hidden rounded-3xl bg-[#0B1728] text-white border border-slate-700/80 p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_auto] gap-8 items-center"
         >
-          <div className="space-y-4">
+          <div
+            aria-hidden="true"
+            className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-teal-500/15 blur-3xl pointer-events-none"
+          />
+          <div className="relative z-10 space-y-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D97706]/20 border border-[#D97706]/40 text-[#F59E0B] text-xs font-extrabold">
               <Smartphone className="w-3.5 h-3.5" />
               <span>{copy.apkBadge}</span>
@@ -1118,25 +1218,25 @@ export function WebLandingPage({
             <ul className="space-y-2 pt-1">
               {copy.apkFeatures.map((feat) => (
                 <li key={feat} className="flex items-center gap-2 text-xs sm:text-sm text-slate-200">
-                  <CheckCircle2 className="w-4 h-4 text-[#0D9488] shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[#2DD4BF] shrink-0" />
                   <span>{feat}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="flex flex-col gap-3 min-w-[240px]">
+          <div className="relative z-10 flex flex-col gap-3 min-w-[240px]">
             <button
               type="button"
               onClick={onOpenLogin}
-              className="w-full h-12 px-5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full h-12 px-5 rounded-xl bg-gradient-to-r from-[#0EA597] to-[#10B981] hover:brightness-110 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
             >
               <Download className="w-4 h-4" />
               <span>{copy.apkOpenWeb}</span>
             </button>
             <a
               href="mailto:worklife.information@gmail.com?subject=WorkLife%20Android%20APK%20v49"
-              className="w-full h-11 px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors no-underline"
+              className="w-full h-11 px-5 rounded-xl bg-white/8 hover:bg-white/14 border border-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors no-underline"
             >
               <Smartphone className="w-4 h-4 text-[#F59E0B]" />
               <span>WorkLife-v49-debug.apk</span>
@@ -1159,7 +1259,7 @@ export function WebLandingPage({
       {/* Contact & Footer */}
       <footer
         id="contact"
-        className="w-full bg-white dark:bg-[#050F1E] border-t border-slate-200 dark:border-slate-800/80"
+        className="w-full bg-white dark:bg-[#050C17] border-t border-slate-200 dark:border-slate-800/80"
       >
         <div className="max-w-7xl mx-auto px-6 py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -1178,9 +1278,9 @@ export function WebLandingPage({
             <a
               data-testid="landing-contact-email"
               href="mailto:worklife.information@gmail.com"
-              className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-[#F8FAFC] dark:bg-[#111A2B] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white hover:border-[#0D9488] transition-colors no-underline"
+              className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#101A2B] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white hover:border-[#0D9488] transition-colors no-underline"
             >
-              <Mail className="w-4 h-4 text-[#0D9488] shrink-0" />
+              <Mail className="w-4 h-4 text-[#0D9488] dark:text-[#2DD4BF] shrink-0" />
               <div>
                 <span className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
                   {copy.contactEmailLabel}
@@ -1189,7 +1289,7 @@ export function WebLandingPage({
               </div>
             </a>
 
-            <div className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-[#F8FAFC] dark:bg-[#111A2B] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white">
+            <div className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#101A2B] flex items-center gap-2.5 text-[#0B1F3A] dark:text-white">
               <Phone className="w-4 h-4 text-[#D97706] shrink-0" />
               <div>
                 <span className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">

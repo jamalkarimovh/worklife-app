@@ -125,17 +125,31 @@ export function readFreshDeviceLocation(): Coordinates | null {
   return readNativeAndroidLocation();
 }
 
+export type LiveGpsStatus = 'idle' | 'locating' | 'live' | 'denied' | 'unavailable';
+export type GpsErrorReason = 'denied' | 'timeout' | 'unavailable' | 'unsupported';
+
+function classifyGeoError(err?: { code?: number } | null): GpsErrorReason {
+  if (err?.code === 1) return 'denied';
+  if (err?.code === 3) return 'timeout';
+  return 'unavailable';
+}
+
 export function useLiveGeolocation(
   fallbackCenter: Coordinates,
   defaultPosition?: Coordinates,
   onRecenterFlyTo?: (coords: Coordinates, zoom: number) => void,
-  onGpsError?: () => void,
+  onGpsError?: (reason?: GpsErrorReason) => void,
   onGpsMotion?: (heading: number | null | undefined, speedMps: number | null | undefined) => void
 ) {
   const defaultLat = defaultPosition?.lat;
   const defaultLng = defaultPosition?.lng;
 
   const [hasLiveGps, setHasLiveGps] = useState<boolean>(() => Boolean(readNativeAndroidLocation()));
+  const [gpsStatus, setGpsStatus] = useState<LiveGpsStatus>(() => {
+    if (readNativeAndroidLocation()) return 'live';
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return 'unavailable';
+    return 'idle';
+  });
   const [userPos, setUserPos] = useState<Coordinates>(() => {
     const nativeGps = readNativeAndroidLocation();
     if (nativeGps) return nativeGps;
@@ -150,6 +164,19 @@ export function useLiveGeolocation(
   const lastCommittedPosRef = useRef<Coordinates>(userPos);
   const lastCommittedAccuracyRef = useRef<number | null>(null);
   const lastCommittedTimeRef = useRef<number>(0);
+
+  const onRecenterFlyToRef = useRef(onRecenterFlyTo);
+  const onGpsErrorRef = useRef(onGpsError);
+  const onGpsMotionRef = useRef(onGpsMotion);
+  useEffect(() => {
+    onRecenterFlyToRef.current = onRecenterFlyTo;
+  }, [onRecenterFlyTo]);
+  useEffect(() => {
+    onGpsErrorRef.current = onGpsError;
+  }, [onGpsError]);
+  useEffect(() => {
+    onGpsMotionRef.current = onGpsMotion;
+  }, [onGpsMotion]);
 
   const commitPositionIfMoved = useCallback(
     (
@@ -169,7 +196,11 @@ export function useLiveGeolocation(
         hasInitialCenter: hasCenteredOnLiveGpsRef.current,
       });
 
-      if (!accept) return;
+      if (!accept) {
+        setGpsStatus('live');
+        setHasLiveGps(true);
+        return;
+      }
 
       const prevPos = lastCommittedPosRef.current;
       const elapsedSec = Math.max(0.5, (now - lastCommittedTimeRef.current) / 1000);
@@ -182,6 +213,7 @@ export function useLiveGeolocation(
       }
       lastCommittedTimeRef.current = now;
       setHasLiveGps(true);
+      setGpsStatus('live');
       setUserPos(next);
 
       // Report genuine travel bearing to Waze heading controller when moving cleanly
@@ -194,18 +226,18 @@ export function useLiveGeolocation(
           meta.speed >= 1.2 &&
           hasFineAccuracy
         ) {
-          onGpsMotion?.(meta.heading, meta.speed);
+          onGpsMotionRef.current?.(meta.heading, meta.speed);
         } else if (hasFineAccuracy && movedMeters >= 14 && movedMeters / elapsedSec >= 1.0) {
-          onGpsMotion?.(computeTravelBearingDeg(prevPos, next), movedMeters / elapsedSec);
+          onGpsMotionRef.current?.(computeTravelBearingDeg(prevPos, next), movedMeters / elapsedSec);
         }
       }
 
       if (allowInitialCenter && !hasCenteredOnLiveGpsRef.current) {
         hasCenteredOnLiveGpsRef.current = true;
-        onRecenterFlyTo?.(next, 16);
+        onRecenterFlyToRef.current?.(next, 16);
       }
     },
-    [onGpsMotion, onRecenterFlyTo]
+    []
   );
 
   useEffect(() => {
@@ -233,69 +265,91 @@ export function useLiveGeolocation(
       return;
     }
 
+    let cancelled = false;
+    let activeWatchId: number | null = null;
+    let usingFallbackWatch = false;
+
+    const applyPosition = (pos: GeolocationPosition, allowInitialCenter: boolean) => {
+      if (cancelled) return;
+      commitPositionIfMoved(
+        {
+          lat: Number(pos.coords.latitude.toFixed(5)),
+          lng: Number(pos.coords.longitude.toFixed(5)),
+        },
+        allowInitialCenter,
+        {
+          accuracy: pos.coords.accuracy,
+          heading: pos.coords.heading,
+          speed: pos.coords.speed,
+        }
+      );
+    };
+
+    const locatingTimer = !nativePayload
+      ? window.setTimeout(() => {
+          if (!cancelled && !liveGpsPosRef.current) setGpsStatus('locating');
+        }, 0)
+      : null;
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        commitPositionIfMoved(
-          {
-            lat: Number(pos.coords.latitude.toFixed(5)),
-            lng: Number(pos.coords.longitude.toFixed(5)),
-          },
-          true,
-          {
-            accuracy: pos.coords.accuracy,
-            heading: pos.coords.heading,
-            speed: pos.coords.speed,
-          }
-        );
-      },
-      () => {
+      (pos) => applyPosition(pos, true),
+      (err) => {
+        if (cancelled) return;
+        const reason = classifyGeoError(err);
+        if (reason === 'denied') {
+          if (!liveGpsPosRef.current) setGpsStatus('denied');
+          return;
+        }
         navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            commitPositionIfMoved(
-              {
-                lat: Number(pos.coords.latitude.toFixed(5)),
-                lng: Number(pos.coords.longitude.toFixed(5)),
-              },
-              true,
-              {
-                accuracy: pos.coords.accuracy,
-                heading: pos.coords.heading,
-                speed: pos.coords.speed,
-              }
-            );
-          },
+          (pos) => applyPosition(pos, true),
           () => {
-            // Non-blocking fallback
+            if (!cancelled && !liveGpsPosRef.current) {
+              setGpsStatus('unavailable');
+            }
           },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+          { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
         );
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+      { enableHighAccuracy: true, timeout: 7000, maximumAge: 10000 }
     );
 
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        commitPositionIfMoved(
-          {
-            lat: Number(pos.coords.latitude.toFixed(5)),
-            lng: Number(pos.coords.longitude.toFixed(5)),
-          },
-          false,
-          {
-            accuracy: pos.coords.accuracy,
-            heading: pos.coords.heading,
-            speed: pos.coords.speed,
-          }
-        );
+    const startFallbackWatch = () => {
+      if (cancelled || usingFallbackWatch) return;
+      usingFallbackWatch = true;
+      if (activeWatchId !== null) {
+        navigator.geolocation.clearWatch(activeWatchId);
+      }
+      activeWatchId = navigator.geolocation.watchPosition(
+        (pos) => applyPosition(pos, !hasCenteredOnLiveGpsRef.current),
+        (err2) => {
+          if (cancelled || liveGpsPosRef.current) return;
+          setGpsStatus(classifyGeoError(err2) === 'denied' ? 'denied' : 'unavailable');
+        },
+        { enableHighAccuracy: false, timeout: 25000, maximumAge: 15000 }
+      );
+    };
+
+    activeWatchId = navigator.geolocation.watchPosition(
+      (pos) => applyPosition(pos, !hasCenteredOnLiveGpsRef.current),
+      (err) => {
+        if (cancelled) return;
+        if (classifyGeoError(err) === 'denied') {
+          if (!liveGpsPosRef.current) setGpsStatus('denied');
+          return;
+        }
+        startFallbackWatch();
       },
-      () => {
-        // Non-blocking fallback
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 3000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
     );
 
     return () => {
-      navigator.geolocation.clearWatch(watchId);
+      cancelled = true;
+      if (locatingTimer !== null) {
+        window.clearTimeout(locatingTimer);
+      }
+      if (activeWatchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(activeWatchId);
+      }
     };
   }, [commitPositionIfMoved, defaultLat, defaultLng]);
 
@@ -305,6 +359,7 @@ export function useLiveGeolocation(
       liveGpsPosRef.current = nativeNow;
       lastCommittedPosRef.current = nativeNow;
       setHasLiveGps(true);
+      setGpsStatus('live');
       setUserPos(nativeNow);
       return nativeNow;
     }
@@ -317,45 +372,88 @@ export function useLiveGeolocation(
       liveGpsPosRef.current = nativeNow;
       lastCommittedPosRef.current = nativeNow;
       setHasLiveGps(true);
+      setGpsStatus('live');
       setUserPos(nativeNow);
-      onRecenterFlyTo?.(nativeNow, 16);
+      onRecenterFlyToRef.current?.(nativeNow, 16);
       return;
-    }
-
-    if (liveGpsPosRef.current) {
-      onRecenterFlyTo?.(liveGpsPosRef.current, 16);
-      return;
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const lat = Number(pos.coords.latitude.toFixed(5));
-          const lng = Number(pos.coords.longitude.toFixed(5));
-          if (!isValidCoordinate(lat, lng)) {
-            onGpsError?.();
-            return;
-          }
-          const next = { lat, lng };
-          liveGpsPosRef.current = next;
-          lastCommittedPosRef.current = next;
-          setHasLiveGps(true);
-          setUserPos(next);
-          onRecenterFlyTo?.(next, 16);
-        },
-        () => {
-          onGpsError?.();
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
     }
 
     const fallback =
       defaultLat !== undefined && defaultLng !== undefined && isValidCoordinate(defaultLat, defaultLng)
         ? { lat: defaultLat, lng: defaultLng }
         : fallbackCenter;
-    onRecenterFlyTo?.(fallback, 13);
-  }, [defaultLat, defaultLng, fallbackCenter, onGpsError, onRecenterFlyTo]);
 
-  return { userPos, setUserPos, hasLiveGps, getLatestCoords, handleRecenter };
+    if (liveGpsPosRef.current) {
+      // Immediately center on cached fix for instant UX, then keep going to fetch a fresh fix
+      onRecenterFlyToRef.current?.(liveGpsPosRef.current, 16);
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      if (!liveGpsPosRef.current) {
+        setGpsStatus('unavailable');
+        onRecenterFlyToRef.current?.(fallback, 13);
+      }
+      onGpsErrorRef.current?.('unsupported');
+      return;
+    }
+
+    if (!liveGpsPosRef.current) {
+      setGpsStatus('locating');
+    }
+
+    const applyFreshFix = (pos: GeolocationPosition) => {
+      const lat = Number(pos.coords.latitude.toFixed(5));
+      const lng = Number(pos.coords.longitude.toFixed(5));
+      if (!isValidCoordinate(lat, lng)) {
+        if (!liveGpsPosRef.current) {
+          setGpsStatus('unavailable');
+          onRecenterFlyToRef.current?.(fallback, 13);
+        }
+        onGpsErrorRef.current?.('unavailable');
+        return;
+      }
+      const next = { lat, lng };
+      liveGpsPosRef.current = next;
+      lastCommittedPosRef.current = next;
+      lastCommittedTimeRef.current = Date.now();
+      if (typeof pos.coords.accuracy === 'number' && Number.isFinite(pos.coords.accuracy)) {
+        lastCommittedAccuracyRef.current = pos.coords.accuracy;
+      }
+      hasCenteredOnLiveGpsRef.current = true;
+      setHasLiveGps(true);
+      setGpsStatus('live');
+      setUserPos(next);
+      onRecenterFlyToRef.current?.(next, 16);
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      applyFreshFix,
+      (err) => {
+        const reason = classifyGeoError(err);
+        if (reason === 'denied') {
+          if (!liveGpsPosRef.current) {
+            setGpsStatus('denied');
+            onRecenterFlyToRef.current?.(fallback, 13);
+          }
+          onGpsErrorRef.current?.('denied');
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          applyFreshFix,
+          (err2) => {
+            const reason2 = classifyGeoError(err2);
+            if (!liveGpsPosRef.current) {
+              setGpsStatus(reason2 === 'denied' ? 'denied' : 'unavailable');
+              onRecenterFlyToRef.current?.(fallback, 13);
+            }
+            onGpsErrorRef.current?.(reason2);
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+        );
+      },
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+    );
+  }, [defaultLat, defaultLng, fallbackCenter]);
+
+  return { userPos, setUserPos, hasLiveGps, gpsStatus, getLatestCoords, handleRecenter };
 }

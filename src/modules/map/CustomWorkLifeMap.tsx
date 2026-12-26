@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { OBSIDIAN_GOLD_PRO_PALETTE } from './bakuFallbackTileLayer.ts';
 import {
-  AZERBAIJAN_REGIONS,
   SUBSCRIPTION_TIERS,
   getActiveCountry,
   type Coordinates,
@@ -75,11 +74,11 @@ import type { MenuSubView } from '../menu/MenuProfileModules.tsx';
 import { CompanyMapView } from './components/CompanyMapView.tsx';
 import { DeliveryMapView } from './components/DeliveryMapView.tsx';
 import { EmployerMapView } from './components/EmployerMapView.tsx';
-import { MapCanvas, type MapSearchResultItem } from './components/MapCanvas.tsx';
+import { MapCanvas } from './components/MapCanvas.tsx';
 import { MarketMapView } from './components/MarketMapView.tsx';
 import { WorkerMapView, type WorkerVisibleJobEntry } from './components/WorkerMapView.tsx';
 import { useLeafletMap } from './hooks/useLeafletMap.ts';
-import { useLiveGeolocation } from './hooks/useLiveGeolocation.ts';
+import { useLiveGeolocation, type GpsErrorReason } from './hooks/useLiveGeolocation.ts';
 import { useLiveHeading } from './hooks/useLiveHeading.ts';
 import { useRoadRoutes } from './hooks/useRoadRoutes.ts';
 import {
@@ -107,6 +106,8 @@ interface CustomWorkLifeMapProps {
   focusedMarketOrderId?: string | null;
   focusedJobId?: string | null;
   onClearFocusedJobId?: () => void;
+  focusedExternalTarget?: { coords: Coordinates; zoom?: number; label?: string; nonce: number } | null;
+  onClearFocusedExternalTarget?: () => void;
   initialSharedJobId?: string | null;
   externalPendingDraft?: DraftJobPayload | null;
   externalPickingBoltLocation?: boolean;
@@ -181,6 +182,8 @@ export function CustomWorkLifeMap({
   focusedMarketOrderId,
   focusedJobId,
   onClearFocusedJobId,
+  focusedExternalTarget,
+  onClearFocusedExternalTarget,
   initialSharedJobId,
   externalPendingDraft,
   externalPickingBoltLocation,
@@ -375,9 +378,22 @@ export function CustomWorkLifeMap({
     mountKey: activePortal,
   });
 
-  const handleGpsError = useCallback(() => {
-    onShowToast(t('map.gpsEnablePrompt'));
-  }, [onShowToast, t]);
+  const handleGpsError = useCallback(
+    (reason?: GpsErrorReason) => {
+      if (reason === 'denied') {
+        onShowToast(
+          'Brauzerdə konum (GPS) icazəsi bağlıdır — ünvan sətrindəki kilid ikonundan icazə verin.'
+        );
+        return;
+      }
+      if (reason === 'timeout' || reason === 'unavailable') {
+        onShowToast('Canlı GPS siqnalı tapılmadı — cihazın konum xidmətini yoxlayın.');
+        return;
+      }
+      onShowToast(t('map.gpsEnablePrompt'));
+    },
+    [onShowToast, t]
+  );
 
   const handleRecenterWithWazeOffset = useCallback(
     (coords: Coordinates, zoom: number) => {
@@ -387,7 +403,7 @@ export function CustomWorkLifeMap({
     [centerOnUserWithOffset, effectivePickingAnyLocation, wazeHeadingUp]
   );
 
-  const { userPos, hasLiveGps, getLatestCoords, handleRecenter: rawHandleRecenter } =
+  const { userPos, hasLiveGps, gpsStatus, getLatestCoords, handleRecenter: rawHandleRecenter } =
     useLiveGeolocation(
       country.defaultCenter,
       defaultPosition,
@@ -533,6 +549,21 @@ export function CustomWorkLifeMap({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [flyTo, focusedJobId, jobs, onClearFocusedJobId, setSelectedJobId]);
+
+  useEffect(() => {
+    if (!focusedExternalTarget) return;
+    const { coords, zoom, label } = focusedExternalTarget;
+    const timer = window.setTimeout(() => {
+      setIsFollowingUser(false);
+      mapRef.current?.invalidateSize({ animate: false, pan: false });
+      flyTo(coords, zoom ?? 12);
+      if (label) {
+        onShowToastRef.current(`Xəritə yönləndirildi: ${label}`);
+      }
+      onClearFocusedExternalTarget?.();
+    }, 30);
+    return () => window.clearTimeout(timer);
+  }, [flyTo, focusedExternalTarget, mapRef, onClearFocusedExternalTarget]);
 
   const workerVisibleEntries = useMemo<WorkerVisibleJobEntry[]>(() => {
     const entries: WorkerVisibleJobEntry[] = [];
@@ -1422,7 +1453,6 @@ export function CustomWorkLifeMap({
     userPos.lng,
   ]);
 
-  const [mapSearchQuery, setMapSearchQuery] = useState('');
   const [desktopMapMode, setDesktopMapMode] = usePersistedState<'workers' | 'orders' | 'couriers'>(
     `${persistenceScope}:desktop_map_mode`,
     'workers'
@@ -1439,86 +1469,18 @@ export function CustomWorkLifeMap({
         ? marketOrders.length + courierCallouts.length
         : courierCallouts.length;
   const regionLabel = country.code === 'AZ' ? 'Bakı' : country.code;
+  const gpsPrefix = hasLiveGps ? 'Canlı GPS aktiv · ' : '';
   const mapStatusSummary = isEmployer
     ? desktopMapMode === 'orders'
-      ? `${regionLabel} ətrafı · ${employerMyJobs.filter((j) => j.status === 'open').length} açıq sifariş`
+      ? `${regionLabel} ətrafı · ${gpsPrefix}${employerMyJobs.filter((j) => j.status === 'open').length} açıq sifariş`
       : desktopMapMode === 'couriers'
-        ? `${regionLabel} ətrafı · Kuryer rejimi`
-        : `${regionLabel} ətrafı · ${nearbyLiveCount} aktiv qeyd yaxınlıqdadır`
+        ? `${regionLabel} ətrafı · ${gpsPrefix}Kuryer rejimi`
+        : `${regionLabel} ətrafı · ${gpsPrefix}${nearbyLiveCount} aktiv qeyd yaxınlıqdadır`
     : isWorker
-      ? `${regionLabel} ətrafı · ${workerVisibleEntries.length} açıq iş elanı`
+      ? `${regionLabel} ətrafı · ${gpsPrefix}${workerVisibleEntries.length} açıq iş elanı`
       : isMarket
-        ? `${regionLabel} ətrafı · ${marketOrders.length} sifariş · ${courierCallouts.length} çağırış`
-        : `${regionLabel} ətrafı · ${courierCallouts.length} aktiv çağırış`;
-
-  const mapSearchResults = useMemo<MapSearchResultItem[]>(() => {
-    const q = mapSearchQuery.trim().toLowerCase();
-    if (!q) return [];
-    const hits: MapSearchResultItem[] = [];
-    for (const j of jobs) {
-      if (
-        j.title.toLowerCase().includes(q) ||
-        j.exactAddressNote.toLowerCase().includes(q) ||
-        String(j.jobNumber).includes(q)
-      ) {
-        hits.push({
-          id: j.id,
-          label: `#${j.jobNumber} · ${j.title}`,
-          sublabel: j.exactAddressNote,
-          kind: 'job',
-          coords: j.exactCoords,
-          zoom: 16,
-        });
-      }
-      if (hits.length >= 3) break;
-    }
-    for (const st of registeredMarketStores) {
-      if (
-        st.name.toLowerCase().includes(q) ||
-        st.address.toLowerCase().includes(q)
-      ) {
-        hits.push({
-          id: st.id,
-          label: st.name,
-          sublabel: st.address,
-          kind: 'market',
-          coords: st.coords,
-          zoom: 15,
-        });
-      }
-      if (hits.length >= 5) break;
-    }
-    for (const reg of AZERBAIJAN_REGIONS) {
-      if (
-        reg.nameAz.toLowerCase().includes(q) ||
-        reg.nameEn.toLowerCase().includes(q) ||
-        reg.nameRu.toLowerCase().includes(q) ||
-        reg.nameTr.toLowerCase().includes(q)
-      ) {
-        hits.push({
-          id: reg.id,
-          label: reg.nameAz,
-          sublabel: 'Azərbaycan · Şəhər / Rayon',
-          kind: 'region',
-          coords: reg.coords,
-          zoom: 12,
-        });
-      }
-      if (hits.length >= 6) break;
-    }
-    return hits.slice(0, 6);
-  }, [jobs, mapSearchQuery, registeredMarketStores]);
-
-  const handleSelectMapSearchResult = useCallback(
-    (item: MapSearchResultItem) => {
-      setIsFollowingUser(false);
-      flyTo(item.coords, item.zoom ?? 14);
-      if (item.kind === 'job') setSelectedJobId(item.id);
-      setMapSearchQuery(item.label);
-      onShowToast(`Xəritə yönləndirildi: ${item.label}`);
-    },
-    [flyTo, onShowToast, setSelectedJobId]
-  );
+        ? `${regionLabel} ətrafı · ${gpsPrefix}${marketOrders.length} sifariş · ${courierCallouts.length} çağırış`
+        : `${regionLabel} ətrafı · ${gpsPrefix}${courierCallouts.length} aktiv çağırış`;
 
   const renderCanvas = () => (
     <MapCanvas
@@ -1560,10 +1522,7 @@ export function CustomWorkLifeMap({
       onZoomOut={zoomOut}
       onRecenter={handleRecenter}
       statusSummary={isDesktopSplit ? mapStatusSummary : undefined}
-      mapSearchQuery={mapSearchQuery}
-      onChangeMapSearchQuery={isDesktopSplit ? setMapSearchQuery : undefined}
-      mapSearchResults={isDesktopSplit ? mapSearchResults : []}
-      onSelectMapSearchResult={isDesktopSplit ? handleSelectMapSearchResult : undefined}
+      gpsStatus={gpsStatus}
     />
   );
 

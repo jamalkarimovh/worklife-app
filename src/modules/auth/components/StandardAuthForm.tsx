@@ -61,6 +61,7 @@ export interface StandardAuthSubmitResult {
 
 interface StandardAuthFormProps {
   isRegisterMode: boolean;
+  desktopWide?: boolean;
   initialPortal?: PortalId;
   phonePrefix: string;
   acceptedRules: boolean;
@@ -120,6 +121,7 @@ const PLATFORM_CARDS: Array<{
 
 export function StandardAuthForm({
   isRegisterMode,
+  desktopWide = false,
   initialPortal = 'employer',
   phonePrefix,
   acceptedRules,
@@ -351,7 +353,7 @@ export function StandardAuthForm({
     <form
       onSubmit={handleSubmit}
       data-testid={isRegisterMode ? 'register-redesigned-form' : 'login-form'}
-      className="space-y-3"
+      className={desktopWide ? 'space-y-4' : 'space-y-3'}
     >
       {isRegisterMode && (
         <div className="space-y-2.5">
@@ -359,12 +361,17 @@ export function StandardAuthForm({
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Platforma seçimi
             </span>
-            <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300">
+            <span className="text-[10.5px] font-bold text-teal-700 dark:text-[#2DD4BF]">
               İşsahibi + maks. 1 əlavə rol
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
+          <div
+            data-testid="register-platform-grid"
+            className={
+              desktopWide ? 'grid grid-cols-2 md:grid-cols-5 gap-2.5' : 'grid grid-cols-2 gap-1.5'
+            }
+          >
             {PLATFORM_CARDS.map((card) => {
               const Icon = card.icon;
               const isCompanyLocked = card.id === 'company';
@@ -394,26 +401,26 @@ export function StandardAuthForm({
                       setSecondRole(card.id);
                     }
                   }}
-                  className={`relative p-2 rounded-xl border text-left flex items-start gap-2 ${
+                  className={`relative p-2.5 rounded-xl border text-left flex items-start gap-2 transition-colors ${
                     isCompanyLocked
-                      ? 'col-span-2 bg-slate-100 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 opacity-75 cursor-not-allowed'
+                      ? `${desktopWide ? '' : 'col-span-2 '}bg-slate-100 dark:bg-[#101827] border-slate-200 dark:border-slate-800 opacity-75 cursor-not-allowed`
                       : isSelected
-                        ? 'bg-white dark:bg-slate-800 border-teal-500 ring-2 ring-teal-500/20 cursor-pointer'
-                        : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 cursor-pointer'
+                        ? 'bg-white dark:bg-[#142334] border-teal-500 dark:border-[#2DD4BF] ring-1 ring-teal-500/30 cursor-pointer'
+                        : 'bg-slate-50 dark:bg-[#141F33] border-slate-200 dark:border-slate-700/80 hover:border-teal-500/50 cursor-pointer'
                   }`}
                 >
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${card.accent}`}>
                     <Icon className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                    <p className={`text-[11px] font-extrabold text-slate-900 dark:text-white leading-tight ${desktopWide ? 'break-words' : 'truncate'}`}>
                       {card.title}
                     </p>
                     <p
-                      className={`text-[9.5px] leading-tight ${
+                      className={`text-[9.5px] leading-snug mt-0.5 ${
                         isCompanyLocked
                           ? 'text-amber-700 dark:text-amber-300 font-bold'
-                          : 'text-slate-500 dark:text-slate-400 truncate'
+                          : `text-slate-500 dark:text-slate-400 ${desktopWide ? '' : 'truncate'}`
                       }`}
                     >
                       {isCompanyLocked ? comingSoonLabel : card.sub}
@@ -424,7 +431,7 @@ export function StandardAuthForm({
                       <Lock className="w-2.5 h-2.5" />
                     </span>
                   ) : isSelected ? (
-                    <span className="w-4 h-4 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
+                    <span className="w-4 h-4 rounded-full bg-teal-600 dark:bg-[#0D9488] text-white flex items-center justify-center shrink-0">
                       <Check className="w-2.5 h-2.5" />
                     </span>
                   ) : null}
@@ -435,12 +442,16 @@ export function StandardAuthForm({
 
           <div
             data-testid="individual-role-limit-box"
-            className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-1.5"
+            className={
+              desktopWide
+                ? 'px-4 py-3 rounded-xl bg-indigo-50/70 dark:bg-[#16203B]/90 border border-indigo-200 dark:border-indigo-500/30 space-y-2 text-center'
+                : 'p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-1.5'
+            }
           >
             <p className="text-[10.5px] font-extrabold text-indigo-900 dark:text-indigo-200">
               1-ci rol: İşsahibi (Avtomatik seçili) · 2-ci rol seçimi (3-cü seçim yoxdur):
             </p>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className={desktopWide ? 'flex flex-wrap items-center justify-center gap-2' : 'grid grid-cols-2 gap-1.5'}>
               {[
                 { id: 'none' as const, label: 'Yalnız İşsahibi' },
                 { id: 'worker' as const, label: '+ Usta' },
@@ -455,11 +466,19 @@ export function StandardAuthForm({
                     setSecondRole(opt.id);
                     setSelectedPortal(opt.id === 'none' ? 'employer' : opt.id);
                   }}
-                  className={`min-h-8 px-2 rounded-lg text-[10.5px] font-bold border cursor-pointer ${
-                    secondRole === opt.id
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                  }`}
+                  className={
+                    desktopWide
+                      ? `min-h-8 px-4 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
+                          secondRole === opt.id
+                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-900/40'
+                            : 'bg-white dark:bg-[#0D1526] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400/70'
+                        }`
+                      : `min-h-8 px-2 rounded-lg text-[10.5px] font-bold border cursor-pointer ${
+                          secondRole === opt.id
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        }`
+                  }
                 >
                   {opt.label}
                 </button>
@@ -584,10 +603,16 @@ export function StandardAuthForm({
         </div>
       )}
 
-      <div className="space-y-2.5">
+      <div
+        className={
+          desktopWide && isRegisterMode
+            ? 'grid grid-cols-1 md:grid-cols-2 gap-3.5'
+            : 'space-y-2.5'
+        }
+      >
         {isRegisterMode && (
           <>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={desktopWide ? 'contents' : 'grid grid-cols-2 gap-2'}>
               <div className="space-y-1">
                 <label htmlFor="auth-firstname" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   Ad
@@ -635,7 +660,7 @@ export function StandardAuthForm({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className={desktopWide ? 'contents' : 'grid grid-cols-2 gap-2'}>
               <div className="space-y-1">
                 <label htmlFor="auth-birthdate" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   Doğum tarixi
@@ -669,7 +694,7 @@ export function StandardAuthForm({
 
         {isRegisterMode && (
           <>
-            <div className="space-y-1">
+            <div className={desktopWide ? 'space-y-1 md:order-1' : 'space-y-1'}>
               <label htmlFor="auth-reg-phone" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {t('auth.phoneLabel')}
               </label>
@@ -750,7 +775,7 @@ export function StandardAuthForm({
               )}
             </div>
 
-            <div className="space-y-1">
+            <div className={desktopWide ? 'space-y-1 md:order-3' : 'space-y-1'}>
               <label htmlFor="auth-whatsapp" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 WhatsApp nömrəsi
               </label>
@@ -789,7 +814,7 @@ export function StandardAuthForm({
               {renderFieldError('whatsapp')}
             </div>
 
-            <div className="space-y-1">
+            <div className={desktopWide ? 'space-y-1 md:order-4' : 'space-y-1'}>
               <label htmlFor="auth-whatsapp-business" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 WhatsApp Business nömrəsi
               </label>
@@ -830,7 +855,7 @@ export function StandardAuthForm({
           </>
         )}
 
-        <div className="space-y-1">
+        <div className={desktopWide && isRegisterMode ? 'space-y-1 md:order-2' : 'space-y-1'}>
           <label htmlFor="auth-identifier" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
             {t('auth.loginOrEmail')}
           </label>
@@ -855,7 +880,7 @@ export function StandardAuthForm({
           {renderFieldError('identifier')}
         </div>
 
-        <div className="space-y-1">
+        <div className={desktopWide && isRegisterMode ? 'space-y-1 md:order-5 md:col-span-2' : 'space-y-1'}>
           <label htmlFor="auth-password" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
             {t('auth.password')}
           </label>
@@ -888,7 +913,7 @@ export function StandardAuthForm({
           {isRegisterMode && (
             <div
               data-testid="register-password-rules"
-              className="grid grid-cols-2 gap-1 pt-1 text-[10px] font-semibold"
+              className={`grid grid-cols-2 ${desktopWide ? 'md:grid-cols-4' : ''} gap-1 pt-1 text-[10px] font-semibold`}
             >
               {[
                 { ok: pwdRules.minLength, label: 'Minimum 8 simvol' },
@@ -926,6 +951,7 @@ export function StandardAuthForm({
       </div>
 
       {isRegisterMode && (
+        <div className={desktopWide ? 'grid grid-cols-1 md:grid-cols-2 gap-3.5' : 'space-y-3'}>
         <div
           data-testid="auth-rules-section"
           className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2"
@@ -957,9 +983,7 @@ export function StandardAuthForm({
             <span className="text-center font-semibold">{t('auth.securityNote')}</span>
           </div>
         </div>
-      )}
 
-      {isRegisterMode && (
         <div
           data-testid="auth-consent-box"
           className={`p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border space-y-1.5 ${
@@ -998,12 +1022,17 @@ export function StandardAuthForm({
           </label>
           {renderFieldError('consent')}
         </div>
+        </div>
       )}
 
       <button
         type="submit"
         data-testid="auth-submit-btn"
-        className="w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-none cursor-pointer"
+        className={
+          desktopWide
+            ? 'w-full min-h-11 rounded-xl bg-gradient-to-r from-[#0EA5A4] via-[#0D9488] to-[#059669] hover:brightness-105 text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-teal-950/30 cursor-pointer transition-all'
+            : 'w-full min-h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-none cursor-pointer'
+        }
       >
         <span>{isRegisterMode ? t('auth.createAccountBtn') : t('auth.signInBtn')}</span>
         <ArrowRight className="w-4 h-4" />

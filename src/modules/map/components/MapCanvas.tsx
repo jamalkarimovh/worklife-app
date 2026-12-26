@@ -13,21 +13,12 @@ import {
   Palette,
   Plus,
   RefreshCw,
-  Search,
   Sun,
 } from 'lucide-react';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import type { ThemeMode } from '../../../core/theme.tsx';
 import { MAP_THEMES, type MapThemeId } from '../mapThemeStore.ts';
-
-export interface MapSearchResultItem {
-  id: string;
-  label: string;
-  sublabel: string;
-  kind: 'job' | 'market' | 'region';
-  coords: { lat: number; lng: number };
-  zoom?: number;
-}
+import type { LiveGpsStatus } from '../hooks/useLiveGeolocation.ts';
 
 interface MapCanvasProps {
   viewportElRef?: RefObject<HTMLDivElement | null>;
@@ -54,10 +45,7 @@ interface MapCanvasProps {
   onZoomOut: () => void;
   onRecenter: () => void;
   statusSummary?: string;
-  mapSearchQuery?: string;
-  onChangeMapSearchQuery?: (q: string) => void;
-  mapSearchResults?: MapSearchResultItem[];
-  onSelectMapSearchResult?: (item: MapSearchResultItem) => void;
+  gpsStatus?: LiveGpsStatus;
 }
 
 export function MapCanvas({
@@ -85,17 +73,13 @@ export function MapCanvas({
   onZoomOut,
   onRecenter,
   statusSummary,
-  mapSearchQuery = '',
-  onChangeMapSearchQuery,
-  mapSearchResults = [],
-  onSelectMapSearchResult,
+  gpsStatus = 'idle',
 }: MapCanvasProps) {
   const { t, locale } = useI18n();
   void _externalNavTarget;
   const [stageSize, setStageSize] = useState<number | null>(null);
   const [showThemePopover, setShowThemePopover] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
-  const [searchFocused, setSearchFocused] = useState(false);
 
   useEffect(() => {
     const el = viewportElRef?.current;
@@ -252,78 +236,6 @@ export function MapCanvas({
             )}
             <span>{fullscreenLabel}</span>
           </button>
-        </div>
-      )}
-
-      {/* Floating Desktop Map Search Pill */}
-      {splitMode && onChangeMapSearchQuery && !pickingBoltLocation && (
-        <div
-          data-map-control="true"
-          className="hidden md:flex items-center absolute left-1/2 -translate-x-1/2 top-14 lg:top-14 z-[800] w-[min(360px,calc(100%-9rem))]"
-        >
-          <div className="relative w-full">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              data-testid="map-floating-search-input"
-              value={mapSearchQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && mapSearchResults.length > 0 && onSelectMapSearchResult) {
-                  e.preventDefault();
-                  onSelectMapSearchResult(mapSearchResults[0]);
-                  setSearchFocused(false);
-                } else if (e.key === 'Escape') {
-                  setSearchFocused(false);
-                }
-              }}
-              onChange={(e) => {
-                onChangeMapSearchQuery(e.target.value);
-                setSearchFocused(true);
-              }}
-              placeholder={
-                locale === 'en'
-                  ? 'Search address or worker...'
-                  : locale === 'ru'
-                    ? 'Поиск адреса или мастера...'
-                    : locale === 'tr'
-                      ? 'Adres veya usta ara...'
-                      : 'Ünvan və ya usta axtar...'
-              }
-              className="w-full h-9 pl-8 pr-10 rounded-xl bg-[#0E1624]/88 backdrop-blur-md border border-slate-700/80 text-xs font-semibold text-slate-100 placeholder:text-slate-400 focus:border-teal-400/80"
-            />
-            <span className="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-[9.5px] font-mono text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
-              ⌘K
-            </span>
-            {searchFocused && mapSearchQuery.trim().length > 0 && (
-              <div
-                data-testid="map-floating-search-results"
-                className="mt-1.5 w-full rounded-xl bg-[#0E1624]/95 backdrop-blur-md border border-slate-700/80 p-1 space-y-0.5 max-h-60 overflow-y-auto"
-              >
-                {mapSearchResults.length === 0 ? (
-                  <p className="px-3 py-2 text-[11px] text-slate-400">Nəticə tapılmadı</p>
-                ) : (
-                  mapSearchResults.map((item) => (
-                    <button
-                      key={`${item.kind}-${item.id}`}
-                      type="button"
-                      data-testid={`map-search-hit-${item.kind}-${item.id}`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        onSelectMapSearchResult?.(item);
-                        setSearchFocused(false);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-800/90 text-slate-100 cursor-pointer transition-colors"
-                    >
-                      <p className="text-[11.5px] font-bold truncate">{item.label}</p>
-                      <p className="text-[10px] text-slate-400 truncate">{item.sublabel}</p>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
         </div>
       )}
 
@@ -561,15 +473,37 @@ export function MapCanvas({
         <button
           type="button"
           data-testid="map-recenter-btn"
+          data-gps-status={gpsStatus}
           onClick={onRecenter}
           aria-label={t('map.recenterGps')}
-          className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-sm cursor-pointer transition-colors ${
+          title={
+            gpsStatus === 'live'
+              ? 'Canlı GPS aktivdir — yeniləmək üçün toxunun'
+              : gpsStatus === 'locating'
+                ? 'Canlı konum axtarılır...'
+                : gpsStatus === 'denied'
+                  ? 'Brauzerdə konum icazəsi bağlıdır'
+                  : t('map.recenterGps')
+          }
+          className={`relative w-9 h-9 rounded-xl flex items-center justify-center shadow-sm cursor-pointer transition-colors ${
             isFollowingUser
               ? 'bg-[#F59E0B] text-[#111113]'
               : 'bg-sky-500 text-slate-950 ring-2 ring-white/70'
           }`}
         >
-          <Crosshair className="w-4 h-4" />
+          <Crosshair className={`w-4 h-4 ${gpsStatus === 'locating' ? 'animate-pulse' : ''}`} />
+          {gpsStatus === 'live' && (
+            <span
+              data-testid="map-gps-live-dot"
+              className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0E1624] absolute -top-0.5 -right-0.5"
+            />
+          )}
+          {gpsStatus === 'denied' && (
+            <span
+              data-testid="map-gps-denied-dot"
+              className="w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-[#0E1624] absolute -top-0.5 -right-0.5"
+            />
+          )}
         </button>
       </div>
 
