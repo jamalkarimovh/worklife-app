@@ -20,6 +20,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import type { Coordinates } from '../../../core/countryConfig.ts';
 import { usePersistedState } from '../../../core/draftPersistence.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
@@ -72,6 +73,7 @@ interface MarketMapViewProps {
   selectedMarketWorkerOrderId: string | null;
   selectedOrderRoadRoute?: RoadRouteResult | null;
   onSelectWorkerOrder?: (orderId: string) => void;
+  onFocusMapCoords?: (coords?: Coordinates | null, zoom?: number) => void;
   onCloseSelectedWorkerOrder: () => void;
   jobs: JobListing[];
   marketPromos: MarketPromotion[];
@@ -110,6 +112,7 @@ export function MarketMapView({
   selectedMarketWorkerOrderId,
   selectedOrderRoadRoute = null,
   onSelectWorkerOrder,
+  onFocusMapCoords,
   onCloseSelectedWorkerOrder,
   jobs,
   marketPromos,
@@ -762,7 +765,18 @@ export function MarketMapView({
             <div
               key={`pending-contact-${ord.id}`}
               data-testid={`market-pending-contact-card-${ord.id}`}
-              className="p-3 rounded-2xl bg-rose-50/90 dark:bg-rose-950/35 border-2 border-rose-300 dark:border-rose-700 space-y-2"
+              onClick={
+                onFocusMapCoords
+                  ? (e) => {
+                      const target = e.target as HTMLElement | null;
+                      if (target?.closest('button, a, input, textarea, select')) return;
+                      onFocusMapCoords(ord.jobCoords, 15);
+                    }
+                  : undefined
+              }
+              className={`p-3 rounded-2xl bg-rose-50/90 dark:bg-rose-950/35 border-2 border-rose-300 dark:border-rose-700 space-y-2 ${
+                onFocusMapCoords ? 'cursor-pointer hover:border-rose-500' : ''
+              }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -840,7 +854,18 @@ export function MarketMapView({
               <div
                 key={`arrived-map-${call.id}`}
                 data-testid={`market-map-arrived-card-${call.id}`}
-                className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border-2 border-sky-400 dark:border-sky-600 shadow-sm space-y-2"
+                onClick={
+                  onFocusMapCoords
+                    ? (e) => {
+                        const target = e.target as HTMLElement | null;
+                        if (target?.closest('button, a, input, textarea, select')) return;
+                        onFocusMapCoords(call.courierCoords ?? call.deliveryCoords ?? call.storeCoords, 16);
+                      }
+                    : undefined
+                }
+                className={`p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border-2 border-sky-400 dark:border-sky-600 shadow-sm space-y-2 ${
+                  onFocusMapCoords ? 'cursor-pointer hover:border-sky-500' : ''
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap min-w-0">
@@ -1347,7 +1372,18 @@ export function MarketMapView({
                 return (
                   <div
                     key={call.id}
-                    className="p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-1.5"
+                    onClick={
+                      onFocusMapCoords
+                        ? (e) => {
+                            const target = e.target as HTMLElement | null;
+                            if (target?.closest('button, a, input, textarea, select')) return;
+                            onFocusMapCoords(call.courierCoords ?? call.deliveryCoords ?? call.storeCoords, 15);
+                          }
+                        : undefined
+                    }
+                    className={`p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-1.5 ${
+                      onFocusMapCoords ? 'cursor-pointer hover:border-sky-500' : ''
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1514,7 +1550,19 @@ export function MarketMapView({
                       key={ord.id}
                       data-testid={`market-order-notif-card-${ord.id}`}
                       data-order-panel="accepted"
+                      onClick={
+                        onFocusMapCoords
+                          ? (e) => {
+                              const target = e.target as HTMLElement | null;
+                              if (target?.closest('button, a, input, textarea, select')) return;
+                              onSelectWorkerOrder?.(ord.id);
+                              onFocusMapCoords(ord.jobCoords, 15);
+                            }
+                          : undefined
+                      }
                       className={`p-3 rounded-2xl bg-white dark:bg-[#1E293B] border-2 space-y-2.5 ${
+                        onFocusMapCoords ? 'cursor-pointer hover:border-amber-400' : ''
+                      } ${
                         isRejected
                           ? 'border-rose-300 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/20'
                           : ord.deliveryMethodSelectedByWorker &&

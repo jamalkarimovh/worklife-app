@@ -1463,6 +1463,17 @@ export function CustomWorkLifeMap({
     />
   );
 
+  const focusCoordsOnDesktopMap = useCallback(
+    (coords?: Coordinates | null, zoom = 16) => {
+      if (!isDesktopSplit || !coords) return;
+      if (!Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return;
+      if (Math.abs(coords.lat) < 0.0001 && Math.abs(coords.lng) < 0.0001) return;
+      setIsFollowingUser(false);
+      flyTo(coords, zoom);
+    },
+    [flyTo, isDesktopSplit]
+  );
+
   if (isCompany) {
     return (
       <CompanyMapView
@@ -1482,6 +1493,15 @@ export function CustomWorkLifeMap({
       <EmployerMapView
         employerMyJobs={employerMyJobs}
         selectedProfession={selectedProfession}
+        focusedJobId={isDesktopSplit ? selectedJobId : null}
+        onFocusJobOnMap={
+          isDesktopSplit
+            ? (job) => {
+                setSelectedJobId(job.id);
+                focusCoordsOnDesktopMap(job.exactCoords, 16);
+              }
+            : undefined
+        }
         onSelectProfession={onSelectProfession}
         draftPersistenceKey={`${persistenceScope}:create_job_draft`}
         userPos={userPos}
@@ -1639,7 +1659,14 @@ export function CustomWorkLifeMap({
         selectedStoreId={selectedStoreId}
         selectedMarketWorkerOrderId={activeMarketWorkerOrderId}
         selectedOrderRoadRoute={marketOrderRoadRoute}
-        onSelectWorkerOrder={(orderId) => setSelectedMarketWorkerOrderId(orderId)}
+        onSelectWorkerOrder={(orderId) => {
+          setSelectedMarketWorkerOrderId(orderId);
+          if (isDesktopSplit) {
+            const ord = marketOrders.find((o) => o.id === orderId);
+            focusCoordsOnDesktopMap(ord?.jobCoords, 15);
+          }
+        }}
+        onFocusMapCoords={isDesktopSplit ? focusCoordsOnDesktopMap : undefined}
         onCloseSelectedWorkerOrder={() => {
           setSelectedMarketWorkerOrderId(null);
           onClearFocusedMarketOrder?.();
@@ -1723,12 +1750,27 @@ export function CustomWorkLifeMap({
         courierCallouts={courierCallouts}
         onCalloutsUpdated={setCourierCallouts}
         selectedCourierCalloutStoreId={selectedCourierCalloutStoreId}
-        onSelectCalloutStoreId={setSelectedCourierCalloutStoreId}
+        onSelectCalloutStoreId={(storeId) => {
+          setSelectedCourierCalloutStoreId(storeId);
+          if (isDesktopSplit && storeId) {
+            const call = courierCallouts.find((c) => c.storeId === storeId);
+            const store = allMarketStores.find((s) => s.id === storeId);
+            focusCoordsOnDesktopMap(call?.storeCoords ?? store?.coords, 16);
+          }
+        }}
+        onFocusMapCoords={isDesktopSplit ? focusCoordsOnDesktopMap : undefined}
         courierDispatchedOrders={courierDispatchedOrders}
         onOrdersUpdated={setMarketOrders}
         courierRoadRoutes={courierRoadRoutes}
         onFocusDeliveryRoute={(ord) => {
           setIsFollowingUser(false);
+          if (isDesktopSplit) {
+            if (ord.jobCoords) {
+              focusCoordsOnDesktopMap(ord.jobCoords, 16);
+              onShowToast(`Xəritə təhvil ünvanına yönəldi: ${ord.jobAddress || ord.workerName}`);
+            }
+            return;
+          }
           setIsMapFullscreen(true);
           if (!showMap && onOpenMapTab) onOpenMapTab();
           if (ord.jobCoords) {
@@ -1799,7 +1841,15 @@ export function CustomWorkLifeMap({
       jobToMarketRoadRoute={jobToMarketRoadRoute}
       travelMode={travelMode}
       onChangeTravelMode={setTravelMode}
-      onSelectJobId={setSelectedJobId}
+      onSelectJobId={(jobId) => {
+        setSelectedJobId(jobId);
+        if (isDesktopSplit && jobId) {
+          const entry = workerVisibleEntries.find((e) => e.job.id === jobId);
+          const fallbackJob = jobs.find((j) => j.id === jobId);
+          focusCoordsOnDesktopMap(entry?.displayCoords ?? fallbackJob?.exactCoords, 16);
+        }
+      }}
+      onFocusMapCoords={isDesktopSplit ? focusCoordsOnDesktopMap : undefined}
       workerApprovedMarketJobs={workerApprovedMarketJobs}
       selectedWorkerMarketId={effectiveSelectedWorkerMarketId}
       onCloseSelectedMarket={() => setSelectedWorkerMarketId(null)}

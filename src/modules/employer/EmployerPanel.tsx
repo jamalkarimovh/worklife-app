@@ -20,6 +20,8 @@ interface EmployerPublishedSectionProps {
   myJobs: JobListing[];
   currentCoords?: Coordinates;
   selectedProfession?: ProfessionId | 'all';
+  focusedJobId?: string | null;
+  onFocusJobOnMap?: (job: JobListing) => void;
   onSelectProfession?: (prof: ProfessionId | 'all') => void;
   onCreateNewClick: () => void;
   onOpenInProgressInMenu?: (jobId: string) => void;
@@ -42,6 +44,8 @@ interface EmployerPublishedSectionProps {
 
 export function EmployerControlSection({
   myJobs,
+  focusedJobId = null,
+  onFocusJobOnMap,
   onCreateNewClick,
   onOpenInProgressInMenu: _onOpenInProgressInMenu,
   onAcknowledgeWorkerArrival,
@@ -110,7 +114,10 @@ export function EmployerControlSection({
           key={`arrived-${job.id}`}
           type="button"
           data-testid={`employer-worker-arrived-alert-${job.id}`}
-          onClick={() => onAcknowledgeWorkerArrival?.(job.id)}
+          onClick={() => {
+            onFocusJobOnMap?.(job);
+            onAcknowledgeWorkerArrival?.(job.id);
+          }}
           className="wl-alert-blink w-full min-h-11 px-3.5 rounded-2xl border text-xs font-black flex items-center justify-between gap-2 shadow-sm cursor-pointer"
         >
           <span className="flex items-center gap-2 min-w-0">
@@ -128,7 +135,11 @@ export function EmployerControlSection({
       {/* 1. Reservations appear FIRST directly beneath the map (max 3 + 4th overflow button) */}
       <PendingReservationsSection
         jobsWithPendingReservations={jobsWithPendingReservations}
-        onInspectWorker={(jobId, workerId) => setInspectingRef({ jobId, workerId })}
+        onInspectWorker={(jobId, workerId) => {
+          const targetJob = myJobs.find((j) => j.id === jobId);
+          if (targetJob) onFocusJobOnMap?.(targetJob);
+          setInspectingRef({ jobId, workerId });
+        }}
         onApproveWorker={onApproveWorker}
         onRejectWorker={onRejectWorker}
       />
@@ -195,6 +206,8 @@ export function EmployerControlSection({
                   key={job.id}
                   job={job}
                   isConfirmingCancel={confirmCancelJobId === job.id}
+                  isFocusedOnMap={focusedJobId === job.id}
+                  onFocusOnMap={onFocusJobOnMap ? () => onFocusJobOnMap(job) : undefined}
                   onEditJob={onEditJob}
                   onRequestCancel={() => setConfirmCancelJobId(job.id)}
                   onConfirmCancel={() => {

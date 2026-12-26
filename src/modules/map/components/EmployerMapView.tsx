@@ -50,6 +50,8 @@ interface EmployerMapViewProps {
   showMap?: boolean;
   showOperations?: boolean;
   isDesktopSplit?: boolean;
+  focusedJobId?: string | null;
+  onFocusJobOnMap?: (job: JobListing) => void;
   onOpenMapTab?: () => void;
   onOpenOperationsTab?: () => void;
   renderMapCanvas: () => React.ReactNode;
@@ -86,6 +88,8 @@ export function EmployerMapView({
   showMap = true,
   showOperations = true,
   isDesktopSplit = false,
+  focusedJobId = null,
+  onFocusJobOnMap,
   onOpenMapTab,
   onOpenOperationsTab,
   renderMapCanvas,
@@ -227,6 +231,8 @@ export function EmployerMapView({
           myJobs={employerMyJobs}
           currentCoords={userPos}
           selectedProfession={selectedProfession}
+          focusedJobId={focusedJobId}
+          onFocusJobOnMap={onFocusJobOnMap}
           onSelectProfession={onSelectProfession}
           onCreateNewClick={onOpenCreateJobInMenu ?? onOpenCreateWizard}
           onOpenInProgressInMenu={onOpenInProgressInMenu}

@@ -6,6 +6,8 @@ import { I18nProvider } from '../../core/locales/i18n.tsx';
 import { ThemeProvider } from '../../core/theme.tsx';
 import { AdminDashboardModal } from '../../modules/admin/AdminDashboardModal.tsx';
 import { AdminSpeedometerGauge } from '../../modules/admin/AdminSpeedometerGauge.tsx';
+import { OpenJobCard } from '../../modules/employer/components/OpenJobCard.tsx';
+import type { JobListing } from '../../services/worklifeStore.ts';
 
 describe('WorkLife Desktop Web Platform', () => {
   const originalWidth = window.innerWidth;
@@ -183,5 +185,58 @@ describe('WorkLife Desktop Web Platform', () => {
     fireEvent.click(screen.getByTestId('admin-sidebar-toggle'));
     expect(sidebar.className).toContain('w-[144px]');
     expect(sidebar.className).toContain('lg:w-[290px]');
+  });
+
+  it('focuses map when clicking OpenJobCard body while keeping inner buttons isolated', () => {
+    const onFocusOnMap = vi.fn();
+    const onEditJob = vi.fn();
+    const onRequestCancel = vi.fn();
+    const sampleJob: JobListing = {
+      id: 'job_focus_test',
+      jobNumber: 707,
+      professionId: 'electrician',
+      title: 'Elektrik lövhəsi yoxlanışı',
+      exactAddressNote: 'Nərimanov r., Təbriz küç. 40',
+      exactCoords: { lat: 40.4093, lng: 49.8671 },
+      approxCoords: { lat: 40.409, lng: 49.867 },
+      price: 55,
+      currencySymbol: '₼',
+      paymentMethod: 'cash',
+      urgent: false,
+      status: 'open',
+      employerId: 'emp_test',
+      employerName: 'Test İşsahibi',
+      employerMaskedProxy: 'WL-EMP-0707',
+      selectedWorkerId: null,
+      createdAtIso: new Date().toISOString(),
+      reservations: [],
+      handoverPin: '1234',
+    };
+
+    const { container } = render(
+      <I18nProvider>
+        <OpenJobCard
+          job={sampleJob}
+          isConfirmingCancel={false}
+          isFocusedOnMap
+          onFocusOnMap={onFocusOnMap}
+          onEditJob={onEditJob}
+          onRequestCancel={onRequestCancel}
+          onConfirmCancel={vi.fn()}
+          onAbortCancel={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    const card = container.firstElementChild as HTMLElement;
+    expect(card).toHaveAttribute('data-focused-on-map', 'true');
+    expect(card.className).toContain('border-teal-500');
+
+    fireEvent.click(screen.getByText('Elektrik lövhəsi yoxlanışı'));
+    expect(onFocusOnMap).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('edit-job-btn-job_focus_test'));
+    expect(onEditJob).toHaveBeenCalledTimes(1);
+    expect(onFocusOnMap).toHaveBeenCalledTimes(1);
   });
 });

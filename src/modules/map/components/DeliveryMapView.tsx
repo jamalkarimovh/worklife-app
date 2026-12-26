@@ -62,6 +62,7 @@ interface DeliveryMapViewProps {
   onCalloutsUpdated: (next: CourierCallout[]) => void;
   selectedCourierCalloutStoreId: string | null;
   onSelectCalloutStoreId: (storeId: string | null) => void;
+  onFocusMapCoords?: (coords?: Coordinates | null, zoom?: number) => void;
   courierDispatchedOrders: MaterialOrder[];
   onOrdersUpdated: (next: MaterialOrder[]) => void;
   courierRoadRoutes: Record<string, RoadRouteResult>;
@@ -82,6 +83,7 @@ export function DeliveryMapView({
   onCalloutsUpdated,
   selectedCourierCalloutStoreId,
   onSelectCalloutStoreId,
+  onFocusMapCoords,
   courierDispatchedOrders,
   onOrdersUpdated,
   courierRoadRoutes,
@@ -433,6 +435,16 @@ export function DeliveryMapView({
                   </div>
                   <div
                     data-testid={`courier-pending-callout-card-${call.id}`}
+                    onClick={
+                      onFocusMapCoords
+                        ? (e) => {
+                            const target = e.target as HTMLElement | null;
+                            if (target?.closest('button, a, input, textarea, select')) return;
+                            onSelectCalloutStoreId(call.storeId);
+                            onFocusMapCoords(call.storeCoords, 16);
+                          }
+                        : undefined
+                    }
                     onTouchStart={(e) => {
                       const touch = e.touches[0];
                       if (touch) startCalloutSwipe(touch.clientX, touch.clientY);
@@ -789,7 +801,18 @@ export function DeliveryMapView({
             return (
               <div
                 key={ord.id}
-                className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-sky-400 dark:border-sky-700 space-y-2.5 shadow-sm"
+                onClick={
+                  onFocusMapCoords
+                    ? (e) => {
+                        const target = e.target as HTMLElement | null;
+                        if (target?.closest('button, a, input, textarea, select')) return;
+                        onFocusMapCoords(ord.jobCoords ?? store.coords, 16);
+                      }
+                    : undefined
+                }
+                className={`p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-sky-400 dark:border-sky-700 space-y-2.5 shadow-sm ${
+                  onFocusMapCoords ? 'cursor-pointer hover:border-sky-500' : ''
+                }`}
               >
                 {ord.status === 'dispatched' && (
                   <div

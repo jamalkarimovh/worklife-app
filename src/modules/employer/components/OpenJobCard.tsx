@@ -12,6 +12,8 @@ import { JobPhotoLightboxModal } from '../../../shared/components/JobPhotoLightb
 interface OpenJobCardProps {
   job: JobListing;
   isConfirmingCancel: boolean;
+  isFocusedOnMap?: boolean;
+  onFocusOnMap?: () => void;
   onEditJob?: (job: JobListing) => void;
   onRequestCancel: () => void;
   onConfirmCancel: () => void;
@@ -21,6 +23,8 @@ interface OpenJobCardProps {
 export function OpenJobCard({
   job,
   isConfirmingCancel,
+  isFocusedOnMap = false,
+  onFocusOnMap,
   onEditJob,
   onRequestCancel,
   onConfirmCancel,
@@ -36,7 +40,25 @@ export function OpenJobCard({
         : [];
 
   return (
-    <div className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2.5 shadow-2xs">
+    <div
+      data-focused-on-map={isFocusedOnMap ? 'true' : undefined}
+      onClick={
+        onFocusOnMap
+          ? (e) => {
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('button, a, input, textarea, select')) return;
+              onFocusOnMap();
+            }
+          : undefined
+      }
+      className={`p-3 rounded-2xl bg-white dark:bg-[#1E293B] border space-y-2.5 shadow-2xs transition-colors ${
+        onFocusOnMap ? 'cursor-pointer hover:border-teal-400' : ''
+      } ${
+        isFocusedOnMap
+          ? 'border-teal-500 ring-2 ring-teal-500/30'
+          : 'border-slate-200/90 dark:border-slate-800'
+      }`}
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -105,7 +127,10 @@ export function OpenJobCard({
         <button
           type="button"
           data-testid={`open-job-photo-btn-${job.id}-0`}
-          onClick={() => setLightboxIndex(0)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxIndex(0);
+          }}
           aria-label="Elan şəklini tam ekranda aç"
           className="block w-full rounded-xl overflow-hidden cursor-pointer"
         >
@@ -123,7 +148,10 @@ export function OpenJobCard({
               key={`${idx}-${src.slice(0, 16)}`}
               type="button"
               data-testid={`open-job-photo-btn-${job.id}-${idx}`}
-              onClick={() => setLightboxIndex(idx)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIndex(idx);
+              }}
               aria-label={`Elan şəkli ${idx + 1} tam ekranda aç`}
               className="block w-full rounded-xl overflow-hidden cursor-pointer"
             >
@@ -169,7 +197,10 @@ export function OpenJobCard({
             <button
               type="button"
               data-testid={`edit-job-btn-${job.id}`}
-              onClick={() => onEditJob(job)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onEditJob(job);
+              }}
               className="w-full min-h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5" />
@@ -178,7 +209,10 @@ export function OpenJobCard({
           )}
           <button
             type="button"
-            onClick={onRequestCancel}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestCancel();
+            }}
             className="w-full min-h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />

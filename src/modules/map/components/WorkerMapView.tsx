@@ -81,6 +81,7 @@ interface WorkerMapViewProps {
   travelMode?: TravelMode;
   onChangeTravelMode?: (mode: TravelMode) => void;
   onSelectJobId: (jobId: string | null) => void;
+  onFocusMapCoords?: (coords?: Coordinates | null, zoom?: number) => void;
   workerApprovedMarketJobs: JobListing[];
   selectedWorkerMarketId: string | null;
   onCloseSelectedMarket: () => void;
@@ -141,6 +142,7 @@ export function WorkerMapView({
   travelMode: _travelMode = 'driving',
   onChangeTravelMode: _onChangeTravelMode,
   onSelectJobId,
+  onFocusMapCoords,
   workerApprovedMarketJobs,
   selectedWorkerMarketId,
   onCloseSelectedMarket,
@@ -596,7 +598,18 @@ export function WorkerMapView({
       {showOperations && selectedMarket && (!approvedJob || !isSelectedMarketBlocked) && (
         <div
           data-testid="worker-selected-market-card"
-          className="mx-3 p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-amber-400 dark:border-amber-600 shadow-md space-y-2.5"
+          onClick={
+            onFocusMapCoords
+              ? (e) => {
+                  const target = e.target as HTMLElement | null;
+                  if (target?.closest('button, a, input, textarea, select')) return;
+                  onFocusMapCoords(selectedMarket.coords, 16);
+                }
+              : undefined
+          }
+          className={`mx-3 p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border-2 border-amber-400 dark:border-amber-600 shadow-md space-y-2.5 ${
+            onFocusMapCoords ? 'cursor-pointer' : ''
+          }`}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
