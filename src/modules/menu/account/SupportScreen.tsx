@@ -233,7 +233,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
           className={`min-h-10 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer ${
             supportTab === 'support'
               ? 'bg-teal-600 text-white border-teal-600'
-              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
           }`}
         >
           <Headphones className="w-3.5 h-3.5" />
@@ -247,7 +247,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
           className={`min-h-10 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer ${
             supportTab === 'suggestions'
               ? 'bg-indigo-600 text-white border-indigo-600'
-              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
           }`}
         >
           <MessageSquarePlus className="w-3.5 h-3.5" />
@@ -256,7 +256,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
       </div>
 
       {supportTab === 'support' ? (
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-extrabold text-slate-900 dark:text-white">
@@ -323,7 +323,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
                 className={`p-2 rounded-xl text-xs max-w-[88%] space-y-1.5 ${
                   msg.from === 'user'
                     ? 'ml-auto bg-teal-600 text-white'
-                    : 'bg-white dark:bg-[#1E293B] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700'
+                    : 'bg-white dark:bg-[#111A2B] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700'
                 }`}
               >
                 {msg.imageDataUrl && isSafeImageUrl(msg.imageDataUrl) && (
@@ -427,7 +427,7 @@ export function SupportScreen({ onBack, onShowToast }: SupportScreenProps) {
       ) : (
         <form
           onSubmit={handleSubmitSuggestion}
-          className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-3"
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-3"
         >
           <div>
             <p className="text-xs font-extrabold text-slate-900 dark:text-white">

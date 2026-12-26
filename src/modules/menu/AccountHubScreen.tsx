@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Camera,
   ChevronRight,
@@ -16,6 +17,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { AccountWatermarkArt } from '../../components/desktop/DesktopCardIllustrations.tsx';
+import { getDesktopInitials, isRealUploadedAvatar } from '../../components/desktop/desktopAvatar.ts';
 import type { PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { type WalletState } from '../../services/worklifeStore.ts';
@@ -59,6 +61,11 @@ export function AccountScreen({
 }: AccountScreenProps) {
   const { t, locale } = useI18n();
   const { account, contactPhone, whatsappBusinessPhone, email, maskedPhone, signOut } = useAuth();
+  const [profileLaunchIntent, setProfileLaunchIntent] = useState<'default' | 'edit' | 'avatar'>('default');
+  const openProfileWith = (intent: 'default' | 'edit' | 'avatar') => {
+    setProfileLaunchIntent(intent);
+    onChangeSubView('profile');
+  };
   const rawPhone = (contactPhone || maskedPhone || '').trim();
   const rawWaBiz = (whatsappBusinessPhone || '').trim();
   const summaryPhone = rawPhone.includes('@') ? '' : rawPhone;
@@ -69,23 +76,44 @@ export function AccountScreen({
       ? rawPhone
       : '';
 
+  const renderSubViewBackBar = (title: string) => (
+    <div className="px-4 pt-3 lg:px-6 lg:pt-4 space-y-1.5">
+      <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <button
+          type="button"
+          onClick={() => onChangeSubView('hub')}
+          className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer"
+        >
+          {t('nav.account')}
+        </button>
+        <span className="text-slate-400 dark:text-slate-600">/</span>
+        <span className="text-slate-700 dark:text-slate-200">{title}</span>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setProfileLaunchIntent('default');
+          onChangeSubView('hub');
+        }}
+        className="!min-w-0 !min-h-7 text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+      >
+        {t('acc.backToHub')}
+      </button>
+    </div>
+  );
+
   if (subView === 'profile') {
     return (
-      <div className="space-y-1">
-        <div className="px-4 pt-3">
-          <button
-            type="button"
-            onClick={() => onChangeSubView('hub')}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            {t('acc.backToHub')}
-          </button>
-        </div>
+      <div className="space-y-1 lg:px-2">
+        {renderSubViewBackBar(t('acc.profile'))}
         <ProfileScreen
+          key={`profile-intent-${profileLaunchIntent}`}
           activePortal={activePortal}
           onChangePortal={onChangePortal}
           onReturnToAdminPanel={onReturnToAdminPanel}
           onShowToast={onShowToast}
+          initialEditPersonal={profileLaunchIntent === 'edit'}
+          initialOpenAvatar={profileLaunchIntent === 'avatar'}
         />
       </div>
     );
@@ -97,16 +125,8 @@ export function AccountScreen({
 
   if (subView === 'account_details') {
     return (
-      <div className="space-y-1">
-        <div className="px-4 pt-3">
-          <button
-            type="button"
-            onClick={() => onChangeSubView('hub')}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            {t('acc.backToHub')}
-          </button>
-        </div>
+      <div className="space-y-1 lg:px-2">
+        {renderSubViewBackBar(t('acc.account'))}
         <PaymentsWalletModule
           wallet={wallet}
           userIdCode={account?.userIdCode}
@@ -119,15 +139,48 @@ export function AccountScreen({
   }
 
   if (subView === 'support') {
-    return <SupportScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />;
+    return (
+      <div className="space-y-1 lg:px-2">
+        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 px-6 pt-4">
+          <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
+            {t('nav.account')}
+          </button>
+          <span className="text-slate-400 dark:text-slate-600">/</span>
+          <span className="text-slate-700 dark:text-slate-200">{t('acc.support')}</span>
+        </div>
+        <SupportScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />
+      </div>
+    );
   }
 
   if (subView === 'settings') {
-    return <SettingsScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />;
+    return (
+      <div className="space-y-1 lg:px-2">
+        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 px-6 pt-4">
+          <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
+            {t('nav.account')}
+          </button>
+          <span className="text-slate-400 dark:text-slate-600">/</span>
+          <span className="text-slate-700 dark:text-slate-200">{t('acc.settings')}</span>
+        </div>
+        <SettingsScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />
+      </div>
+    );
   }
 
   if (subView === 'privacy') {
-    return <PrivacyScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />;
+    return (
+      <div className="space-y-1 lg:px-2">
+        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 px-6 pt-4">
+          <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
+            {t('nav.account')}
+          </button>
+          <span className="text-slate-400 dark:text-slate-600">/</span>
+          <span className="text-slate-700 dark:text-slate-200">{t('acc.privacy')}</span>
+        </div>
+        <PrivacyScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />
+      </div>
+    );
   }
 
   const comingSoonLabel =
@@ -222,10 +275,9 @@ export function AccountScreen({
     locale === 'en' ? 'Future' : locale === 'ru' ? 'Скоро' : locale === 'tr' ? 'Gelecekte' : 'Future';
   const accountDisplayPhone = summaryPhone || '+994 XX XXX XX XX';
   const accountDisplayEmail = summaryEmail || 'Qeyd edilməyib';
-  const accountCityLabel =
-    (account as { city?: string; address?: string; marketAddress?: string } | null)?.marketAddress ||
-    (account as { city?: string } | null)?.city ||
-    '';
+  const accountCityLabel = (account?.cityAddress || account?.marketAddress || '').trim();
+  const accountBioNote = (account?.workerBio || '').trim();
+  const hasRealHeroAvatar = isRealUploadedAvatar(account?.avatarUrl);
 
   return (
     <div className="p-4 lg:p-7 xl:p-8 space-y-4 lg:space-y-5">
@@ -294,19 +346,25 @@ export function AccountScreen({
         >
           <div className="flex items-center gap-4 min-w-0">
             <div className="relative shrink-0 mb-1.5">
-              <AvatarBadge
-                name={account.displayName}
-                avatarUrl={account.avatarUrl}
-                verified={account.verified}
-                sizeClassName="w-16 h-16 rounded-full"
-              />
+              {hasRealHeroAvatar ? (
+                <AvatarBadge
+                  name={account.displayName}
+                  avatarUrl={account.avatarUrl}
+                  verified={account.verified}
+                  sizeClassName="w-16 h-16 rounded-full"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-full bg-slate-200 dark:bg-[#1E2A3D] border-2 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-display text-xl font-extrabold flex items-center justify-center">
+                  {getDesktopInitials(account.displayName)}
+                </div>
+              )}
               <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-extrabold whitespace-nowrap border border-white dark:border-[#111A2B]">
                 ● Aktiv
               </span>
               <button
                 type="button"
                 aria-label="Profil şəklini dəyiş"
-                onClick={() => onChangeSubView('profile')}
+                onClick={() => openProfileWith('avatar')}
                 className="!min-w-7 !min-h-7 w-7 h-7 rounded-full bg-slate-100 dark:bg-[#1C283B] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center absolute -top-1 -right-1 cursor-pointer hover:border-teal-400"
               >
                 <Camera className="w-3.5 h-3.5" />
@@ -333,7 +391,8 @@ export function AccountScreen({
               <div className="flex items-center gap-2 pt-0.5">
                 <button
                   type="button"
-                  onClick={() => onChangeSubView('profile')}
+                  data-testid="desktop-account-change-avatar-btn"
+                  onClick={() => openProfileWith('avatar')}
                   className="!min-h-8 h-8 px-3 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Upload className="w-3.5 h-3.5" />
@@ -341,7 +400,8 @@ export function AccountScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onChangeSubView('profile')}
+                  data-testid="desktop-account-edit-btn"
+                  onClick={() => openProfileWith('edit')}
                   className="!min-h-8 h-8 px-3 rounded-lg bg-slate-100 dark:bg-[#192438] hover:bg-slate-200 dark:hover:bg-[#22314A] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Pencil className="w-3.5 h-3.5" />
@@ -465,7 +525,7 @@ export function AccountScreen({
                 {!summaryWaBiz && (
                   <button
                     type="button"
-                    onClick={() => onChangeSubView('profile')}
+                    onClick={() => openProfileWith('edit')}
                     className="!min-w-0 !min-h-7 px-2.5 rounded-lg text-[11px] font-bold text-teal-600 dark:text-teal-300 hover:bg-teal-500/10 cursor-pointer shrink-0"
                   >
                     + Əlavə et
@@ -507,7 +567,7 @@ export function AccountScreen({
               </div>
               <button
                 type="button"
-                onClick={() => onChangeSubView('profile')}
+                onClick={() => openProfileWith('edit')}
                 className="!min-h-8 h-8 px-3 rounded-lg bg-slate-100 dark:bg-[#192438] hover:bg-slate-200 dark:hover:bg-[#22314A] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Pencil className="w-3.5 h-3.5" />
@@ -523,7 +583,7 @@ export function AccountScreen({
                 { label: 'WhatsApp Business', value: summaryWaBiz || 'Qeyd edilməyib', empty: !summaryWaBiz, addable: true },
                 { label: 'E-poçt', value: accountDisplayEmail, empty: !summaryEmail },
                 { label: 'Şəhər / Ünvan', value: accountCityLabel || 'Qeyd edilməyib', empty: !accountCityLabel, addable: true },
-                { label: 'Əlavə qeyd', value: 'Qeyd edilməyib', empty: true, addable: true },
+                { label: 'Əlavə qeyd', value: accountBioNote || 'Qeyd edilməyib', empty: !accountBioNote, addable: true },
               ].map((row) => (
                 <div key={row.label} className="py-2.5 flex items-center justify-between gap-3">
                   <span className="text-slate-500 dark:text-slate-400 font-semibold w-36 shrink-0">
@@ -535,7 +595,7 @@ export function AccountScreen({
                   {row.addable && row.empty && (
                     <button
                       type="button"
-                      onClick={() => onChangeSubView('profile')}
+                      onClick={() => openProfileWith('edit')}
                       className="!min-w-0 !min-h-6 px-2 rounded-md border border-slate-300 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-teal-400 hover:text-teal-300 cursor-pointer shrink-0"
                     >
                       + Əlavə et

@@ -93,7 +93,7 @@ export function PrivacyScreen({ onBack, onShowToast }: PrivacyScreenProps) {
           : 'İstifadə Şərtləri';
 
   return (
-    <div className="p-4 space-y-3.5">
+    <div className="p-4 lg:px-6 lg:py-4 space-y-3.5">
       <button
         type="button"
         onClick={onBack}
@@ -106,7 +106,7 @@ export function PrivacyScreen({ onBack, onShowToast }: PrivacyScreenProps) {
         {t('acc.privacy')}
       </h1>
 
-      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-300">
         <p className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
           <Lock className="w-4 h-4 text-teal-600" />
           <span>{t('privacy.protectionTitle')}</span>
@@ -114,7 +114,7 @@ export function PrivacyScreen({ onBack, onShowToast }: PrivacyScreenProps) {
         <p>{t('privacy.protectionBody', { phone: maskedPhone })}</p>
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
         <p className="font-extrabold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
           <ShieldCheck className="w-4 h-4 text-indigo-600" />
           <span>{t('privacy.playComplianceTitle')}</span>

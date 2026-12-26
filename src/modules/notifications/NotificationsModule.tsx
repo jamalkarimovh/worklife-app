@@ -414,7 +414,7 @@ export function NotificationsModule({
           className={`min-h-9 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
             filterMode === 'all'
               ? 'bg-teal-600 text-white border-teal-600'
-              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
           }`}
         >
           {t('notif.filterAll')} ({notifications.length})
@@ -427,7 +427,7 @@ export function NotificationsModule({
           className={`min-h-9 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
             filterMode === 'unread'
               ? 'bg-teal-600 text-white border-teal-600'
-              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
           }`}
         >
           {t('notif.filterUnread')} ({unreadCount})
@@ -452,7 +452,7 @@ export function NotificationsModule({
             className={`shrink-0 min-h-8 px-2.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
               categoryFilter === cat.id
                 ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
             }`}
           >
             {cat.label}
@@ -574,7 +574,7 @@ export function NotificationsModule({
                   }}
                   className={`relative w-full p-3 rounded-2xl border transition-all space-y-2 ${
                     isUnread
-                      ? 'bg-white dark:bg-[#1E293B] border-teal-300 dark:border-teal-700 shadow-2xs'
+                      ? 'bg-white dark:bg-[#111A2B] border-teal-300 dark:border-teal-700 shadow-2xs'
                       : 'bg-slate-50/95 dark:bg-slate-900/95 border-slate-200/80 dark:border-slate-800 opacity-90 hover:opacity-100'
                   }`}
                 >
@@ -719,7 +719,7 @@ export function NotificationsModule({
                                     className={`min-h-11 px-1 py-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                                       isSel
                                         ? 'bg-sky-600 text-white border-sky-600'
-                                        : 'bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                                        : 'bg-white dark:bg-[#111A2B] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                                     }`}
                                   >
                                     <CourierVehicleIcon type={opt.id} className="w-4 h-4 shrink-0" />

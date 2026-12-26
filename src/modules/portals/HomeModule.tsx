@@ -1,5 +1,9 @@
 import { BriefcaseBusiness, Building2, Check, Lock, Store, Truck, Wrench } from 'lucide-react';
-import { PortalBlueprintArt } from '../../components/desktop/DesktopCardIllustrations.tsx';
+import portalEmployerArt from '../../assets/desktop/portal-employer.jpg';
+import portalWorkerArt from '../../assets/desktop/portal-worker.jpg';
+import portalMarketArt from '../../assets/desktop/portal-market.jpg';
+import portalDeliveryArt from '../../assets/desktop/portal-delivery.jpg';
+import portalCompanyArt from '../../assets/desktop/portal-company.jpg';
 import type { PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { useAuth } from '../auth/AuthModule.tsx';
@@ -136,25 +140,33 @@ export function HomeModule({
     },
   ];
 
+  const PORTAL_ART_SRC: Record<PortalId, string> = {
+    employer: portalEmployerArt,
+    worker: portalWorkerArt,
+    market: portalMarketArt,
+    delivery: portalDeliveryArt,
+    company: portalCompanyArt,
+  };
+
   return (
-    <div className="p-4 lg:p-7 xl:p-8 max-w-6xl mx-auto space-y-5 lg:space-y-6">
-      <div className="space-y-1.5">
-        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
+    <div className="p-4 lg:px-6 lg:py-5 max-w-6xl mx-auto space-y-3.5 lg:space-y-4">
+      <div className="space-y-1">
+        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
           <span>{breadcrumbHome}</span>
           <span className="text-slate-400 dark:text-slate-600">/</span>
           <span className="text-slate-700 dark:text-slate-200">{breadcrumbSection}</span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <h1 className="font-display text-lg lg:text-[26px] font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="font-display text-lg lg:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {t('portal.heading')}
           </h1>
         </div>
-        <p className="text-xs lg:text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-xs lg:text-[13px] text-slate-600 dark:text-slate-400">
           {t('portal.subheading')}
         </p>
       </div>
 
-      <div data-wl-zone="app:home_portals" className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4">
+      <div data-wl-zone="app:home_portals" className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-3.5">
         {roles
           .filter((r) => r.id === 'company' || effectiveOwned.includes(r.id))
           .map((r) => {
@@ -176,21 +188,39 @@ export function HomeModule({
                   onSelectPortal(r.id);
                   if (r.id === 'market') onOpenMarkets();
                 }}
-                className={`relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl border transition-[border-color] ${
+                className={`relative overflow-hidden w-full text-left p-4 rounded-2xl border transition-[border-color] ${
                   isCompanyLocked
-                    ? 'bg-slate-100/80 dark:bg-[#101827] border-slate-200 dark:border-slate-800/90 opacity-85 cursor-not-allowed'
+                    ? 'bg-slate-100/80 dark:bg-[#101827] border-slate-200 dark:border-slate-800/90 opacity-90 cursor-not-allowed'
                     : selected
                       ? 'bg-teal-50/80 dark:bg-[#112533] dark:bg-gradient-to-br dark:from-[#12313A] dark:via-[#111D30] dark:to-[#101827] border-teal-500 dark:border-teal-400/80 wl-nav-active-ring cursor-pointer'
                       : 'bg-white dark:bg-[#111A2B] border-slate-200/90 dark:border-slate-800/90 hover:border-teal-500/50 dark:hover:border-teal-400/50 cursor-pointer'
                 }`}
               >
-                <div className="hidden md:block absolute right-1 bottom-0 z-0 opacity-90">
-                  <PortalBlueprintArt portal={r.id} />
+                <div className="hidden md:block absolute right-0 top-0 bottom-0 w-[62%] z-0 pointer-events-none select-none overflow-hidden">
+                  <img
+                    src={PORTAL_ART_SRC[r.id]}
+                    alt=""
+                    aria-hidden="true"
+                    className={`w-full h-full object-cover object-right ${
+                      isCompanyLocked
+                        ? 'opacity-15 dark:opacity-55'
+                        : 'opacity-20 dark:opacity-80'
+                    }`}
+                  />
+                  <div
+                    className={`absolute inset-0 bg-gradient-to-r ${
+                      isCompanyLocked
+                        ? 'from-slate-100 via-slate-100/80 to-transparent dark:from-[#101827] dark:via-[#101827]/75 dark:to-transparent'
+                        : selected
+                          ? 'from-teal-50 via-teal-50/75 to-transparent dark:from-[#122D36] dark:via-[#111E2F]/75 dark:to-transparent'
+                          : 'from-white via-white/80 to-transparent dark:from-[#111A2B] dark:via-[#111A2B]/75 dark:to-transparent'
+                    }`}
+                  />
                 </div>
 
-                <div className="relative z-10 flex flex-col justify-between gap-3 md:min-h-[118px]">
+                <div className="relative z-10 flex flex-col justify-between gap-2.5 md:min-h-[104px]">
                   <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-3.5 min-w-0 max-w-[82%] md:max-w-[74%]">
+                    <div className="flex items-start gap-3 min-w-0 max-w-[84%] md:max-w-[78%]">
                       <div className="relative shrink-0">
                         <div className={`w-10 h-10 md:w-11 md:h-11 rounded-xl border flex items-center justify-center ${r.tone}`}>
                           <Icon className="w-5 h-5" />

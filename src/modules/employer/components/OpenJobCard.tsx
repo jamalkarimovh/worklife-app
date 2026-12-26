@@ -51,7 +51,7 @@ export function OpenJobCard({
             }
           : undefined
       }
-      className={`p-3 rounded-2xl bg-white dark:bg-[#1E293B] border space-y-2.5 shadow-2xs transition-colors ${
+      className={`p-3 rounded-2xl bg-white dark:bg-[#111A2B] border space-y-2.5 shadow-2xs transition-colors ${
         onFocusOnMap ? 'cursor-pointer hover:border-teal-400' : ''
       } ${
         isFocusedOnMap

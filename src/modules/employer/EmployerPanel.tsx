@@ -55,7 +55,10 @@ interface EmployerPublishedSectionProps {
     requiredWorkers: number;
   }) => void;
   isDesktopSplit?: boolean;
+  isDesktopOperations?: boolean;
   nearbyWorkersCount?: number;
+  desktopMapMode?: 'workers' | 'orders' | 'couriers';
+  onChangeDesktopMapMode?: (mode: 'workers' | 'orders' | 'couriers') => void;
 }
 
 export function EmployerControlSection({
@@ -73,14 +76,23 @@ export function EmployerControlSection({
   onToggleShowMarkets,
   onRateWorker: _onRateWorker,
   isDesktopSplit = false,
+  isDesktopOperations = false,
   nearbyWorkersCount = 0,
+  desktopMapMode: controlledMapMode,
+  onChangeDesktopMapMode,
 }: EmployerPublishedSectionProps) {
   const { t } = useI18n();
   const [confirmCancelJobId, setConfirmCancelJobId] = useState<string | null>(null);
   const [selectedInProgressJobId, setSelectedInProgressJobId] = useState<string | null>(null);
   const [openSearchQuery, setOpenSearchQuery] = useState('');
   const [openUrgentOnly, setOpenUrgentOnly] = useState(false);
-  const [desktopMapMode, setDesktopMapMode] = useState<'workers' | 'orders' | 'couriers'>('workers');
+  const [localMapMode, setLocalMapMode] = useState<'workers' | 'orders' | 'couriers'>('workers');
+  const desktopMapMode = controlledMapMode ?? localMapMode;
+  const setDesktopMapMode = (mode: 'workers' | 'orders' | 'couriers') => {
+    setLocalMapMode(mode);
+    onChangeDesktopMapMode?.(mode);
+  };
+  const showDesktopWidgets = isDesktopSplit || isDesktopOperations;
   const [inspectingRef, setInspectingRef] = useState<{ jobId: string; workerId: string } | null>(
     null
   );
@@ -125,8 +137,22 @@ export function EmployerControlSection({
     return { job, worker };
   }, [inspectingRef, myJobs]);
 
+  const liveActivityText =
+    desktopMapMode === 'orders'
+      ? `Sifariş xəritəsi aktivdir · ${openJobs.length} açıq elan`
+      : desktopMapMode === 'couriers'
+        ? 'Kuryerlər xəritə rejimi seçilib'
+        : `Yaxınlıqdakı aktiv fəaliyyət izlənilir (${nearbyWorkersCount})...`;
+
   return (
-    <div className="space-y-3">
+    <div
+      className={
+        isDesktopOperations
+          ? 'space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)] lg:gap-5 lg:items-start'
+          : 'space-y-3'
+      }
+    >
+      <div className="space-y-3 min-w-0">
       {/* Flashing alert when an assigned worker taps "Çatdım" */}
       {arrivedUnackedJobs.map((job) => (
         <button
@@ -174,7 +200,7 @@ export function EmployerControlSection({
         <span>{t('emp.quickCreateBtn')}</span>
       </button>
 
-      {isDesktopSplit && (
+      {showDesktopWidgets && (
         <div className="hidden lg:grid grid-cols-2 gap-2">
           <div className="px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold truncate">
@@ -264,6 +290,20 @@ export function EmployerControlSection({
         );
       })()}
 
+      {isDesktopOperations && openJobs.length === 0 && (
+        <div className="hidden lg:flex flex-col items-center justify-center p-6 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 text-center space-y-1.5">
+          <BriefcaseBusiness className="w-6 h-6 text-teal-500/80" />
+          <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+            Hazırda açıq iş elanı yoxdur
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Yeni elan paylaşmaq üçün yuxarıdakı «Yeni elan yarat» düyməsinə toxunun.
+          </p>
+        </div>
+      )}
+      </div>
+
+      <div className="space-y-3 min-w-0">
       {/* Future Notice replacing Profession buttons in Employer Portal */}
       <div
         data-testid="employer-professions-coming-soon"
@@ -279,7 +319,7 @@ export function EmployerControlSection({
         <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
           {t('emp.professionsComingSoonDesc')}
         </p>
-        {isDesktopSplit && (
+        {showDesktopWidgets && (
           <div className="hidden lg:grid grid-cols-4 gap-2 pt-2">
             {[Wrench, Zap, HardHat, PaintRoller].map((Icon, i) => (
               <div
@@ -294,10 +334,13 @@ export function EmployerControlSection({
         )}
       </div>
 
-      {isDesktopSplit && (
+      {showDesktopWidgets && (
         <div className="hidden lg:block space-y-2.5">
           {/* Locked Filters preview */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-2.5">
+          <div
+            data-testid="employer-desktop-filters-card"
+            className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-2.5"
+          >
             <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
               <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
               <span>Usta Filtrləri (Tezliklə)</span>
@@ -316,7 +359,10 @@ export function EmployerControlSection({
           </div>
 
           {/* Map Mode Segmented Switcher */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-2.5">
+          <div
+            data-testid="employer-desktop-map-modes-card"
+            className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-2.5"
+          >
             <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
               <MapIcon className="w-3.5 h-3.5 text-slate-400" />
               <span>Xəritə rejimləri</span>
@@ -332,6 +378,8 @@ export function EmployerControlSection({
                 <button
                   key={m.id}
                   type="button"
+                  data-testid={`desktop-map-mode-${m.id}`}
+                  aria-pressed={desktopMapMode === m.id}
                   onClick={() => setDesktopMapMode(m.id)}
                   className={`!min-w-0 !min-h-8 px-2 rounded-lg text-[10.5px] font-bold cursor-pointer transition-colors truncate ${
                     desktopMapMode === m.id
@@ -346,18 +394,22 @@ export function EmployerControlSection({
           </div>
 
           {/* Live Activity Card */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-1.5">
+          <div
+            data-testid="employer-desktop-live-activity-card"
+            className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 space-y-1.5"
+          >
             <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-sky-500" />
               <span>Canlı fəaliyyət</span>
             </p>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse shrink-0" />
-              <span>Yaxınlıqdakı aktiv fəaliyyət izlənilir...</span>
+              <span>{liveActivityText}</span>
             </p>
           </div>
         </div>
       )}
+      </div>
 
       {/* Item #9: Employer worker reviews & star ratings appear strictly in Menyu -> Rəylər, never on the Map */}
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { OBSIDIAN_GOLD_PRO_PALETTE } from './bakuFallbackTileLayer.ts';
 import {
+  AZERBAIJAN_REGIONS,
   SUBSCRIPTION_TIERS,
   getActiveCountry,
   type Coordinates,
@@ -74,7 +75,7 @@ import type { MenuSubView } from '../menu/MenuProfileModules.tsx';
 import { CompanyMapView } from './components/CompanyMapView.tsx';
 import { DeliveryMapView } from './components/DeliveryMapView.tsx';
 import { EmployerMapView } from './components/EmployerMapView.tsx';
-import { MapCanvas } from './components/MapCanvas.tsx';
+import { MapCanvas, type MapSearchResultItem } from './components/MapCanvas.tsx';
 import { MarketMapView } from './components/MarketMapView.tsx';
 import { WorkerMapView, type WorkerVisibleJobEntry } from './components/WorkerMapView.tsx';
 import { useLeafletMap } from './hooks/useLeafletMap.ts';
@@ -1422,6 +1423,10 @@ export function CustomWorkLifeMap({
   ]);
 
   const [mapSearchQuery, setMapSearchQuery] = useState('');
+  const [desktopMapMode, setDesktopMapMode] = usePersistedState<'workers' | 'orders' | 'couriers'>(
+    `${persistenceScope}:desktop_map_mode`,
+    'workers'
+  );
   const employerApprovedCount = getEmployerApprovedWorkerMarkers(
     employerMyJobs,
     peerPosition
@@ -1435,12 +1440,85 @@ export function CustomWorkLifeMap({
         : courierCallouts.length;
   const regionLabel = country.code === 'AZ' ? 'Bakı' : country.code;
   const mapStatusSummary = isEmployer
-    ? `${regionLabel} ətrafı · ${nearbyLiveCount} aktiv qeyd yaxınlıqdadır`
+    ? desktopMapMode === 'orders'
+      ? `${regionLabel} ətrafı · ${employerMyJobs.filter((j) => j.status === 'open').length} açıq sifariş`
+      : desktopMapMode === 'couriers'
+        ? `${regionLabel} ətrafı · Kuryer rejimi`
+        : `${regionLabel} ətrafı · ${nearbyLiveCount} aktiv qeyd yaxınlıqdadır`
     : isWorker
       ? `${regionLabel} ətrafı · ${workerVisibleEntries.length} açıq iş elanı`
       : isMarket
         ? `${regionLabel} ətrafı · ${marketOrders.length} sifariş · ${courierCallouts.length} çağırış`
         : `${regionLabel} ətrafı · ${courierCallouts.length} aktiv çağırış`;
+
+  const mapSearchResults = useMemo<MapSearchResultItem[]>(() => {
+    const q = mapSearchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const hits: MapSearchResultItem[] = [];
+    for (const j of jobs) {
+      if (
+        j.title.toLowerCase().includes(q) ||
+        j.exactAddressNote.toLowerCase().includes(q) ||
+        String(j.jobNumber).includes(q)
+      ) {
+        hits.push({
+          id: j.id,
+          label: `#${j.jobNumber} · ${j.title}`,
+          sublabel: j.exactAddressNote,
+          kind: 'job',
+          coords: j.exactCoords,
+          zoom: 16,
+        });
+      }
+      if (hits.length >= 3) break;
+    }
+    for (const st of registeredMarketStores) {
+      if (
+        st.name.toLowerCase().includes(q) ||
+        st.address.toLowerCase().includes(q)
+      ) {
+        hits.push({
+          id: st.id,
+          label: st.name,
+          sublabel: st.address,
+          kind: 'market',
+          coords: st.coords,
+          zoom: 15,
+        });
+      }
+      if (hits.length >= 5) break;
+    }
+    for (const reg of AZERBAIJAN_REGIONS) {
+      if (
+        reg.nameAz.toLowerCase().includes(q) ||
+        reg.nameEn.toLowerCase().includes(q) ||
+        reg.nameRu.toLowerCase().includes(q) ||
+        reg.nameTr.toLowerCase().includes(q)
+      ) {
+        hits.push({
+          id: reg.id,
+          label: reg.nameAz,
+          sublabel: 'Azərbaycan · Şəhər / Rayon',
+          kind: 'region',
+          coords: reg.coords,
+          zoom: 12,
+        });
+      }
+      if (hits.length >= 6) break;
+    }
+    return hits.slice(0, 6);
+  }, [jobs, mapSearchQuery, registeredMarketStores]);
+
+  const handleSelectMapSearchResult = useCallback(
+    (item: MapSearchResultItem) => {
+      setIsFollowingUser(false);
+      flyTo(item.coords, item.zoom ?? 14);
+      if (item.kind === 'job') setSelectedJobId(item.id);
+      setMapSearchQuery(item.label);
+      onShowToast(`Xəritə yönləndirildi: ${item.label}`);
+    },
+    [flyTo, onShowToast, setSelectedJobId]
+  );
 
   const renderCanvas = () => (
     <MapCanvas
@@ -1484,6 +1562,8 @@ export function CustomWorkLifeMap({
       statusSummary={isDesktopSplit ? mapStatusSummary : undefined}
       mapSearchQuery={mapSearchQuery}
       onChangeMapSearchQuery={isDesktopSplit ? setMapSearchQuery : undefined}
+      mapSearchResults={isDesktopSplit ? mapSearchResults : []}
+      onSelectMapSearchResult={isDesktopSplit ? handleSelectMapSearchResult : undefined}
     />
   );
 
@@ -1663,6 +1743,17 @@ export function CustomWorkLifeMap({
         showOperations={showOperations}
         isDesktopSplit={isDesktopSplit}
         nearbyWorkersCount={employerApprovedCount}
+        desktopMapMode={desktopMapMode}
+        onChangeDesktopMapMode={(mode) => {
+          setDesktopMapMode(mode);
+          onShowToast(
+            mode === 'orders'
+              ? 'Xəritə rejimi: Sifariş xəritəsi'
+              : mode === 'couriers'
+                ? 'Xəritə rejimi: Kuryerlər'
+                : 'Xəritə rejimi: Usta xəritəsi'
+          );
+        }}
         onOpenMapTab={onOpenMapTab}
         onOpenOperationsTab={onOpenOperationsTab}
         renderMapCanvas={renderCanvas}

@@ -350,9 +350,9 @@ export function WorkerMapView({
       }
       className={
         isDesktopSplit
-          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(420px,1fr)] gap-0 lg:h-[calc(100dvh-4rem)] lg:overflow-hidden'
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(420px,1fr)] gap-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden'
           : !showMap && showOperations
-            ? 'space-y-4 pb-8 lg:max-w-5xl lg:mx-auto lg:p-6'
+            ? 'space-y-4 pb-8 lg:max-w-6xl lg:mx-auto lg:p-6'
             : 'space-y-3 pb-4'
       }
     >

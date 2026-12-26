@@ -250,18 +250,34 @@ describe('WorkLife Desktop Web Platform', () => {
       expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
     });
 
-    // Switch to Operations tab -> must be map-free!
+    // Switch to Operations tab -> must be map-free AND display synced operations widgets!
     fireEvent.click(screen.getByTestId('desktop-nav-operations'));
     await waitFor(() => {
       expect(screen.getByTestId('desktop-operations-standalone')).toBeInTheDocument();
     });
     expect(screen.queryByTestId('desktop-map-split-view')).not.toBeInTheDocument();
     expect(screen.getByTestId('operations-open-map-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('employer-professions-coming-soon')).toBeInTheDocument();
+    expect(screen.getByTestId('employer-desktop-map-modes-card')).toBeInTheDocument();
+    expect(screen.getByTestId('employer-desktop-live-activity-card')).toBeInTheDocument();
 
-    // Jump back to map -> Split-View returns
+    // Toggle map mode in map-free Operations -> must persist when returning to Split-View!
+    fireEvent.click(screen.getByTestId('desktop-map-mode-orders'));
+    expect(screen.getByTestId('desktop-map-mode-orders')).toHaveAttribute('aria-pressed', 'true');
+
+    // Jump back to map -> Split-View returns with synced mode and live map search
     fireEvent.click(screen.getByTestId('operations-open-map-btn'));
     await waitFor(() => {
       expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('desktop-map-mode-orders')).toHaveAttribute('aria-pressed', 'true');
+
+    const mapSearchInput = screen.getByTestId('map-floating-search-input');
+    fireEvent.focus(mapSearchInput);
+    fireEvent.change(mapSearchInput, { target: { value: 'Gəncə' } });
+    await waitFor(() => {
+      expect(screen.getByTestId('map-floating-search-results')).toBeInTheDocument();
+      expect(screen.getByTestId('map-search-hit-region-ganja')).toBeInTheDocument();
     });
   });
 
@@ -279,17 +295,23 @@ describe('WorkLife Desktop Web Platform', () => {
 
     // Collapse toggles width cleanly and swaps to PanelLeftOpen
     const sidebar = screen.getByTestId('desktop-sidebar');
-    expect(sidebar.className).toContain('w-[268px]');
+    expect(sidebar.className).toContain('w-[252px]');
     fireEvent.click(toggleBtn);
-    expect(sidebar.className).toContain('w-[76px]');
+    expect(sidebar.className).toContain('w-[72px]');
     expect(toggleBtn.querySelector('.lucide-panel-left-open')).not.toBeNull();
 
-    // Account Hub shows locked Paket (Future) and locked Receipts
+    // Account Hub shows locked Paket (Future) and locked Receipts, and Düzəliş et opens edit mode directly
     fireEvent.click(screen.getByTestId('desktop-nav-profile'));
     await waitFor(() => {
       expect(screen.getByTestId('desktop-account-hero-card')).toBeInTheDocument();
     });
     expect(screen.getByTestId('desktop-account-package-locked')).toHaveTextContent(/Future/i);
     expect(screen.getByTestId('account-menu-receipts')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('desktop-account-edit-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('profile-info-card')).toBeInTheDocument();
+      expect(screen.getByTestId('personal-details-save-btn')).toBeInTheDocument();
+    });
   });
 });

@@ -156,7 +156,7 @@ export function CompanyMapView({
       data-testid={isDesktopSplit ? 'desktop-map-split-view' : 'company-portal-active'}
       className={
         isDesktopSplit
-          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,1fr)] gap-4 p-4 lg:h-[calc(100dvh-4.25rem)] lg:overflow-hidden'
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(430px,1fr)] gap-4 p-4 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden'
           : 'p-3.5 space-y-3 pb-20'
       }
     >
@@ -245,7 +245,7 @@ export function CompanyMapView({
               className={`min-h-10 p-2 rounded-xl border text-left transition-all cursor-pointer ${
                 active
                   ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 text-teal-900 dark:text-teal-100'
-                  : 'bg-white dark:bg-[#1E293B] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                  : 'bg-white dark:bg-[#111A2B] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
               }`}
             >
               <div className="flex items-center gap-1 text-[11px] font-extrabold">
@@ -261,7 +261,7 @@ export function CompanyMapView({
       {showForm && (
         <div
           data-testid="company-entity-form"
-          className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 space-y-2"
+          className="p-3 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-700 space-y-2"
         >
           <input
             type="text"
@@ -365,7 +365,7 @@ export function CompanyMapView({
       )}
 
       {filtered.length === 0 ? (
-        <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 text-center space-y-1.5">
+        <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 text-center space-y-1.5">
           <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
             {isAz
               ? 'Bu alt-kateqoriyada hələ qeyd yoxdur'
@@ -382,7 +382,7 @@ export function CompanyMapView({
             <div
               key={item.id}
               data-testid={`company-entity-${item.id}`}
-              className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-1.5"
+              className="p-3 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-1.5"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>

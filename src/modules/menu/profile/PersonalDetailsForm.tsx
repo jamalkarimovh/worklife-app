@@ -71,6 +71,7 @@ interface PersonalDetailsFormProps {
     workerBio?: string;
   }) => { ok: boolean; error?: string };
   onRegisterPickers?: (pickers: { openGallery: () => void; openCamera: () => void }) => void;
+  initialEditing?: boolean;
 }
 
 export function PersonalDetailsForm({
@@ -84,9 +85,10 @@ export function PersonalDetailsForm({
   onChangePassword,
   onSave,
   onRegisterPickers,
+  initialEditing = false,
 }: PersonalDetailsFormProps) {
   const { t } = useI18n();
-  const [isEditingPersonal, setIsEditingPersonal] = useState(false);
+  const [isEditingPersonal, setIsEditingPersonal] = useState(initialEditing);
 
   const initialPhoneParts = parseAzPhoneParts(contactPhone);
   const initialWaParts = parseAzPhoneParts(whatsappPhone);
@@ -225,7 +227,7 @@ export function PersonalDetailsForm({
   return (
     <div
       data-testid="personal-details-card"
-      className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2.5"
+      className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200/90 dark:border-slate-800 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">

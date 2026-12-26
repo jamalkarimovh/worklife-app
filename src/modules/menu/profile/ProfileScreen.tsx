@@ -31,12 +31,16 @@ interface ProfileScreenProps {
   onChangePortal: (portal: PortalId) => void;
   onReturnToAdminPanel?: () => void;
   onShowToast?: (msg: string) => void;
+  initialEditPersonal?: boolean;
+  initialOpenAvatar?: boolean;
 }
 
 export function ProfileScreen({
   activePortal,
   onReturnToAdminPanel,
   onShowToast,
+  initialEditPersonal = false,
+  initialOpenAvatar = false,
 }: ProfileScreenProps) {
   const { t } = useI18n();
   const {
@@ -54,7 +58,7 @@ export function ProfileScreen({
     signOut,
   } = useAuth();
 
-  const [showAvatarActionModal, setShowAvatarActionModal] = useState(false);
+  const [showAvatarActionModal, setShowAvatarActionModal] = useState(initialOpenAvatar);
   const [copiedId, setCopiedId] = useState(false);
   const [copiedPinJobId, setCopiedPinJobId] = useState<string | null>(null);
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -141,8 +145,8 @@ export function ProfileScreen({
   };
 
   return (
-    <div className="p-4 space-y-4">
-      <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
+    <div className="p-4 lg:px-6 lg:py-4 space-y-4">
+      <h1 className="font-display text-lg lg:text-2xl font-extrabold text-slate-900 dark:text-white">
         {t('profile.heading')}
       </h1>
 
@@ -189,7 +193,7 @@ export function ProfileScreen({
       {activePortal === 'employer' && employerInProgressJobs.length > 0 && (
         <div
           data-testid="employer-profile-inprogress-jobs"
-          className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-amber-300 dark:border-amber-700 space-y-2.5"
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-amber-300 dark:border-amber-700 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -277,7 +281,7 @@ export function ProfileScreen({
       {activePortal === 'worker' && acceptedWorkerJobs.length > 0 && (
         <div
           data-testid="worker-profile-accepted-jobs"
-          className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-300 dark:border-teal-700 space-y-2.5"
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-teal-300 dark:border-teal-700 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -346,7 +350,7 @@ export function ProfileScreen({
       {activePortal === 'worker' && (
         <div
           data-testid="worker-completed-history"
-          className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/90 dark:border-slate-800 space-y-2.5"
+          className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200/90 dark:border-slate-800 space-y-2.5"
         >
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -408,7 +412,7 @@ export function ProfileScreen({
                     ) : isRatingThis ? (
                       <div
                         data-testid={`worker-rate-employer-form-${job.id}`}
-                        className="p-2 rounded-lg bg-white dark:bg-[#1E293B] border border-teal-200 dark:border-teal-800 space-y-2"
+                        className="p-2 rounded-lg bg-white dark:bg-[#111A2B] border border-teal-200 dark:border-teal-800 space-y-2"
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
@@ -499,7 +503,7 @@ export function ProfileScreen({
       {activePortal === 'worker' && workerCourierOrders.length > 0 && (
         <div
           data-testid="worker-profile-courier-orders"
-          className="p-4 rounded-2xl bg-white dark:bg-[#1E293B] border border-sky-200 dark:border-sky-800 space-y-2.5"
+          className="p-4 rounded-2xl bg-white dark:bg-[#111A2B] border border-sky-200 dark:border-sky-800 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
@@ -586,6 +590,7 @@ export function ProfileScreen({
 
       <PersonalDetailsForm
         key={`${account.uid}:${account.roleProfilesSyncedAtIso ?? ''}:${account.avatarUrl ?? ''}`}
+        initialEditing={initialEditPersonal}
         account={account}
         activePortal={activePortal}
         contactPhone={contactPhone}

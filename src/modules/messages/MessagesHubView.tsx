@@ -435,7 +435,7 @@ export function MessagesHubView({
                   className={`max-w-[82%] px-3 py-2 rounded-2xl text-xs space-y-1 shadow-2xs ${
                     m.mine
                       ? 'bg-teal-600 text-white rounded-br-sm'
-                      : 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-bl-sm'
+                      : 'bg-white dark:bg-[#111A2B] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-bl-sm'
                   }`}
                 >
                   {!m.mine && (
@@ -467,7 +467,7 @@ export function MessagesHubView({
 
         <form
           onSubmit={handleSend}
-          className="sticky bottom-0 p-2.5 bg-white dark:bg-[#1E293B] border-t border-slate-200 dark:border-slate-800 space-y-2"
+          className="sticky bottom-0 p-2.5 bg-white dark:bg-[#111A2B] border-t border-slate-200 dark:border-slate-800 space-y-2"
         >
           {pendingPhoto && (
             <div className="flex items-center gap-2">
@@ -596,7 +596,7 @@ export function MessagesHubView({
           className={`min-h-9 px-2.5 rounded-xl text-xs font-extrabold border inline-flex items-center justify-center gap-1.5 cursor-pointer ${
             hubSection === 'chats'
               ? 'bg-slate-900 dark:bg-teal-600 text-white border-slate-900 dark:border-teal-600'
-              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
           }`}
         >
           <MessageCircle className="w-3.5 h-3.5" />
@@ -611,7 +611,7 @@ export function MessagesHubView({
           className={`min-h-9 px-2.5 rounded-xl text-xs font-extrabold border inline-flex items-center justify-center gap-1.5 cursor-pointer ${
             hubSection === 'executive'
               ? 'bg-indigo-700 text-white border-indigo-700'
-              : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5" />
@@ -627,7 +627,7 @@ export function MessagesHubView({
       {hubSection === 'executive' ? (
         <div data-testid="executive-letters-inbox" className="space-y-2">
           {executiveLetters.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
+            <div className="p-8 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
               <Mail className="w-7 h-7 text-slate-300 dark:text-slate-600 mx-auto" />
               <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 İdarə Heyətindən məktub yoxdur
@@ -646,7 +646,7 @@ export function MessagesHubView({
                   className={`p-3.5 rounded-2xl border space-y-1.5 ${
                     isUnread
                       ? 'bg-indigo-50/80 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-700'
-                      : 'bg-white dark:bg-[#1E293B] border-slate-200 dark:border-slate-800'
+                      : 'bg-white dark:bg-[#111A2B] border-slate-200 dark:border-slate-800'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -690,7 +690,7 @@ export function MessagesHubView({
       ) : (
         <>
       {showNewChatSearch && (
-        <div className="p-3 rounded-2xl bg-white dark:bg-[#1E293B] border border-teal-300 dark:border-teal-700 space-y-2">
+        <div className="p-3 rounded-2xl bg-white dark:bg-[#111A2B] border border-teal-300 dark:border-teal-700 space-y-2">
           <input
             type="text"
             data-testid="messages-user-lookup-input"
@@ -734,12 +734,12 @@ export function MessagesHubView({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={searchPlaceholder}
-          className="w-full min-h-10 pl-9 pr-3 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
+          className="w-full min-h-10 pl-9 pr-3 rounded-xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-teal-500"
         />
       </div>
 
       {filteredConversations.length === 0 ? (
-        <div className="p-8 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
+        <div className="p-8 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
           <MessageCircle className="w-7 h-7 text-slate-300 dark:text-slate-600 mx-auto" />
           <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
             Hələ aktiv söhbət yoxdur
@@ -751,7 +751,7 @@ export function MessagesHubView({
       ) : (
         <div
           data-testid="whatsapp-chat-list"
-          className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden"
+          className="rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden"
         >
           {filteredConversations.map((row) => (
             <button

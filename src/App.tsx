@@ -1299,7 +1299,7 @@ function WorkLifeWorkspace({
 
         {(activeTab === 'profile' || mountedTabs.includes('profile')) && (
           <div className={activeTab === 'profile' ? (isWebShell ? 'block min-h-full lg:max-w-5xl lg:mx-auto lg:px-2' : 'block min-h-full') : 'hidden'}>
-            <ErrorBoundary key={`profile:${activePortal}:${accountSubView}`}>
+            <ErrorBoundary key={`profile:${activePortal}`}>
               <AccountScreen
                 subView={accountSubView}
                 onChangeSubView={setAccountSubView}

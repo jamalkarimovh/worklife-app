@@ -186,7 +186,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
       {/* Item #5: Phone System Notification Panel Enable / Disable */}
       <div
         data-testid="settings-system-notifications-section"
-        className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-2.5"
+        className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-2.5"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-0.5 min-w-0">
@@ -246,7 +246,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
         </div>
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-2.5">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-2.5">
         <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
           <Globe className="w-4 h-4 text-teal-600" />
           <span>{t('acc.language')}</span>
@@ -274,7 +274,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
         </div>
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-3">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -351,7 +351,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
       {/* 4 Map Themes Selector (Synced live with Xəritə) */}
       <div
         data-testid="settings-map-theme-section"
-        className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-2.5"
+        className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -439,7 +439,7 @@ export function SettingsScreen({ onBack, onShowToast }: SettingsScreenProps) {
       {/* Sound & Vibration Settings */}
       <div
         data-testid="settings-sound-vibration-section"
-        className="p-3.5 rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 space-y-3"
+        className="p-3.5 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-3"
       >
         <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
           <Volume2 className="w-4 h-4 text-teal-600" />

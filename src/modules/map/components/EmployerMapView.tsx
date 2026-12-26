@@ -51,6 +51,8 @@ interface EmployerMapViewProps {
   showOperations?: boolean;
   isDesktopSplit?: boolean;
   nearbyWorkersCount?: number;
+  desktopMapMode?: 'workers' | 'orders' | 'couriers';
+  onChangeDesktopMapMode?: (mode: 'workers' | 'orders' | 'couriers') => void;
   focusedJobId?: string | null;
   onFocusJobOnMap?: (job: JobListing) => void;
   onOpenMapTab?: () => void;
@@ -90,6 +92,8 @@ export function EmployerMapView({
   showOperations = true,
   isDesktopSplit = false,
   nearbyWorkersCount = 0,
+  desktopMapMode,
+  onChangeDesktopMapMode,
   focusedJobId = null,
   onFocusJobOnMap,
   onOpenMapTab,
@@ -128,9 +132,9 @@ export function EmployerMapView({
       }
       className={
         isDesktopSplit
-          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(420px,1fr)] gap-0 lg:h-[calc(100dvh-4rem)] lg:overflow-hidden'
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(390px,1fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(420px,1fr)] gap-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden'
           : !showMap && showOperations
-            ? 'space-y-4 pb-8 lg:max-w-5xl lg:mx-auto lg:p-6'
+            ? 'space-y-4 pb-8 lg:max-w-6xl lg:mx-auto lg:p-6'
             : 'space-y-3 pb-4'
       }
     >
@@ -255,7 +259,10 @@ export function EmployerMapView({
           selectedProfession={selectedProfession}
           focusedJobId={focusedJobId}
           isDesktopSplit={isDesktopSplit}
+          isDesktopOperations={!showMap && showOperations}
           nearbyWorkersCount={nearbyWorkersCount}
+          desktopMapMode={desktopMapMode}
+          onChangeDesktopMapMode={onChangeDesktopMapMode}
           onFocusJobOnMap={onFocusJobOnMap}
           onSelectProfession={onSelectProfession}
           onCreateNewClick={onOpenCreateJobInMenu ?? onOpenCreateWizard}

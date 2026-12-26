@@ -22,6 +22,7 @@ import { useI18n } from '../../core/locales/i18n.tsx';
 import { useTheme } from '../../core/theme.tsx';
 import type { JobListing } from '../../services/worklifeStore.ts';
 import type { MainTab } from '../layout/BottomNav.tsx';
+import { getDesktopInitials, isRealUploadedAvatar } from './desktopAvatar.ts';
 
 interface DesktopTopHeaderProps {
   activePortal: PortalId;
@@ -172,7 +173,7 @@ export function DesktopTopHeader({
   return (
     <header
       data-testid="desktop-top-header"
-      className="h-16 sticky top-0 z-30 shrink-0 w-full px-5 bg-white/95 dark:bg-[#0D1523]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-4"
+      className="h-14 sticky top-0 z-30 shrink-0 w-full px-4 bg-white/95 dark:bg-[#0D1523]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3"
     >
       {/* Left: Global Search */}
       <div ref={searchRef} className="relative flex-1 max-w-md min-w-[180px]">
@@ -196,7 +197,7 @@ export function DesktopTopHeader({
                   ? 'İlan #, adres veya bölüm ara...'
                   : 'Elan #, ünvan və ya bölmə axtarın...'
           }
-          className="w-full h-10 pl-9 pr-12 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-teal-500/70"
+          className="w-full h-9 pl-9 pr-12 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-teal-500/70"
         />
         <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0D1523] text-[10px] font-mono text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
           ⌘K
@@ -251,7 +252,7 @@ export function DesktopTopHeader({
             type="button"
             data-testid="desktop-portal-switcher"
             onClick={() => setPortalOpen((v) => !v)}
-            className="h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/60 text-xs font-extrabold text-slate-900 dark:text-white inline-flex items-center gap-2 cursor-pointer transition-colors"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/60 text-xs font-extrabold text-slate-900 dark:text-white inline-flex items-center gap-2 cursor-pointer transition-colors"
           >
             <ActivePortalIcon className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
             <span className="hidden md:inline">
@@ -336,7 +337,7 @@ export function DesktopTopHeader({
             onClick={() => void handleRefresh()}
             aria-label="Yenilə"
             title="Yenilə"
-            className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
           >
             <RefreshCw className={`w-4 h-4 ${spinning ? 'animate-spin text-teal-500' : ''}`} />
           </button>
@@ -348,7 +349,7 @@ export function DesktopTopHeader({
           onClick={() => onNavigateTab('notifications')}
           aria-label={t('nav.notifications')}
           title={t('nav.notifications')}
-          className={`relative w-10 h-10 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+          className={`relative w-9 h-9 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
             activeTab === 'notifications'
               ? 'border-teal-500/70 bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300'
               : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 text-slate-700 dark:text-slate-200'
@@ -371,7 +372,7 @@ export function DesktopTopHeader({
           onClick={() => onNavigateTab('messages')}
           aria-label={t('chat.openBtn')}
           title={t('chat.openBtn')}
-          className={`relative w-10 h-10 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+          className={`relative w-9 h-9 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
             activeTab === 'messages'
               ? 'border-teal-500/70 bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300'
               : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 text-slate-700 dark:text-slate-200'
@@ -394,7 +395,7 @@ export function DesktopTopHeader({
           onClick={toggleTheme}
           aria-label={t('acc.theme')}
           title={t('acc.theme')}
-          className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 text-slate-600 dark:text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+          className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 text-slate-600 dark:text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
         >
           {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
@@ -405,30 +406,25 @@ export function DesktopTopHeader({
             type="button"
             data-testid="desktop-profile-btn"
             onClick={() => setProfileOpen((v) => !v)}
-            className="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 flex items-center gap-2.5 cursor-pointer transition-colors"
+            className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] hover:border-teal-500/50 flex items-center gap-2 cursor-pointer transition-colors"
           >
-            {avatarUrl ? (
+            {isRealUploadedAvatar(avatarUrl) ? (
               <img
                 src={avatarUrl}
                 alt={userDisplayName}
-                className="w-7 h-7 rounded-full object-cover border border-slate-300 dark:border-slate-700"
+                className="w-6.5 h-6.5 rounded-full object-cover border border-slate-300 dark:border-slate-700"
               />
             ) : (
-              <span className="w-7 h-7 rounded-full bg-slate-200 dark:bg-[#1E2C42] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-extrabold flex items-center justify-center shrink-0">
-                {userDisplayName
-                  .split(/\s+/)
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((p) => p[0]?.toUpperCase() ?? '')
-                  .join('') || 'WL'}
+              <span className="w-6.5 h-6.5 rounded-full bg-slate-200 dark:bg-[#1E2A3D] border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[10.5px] font-extrabold flex items-center justify-center shrink-0">
+                {getDesktopInitials(userDisplayName)}
               </span>
             )}
             <div className="hidden lg:block text-left leading-tight max-w-[140px]">
-              <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+              <p className="text-[11.5px] font-extrabold text-slate-900 dark:text-white truncate">
                 {userDisplayName}
               </p>
               {userIdCode && (
-                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                <p className="text-[9.5px] font-mono text-slate-500 dark:text-slate-400">
                   ID: {userIdCode}
                 </p>
               )}

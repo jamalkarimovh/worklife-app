@@ -63,7 +63,7 @@ export function PaymentsWalletModule({
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 lg:px-6 lg:py-4 space-y-4">
       <div className="space-y-1">
         <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
           {t('pay.walletHeading')}
@@ -74,7 +74,7 @@ export function PaymentsWalletModule({
       </div>
 
       {/* 8-digit WorkLife ID code */}
-      <div className="p-3 rounded-2xl bg-slate-900 dark:bg-slate-950 text-white border border-slate-700 flex items-center justify-between gap-2">
+      <div className="p-3 rounded-2xl bg-slate-900 dark:bg-[#111A2B] text-white border border-slate-700 dark:border-slate-800/90 flex items-center justify-between gap-2">
         <div>
           <p className="text-[10px] font-bold uppercase text-teal-400">{t('profile.idCodeLabel')}</p>
           <p className="font-mono text-base font-extrabold tracking-widest mt-0.5">{userIdCode}</p>
