@@ -1939,7 +1939,7 @@ export function AdminDashboardModal({
               ref={bottomNavScrollRef}
               data-testid="admin-bottom-nav"
               aria-label="Admin navigation"
-              className="flex-1 min-h-0 flex flex-col justify-between gap-1 overflow-y-auto wl-hide-scrollbar px-1 py-1"
+              className="flex-1 min-h-0 flex flex-col justify-between gap-1 overflow-y-auto wl-hide-scrollbar px-1 py-1 lg:justify-start lg:gap-3 lg:px-2 lg:py-2"
             >
               {(
                 [
@@ -1976,16 +1976,16 @@ export function AdminDashboardModal({
                     key={group.id}
                     data-testid={group.testId}
                     style={{ flexGrow: items.length }}
-                    className="flex flex-col justify-between gap-0.5 min-h-0"
+                    className="flex flex-col justify-between gap-0.5 min-h-0 lg:!flex-none lg:shrink-0 lg:justify-start lg:gap-1.5 lg:pt-2.5 lg:border-t lg:border-[#1E293B] lg:first:pt-0 lg:first:border-t-0"
                   >
                     <p
-                      className={`text-[7.5px] lg:text-xs font-black uppercase tracking-wider text-slate-400 px-1 lg:px-2.5 lg:pt-2 lg:pb-1 truncate shrink-0 ${
+                      className={`text-[7.5px] lg:text-[11px] font-black uppercase tracking-wider text-slate-400 px-1 lg:px-2 lg:pb-1 truncate shrink-0 ${
                         sidebarExpanded ? 'text-left' : 'text-center sm:text-left lg:text-center'
                       }`}
                     >
                       {group.title}
                     </p>
-                    <div className="flex-1 flex flex-col justify-between gap-0.5 min-h-0">
+                    <div className="flex-1 flex flex-col justify-between gap-0.5 min-h-0 lg:flex-none lg:justify-start lg:gap-1.5">
                       {items.map((item) => {
                         const Icon = item.icon;
                         const isLayoutTab = item.id === 'layout';
@@ -2041,9 +2041,9 @@ export function AdminDashboardModal({
                               selectBottomSection(item.id);
                             }}
                             title={item.label}
-                            className={`wl-drop-slot-shift !min-w-0 w-full flex-1 min-h-[34px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
+                            className={`wl-drop-slot-shift !min-w-0 w-full flex-1 lg:flex-none lg:shrink-0 min-h-[34px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
                               sidebarExpanded
-                                ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[48px] lg:px-3.5 lg:py-2.5 lg:gap-3.5'
+                                ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[46px] lg:px-3.5 lg:py-2.5 lg:gap-3.5'
                                 : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[54px] lg:px-1.5 lg:py-1.5 lg:gap-1 justify-center px-0.5 py-1 gap-0.5'
                             } ${
                               active
