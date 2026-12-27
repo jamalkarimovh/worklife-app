@@ -67,6 +67,7 @@ export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_user_sanctions_v1',
   'worklife_support_operators_v1',
   'worklife_system_errors_v1',
+  'worklife_audit_ledger_v3',
 ]);
 
 const MANAGEMENT_NAMES = new Set(['*admin*', '*superadmin*', 'admin', 'super admin', 'superadmin']);
@@ -256,6 +257,49 @@ function mergeStringArrayUnionJson(existingValue: string | undefined, incomingVa
   }
 }
 
+interface AuditLedgerLikeEntry {
+  id?: string;
+  sequence?: number;
+  timestampIso?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Append-only union merge for hash-chained audit ledger entries so fresh devices
+ * can never truncate or delete historical server audit logs.
+ */
+function mergeAuditLedgerJson(existingValue: string | undefined, incomingValue: string): string {
+  try {
+    const existingArr = existingValue ? (JSON.parse(existingValue) as unknown) : [];
+    const incomingArr = JSON.parse(incomingValue) as unknown;
+    if (!Array.isArray(incomingArr)) return existingValue ?? incomingValue;
+
+    const byId = new Map<string, AuditLedgerLikeEntry>();
+    for (const src of [existingArr, incomingArr]) {
+      if (!Array.isArray(src)) continue;
+      for (const raw of src) {
+        if (!raw || typeof raw !== 'object') continue;
+        const entry = raw as AuditLedgerLikeEntry;
+        const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+        if (!id || byId.has(id)) continue;
+        byId.set(id, entry);
+      }
+    }
+
+    return JSON.stringify(
+      Array.from(byId.values())
+        .sort((a, b) => {
+          const seqDiff = (Number(b.sequence) || 0) - (Number(a.sequence) || 0);
+          if (seqDiff !== 0) return seqDiff;
+          return String(b.timestampIso || '').localeCompare(String(a.timestampIso || ''));
+        })
+        .slice(0, 1000)
+    );
+  } catch {
+    return existingValue ?? incomingValue;
+  }
+}
+
 const CRDT_MERGED_KEYS = new Set<string>([
   'worklife_user_directory_v1',
   'worklife_online_presence_v1',
@@ -266,6 +310,7 @@ const CRDT_MERGED_KEYS = new Set<string>([
   'worklife_market_custom_stores_v1',
   'worklife_courier_callouts_v1',
   'worklife_qr_v4',
+  'worklife_audit_ledger_v3',
 ]);
 
 interface RelayEnvelopeServer {
@@ -666,6 +711,8 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
         safeValue = mergeMarketCustomStoresJson(existing?.value, entryObj.value);
       } else if (key === 'worklife_courier_callouts_v1') {
         safeValue = mergeCourierCalloutsJson(existing?.value, entryObj.value, deletedCalloutIds);
+      } else if (key === 'worklife_audit_ledger_v3') {
+        safeValue = mergeAuditLedgerJson(existing?.value, entryObj.value);
       } else if (
         key === 'worklife_used_8digit_id_codes_v1' ||
         key === 'worklife_deleted_job_ids_v1' ||

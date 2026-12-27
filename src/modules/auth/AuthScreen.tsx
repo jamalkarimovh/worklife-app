@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Fingerprint, Globe, KeyRound, Moon, Phone, Sun } from 'lucide-react';
+import { Fingerprint, Globe, KeyRound, Lock, Moon, Phone, ShieldCheck, Sun } from 'lucide-react';
 import { WorkLifeLogo69 } from '../../components/ui/WorkLifeLogo69.tsx';
 import { getActiveCountry, type LanguageCode, type PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
@@ -458,6 +458,61 @@ export function AuthScreen({
                       onSubmitPhone={handlePhoneSubmit}
                     />
                   )}
+                </div>
+
+                {/* Locked e-Gov authentication methods — visible & disabled until integration */}
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    data-locked="true"
+                    data-testid="auth-asan-login-locked"
+                    className="p-2.5 rounded-xl border border-amber-300/70 dark:border-amber-700/60 bg-slate-100/80 dark:bg-slate-900/60 text-left opacity-80 cursor-not-allowed flex flex-col gap-0.5"
+                  >
+                    <span className="flex items-center justify-between gap-1 text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <ShieldCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                        <span>ASAN Login</span>
+                      </span>
+                      <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                    </span>
+                    <span className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300">
+                      {locale === 'en'
+                        ? 'Will be activated in future'
+                        : locale === 'ru'
+                          ? 'Будет активировано в будущем'
+                          : locale === 'tr'
+                            ? 'Gelecekte aktif edilecek'
+                            : 'Gələcəkdə aktiv ediləcək'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    data-locked="true"
+                    data-testid="auth-sima-sign-locked"
+                    className="p-2.5 rounded-xl border border-amber-300/70 dark:border-amber-700/60 bg-slate-100/80 dark:bg-slate-900/60 text-left opacity-80 cursor-not-allowed flex flex-col gap-0.5"
+                  >
+                    <span className="flex items-center justify-between gap-1 text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <KeyRound className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <span>SİMA İmza</span>
+                      </span>
+                      <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                    </span>
+                    <span className="text-[9.5px] font-bold text-amber-700 dark:text-amber-300">
+                      {locale === 'en'
+                        ? 'Will be activated in future'
+                        : locale === 'ru'
+                          ? 'Будет активировано в будущем'
+                          : locale === 'tr'
+                            ? 'Gelecekte aktif edilecek'
+                            : 'Gələcəkdə aktiv ediləcək'}
+                    </span>
+                  </button>
                 </div>
               </div>
             </>

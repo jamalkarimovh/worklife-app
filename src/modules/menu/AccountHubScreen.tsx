@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import {
+  Building2,
+  Calculator,
   Camera,
   ChevronRight,
   CreditCard,
   FileText,
+  Gift,
   Headphones,
+  KeyRound,
   Lock,
   Mail,
   MessageCircle,
@@ -12,6 +16,7 @@ import {
   Phone,
   Settings,
   ShieldCheck,
+  Smartphone,
   Upload,
   UserRound,
 } from 'lucide-react';
@@ -27,6 +32,7 @@ import { PersonalMessagesScreen } from './account/PersonalMessagesScreen.tsx';
 import { PrivacyScreen } from './account/PrivacyScreen.tsx';
 import { SettingsScreen } from './account/SettingsScreen.tsx';
 import { SupportScreen } from './account/SupportScreen.tsx';
+import { TaxCalculatorScreen } from './account/TaxCalculatorScreen.tsx';
 import { ProfileScreen } from './profile/ProfileScreen.tsx';
 
 export type AccountSubView =
@@ -34,6 +40,7 @@ export type AccountSubView =
   | 'profile'
   | 'personal_messages'
   | 'account_details'
+  | 'tax_calculator'
   | 'receipts'
   | 'support'
   | 'settings'
@@ -137,6 +144,23 @@ export function AccountScreen({
     );
   }
 
+  if (subView === 'tax_calculator') {
+    const taxTitle =
+      locale === 'en'
+        ? 'Tax & DSMF (2026)'
+        : locale === 'ru'
+          ? 'Налоги и DSMF (2026)'
+          : locale === 'tr'
+            ? 'Vergi & DSMF (2026)'
+            : 'Vergi & DSMF (2026)';
+    return (
+      <div className="space-y-1 lg:px-2">
+        {renderSubViewBackBar(taxTitle)}
+        <TaxCalculatorScreen />
+      </div>
+    );
+  }
+
   if (subView === 'support') {
     return (
       <div className="space-y-1 lg:px-2">
@@ -235,6 +259,17 @@ export function AccountScreen({
       label: t('acc.account'),
       icon: CreditCard,
       tone: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300',
+    },
+    {
+      id: 'tax_calculator',
+      label:
+        locale === 'en'
+          ? 'Tax & DSMF (2026)'
+          : locale === 'ru'
+            ? 'Налоги и DSMF (2026)'
+            : 'Vergi & DSMF (2026)',
+      icon: Calculator,
+      tone: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
     },
     {
       id: 'support',
@@ -662,6 +697,155 @@ export function AccountScreen({
             </button>
           );
         })}
+      </div>
+
+      {/* Future Modules — Visible & Locked with "Gələcəkdə aktiv ediləcək" */}
+      <div
+        data-testid="account-future-modules-section"
+        className="space-y-2.5 pt-1"
+      >
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+          <Lock className="w-3.5 h-3.5 text-amber-500" />
+          <span>
+            {locale === 'en'
+              ? 'Upcoming Services (Locked)'
+              : locale === 'ru'
+                ? 'Будущие сервисы (заблокировано)'
+                : locale === 'tr'
+                  ? 'Gelecek Hizmetler (Kilitli)'
+                  : 'Gələcəkdə Aktiv Ediləcək Xidmətlər'}
+          </span>
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {[
+            {
+              testId: 'account-locked-asan-sima',
+              title: 'ASAN Login & SİMA İmza',
+              desc:
+                locale === 'en'
+                  ? 'State digital sign-in & e-signature'
+                  : locale === 'ru'
+                    ? 'Государственный вход и электронная подпись'
+                    : locale === 'tr'
+                      ? 'Resmi dijital giriş ve e-imza'
+                      : 'Rəsmi dövlət girişi və elektron imza',
+              icon: KeyRound,
+            },
+            {
+              testId: 'account-locked-kyc-voen',
+              title:
+                locale === 'en'
+                  ? 'VÖEN / KYC Verification'
+                  : locale === 'ru'
+                    ? 'Проверка VÖEN / KYC'
+                    : locale === 'tr'
+                      ? 'VÖEN / KYC Doğrulama'
+                      : 'Dövlət VÖEN / KYC Verifikasiyası',
+              desc:
+                locale === 'en'
+                  ? 'Verified VÖEN/KYC trust badges'
+                  : locale === 'ru'
+                    ? 'Подтверждённые значки VÖEN/KYC'
+                    : locale === 'tr'
+                      ? 'Doğrulanmış VÖEN/KYC rozetleri'
+                      : 'Təsdiqlənmiş VÖEN / KYC nişanları',
+              icon: ShieldCheck,
+            },
+            {
+              testId: 'account-locked-referral',
+              title:
+                locale === 'en'
+                  ? 'Invite a Friend (Referral)'
+                  : locale === 'ru'
+                    ? 'Пригласи друга (Бонусы)'
+                    : locale === 'tr'
+                      ? 'Arkadaşını Davet Et (Bonus)'
+                      : '“Dostunu dəvət et” Referral Bonus',
+              desc:
+                locale === 'en'
+                  ? 'Referral bonus rewards program'
+                  : locale === 'ru'
+                    ? 'Реферальная программа бонусов'
+                    : locale === 'tr'
+                      ? 'Davet bonus programı'
+                      : 'Dost dəvəti üzrə bonus mexanizmi',
+              icon: Gift,
+            },
+            {
+              testId: 'account-locked-b2b-company',
+              title:
+                locale === 'en'
+                  ? '+1 B2B: Companies & Fleet'
+                  : locale === 'ru'
+                    ? '+1 B2B: Компании и автопарк'
+                    : locale === 'tr'
+                      ? '+1 B2B: Şirketler ve Filo'
+                      : '+1 B2B: Şirkətlər & Karqo Donanma',
+              desc:
+                locale === 'en'
+                  ? 'Tenders, e-invoices & corporate staff'
+                  : locale === 'ru'
+                    ? 'Тендеры, э-счета и корпоративный штат'
+                    : locale === 'tr'
+                      ? 'İhale, e-fatura ve kurumsal kadro'
+                      : 'Tender, e-qaimə və korporativ heyət',
+              icon: Building2,
+            },
+            {
+              testId: 'account-locked-app-stores',
+              title: 'Google Play & iOS App Store',
+              desc:
+                locale === 'en'
+                  ? 'Official mobile store releases'
+                  : locale === 'ru'
+                    ? 'Официальные релизы в магазинах приложений'
+                    : locale === 'tr'
+                      ? 'Resmi mağaza sürümleri'
+                      : 'Rəsmi mobil mağaza buraxılışları',
+              icon: Smartphone,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.testId}
+                type="button"
+                disabled
+                aria-disabled="true"
+                data-locked="true"
+                data-testid={item.testId}
+                className="p-3.5 rounded-2xl bg-slate-100/80 dark:bg-[#0F1726] border border-amber-300/60 dark:border-amber-700/50 opacity-85 cursor-not-allowed flex items-start justify-between gap-2.5 text-left"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                      {item.title}
+                    </p>
+                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {item.desc}
+                    </p>
+                    <span className="inline-flex items-center gap-1 pt-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                      <Lock className="w-2.5 h-2.5 shrink-0" />
+                      <span>
+                        {locale === 'en'
+                          ? 'Will be activated in future'
+                          : locale === 'ru'
+                            ? 'Будет активировано в будущем'
+                            : locale === 'tr'
+                              ? 'Gelecekte aktif edilecek'
+                              : 'Gələcəkdə aktiv ediləcək'}
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-1" />
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

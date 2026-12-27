@@ -313,11 +313,11 @@ const COPY: Record<
         ],
       },
       company: {
-        title: 'Şirkətlər / B2B',
-        desc: 'Korporativ obyektlər, tenderlər və çoxfiliallı idarəetmə modulu.',
+        title: 'Şirkətlər / B2B & Karqo Donanma',
+        desc: 'Korporativ obyektlər, tender, e-qaimə və korporativ işçi heyəti idarəçiliyi.',
         points: [
-          'Hazırda hazırlıq mərhələsindədir',
-          'Gələcəkdə mümkün olacaq',
+          'Tender, e-qaimə və korporativ heyət modulu',
+          'Gələcəkdə aktiv ediləcək',
         ],
       },
     },
@@ -1693,8 +1693,65 @@ export function WebLandingPage({
               className="w-full h-11 px-5 rounded-xl bg-white/8 hover:bg-white/14 border border-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors no-underline"
             >
               <Smartphone className="w-4 h-4 text-[#F59E0B]" />
-              <span>WorkLife-v49-debug.apk</span>
+              <span>WorkLife-v49-debug.apk (10.65 MB)</span>
             </a>
+            <div
+              data-testid="landing-apk-sha256"
+              className="px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 space-y-0.5"
+            >
+              <span className="block text-[9.5px] font-bold uppercase tracking-wider text-teal-300">
+                SHA-256 (v49 Doğrulama)
+              </span>
+              <span className="block font-mono text-[9.5px] text-slate-300 break-all leading-tight">
+                5029233091D8B62958C4EFA340CB5AAF455C3FD4B04876A70CB2B5C1A2FB5CD1
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                data-locked="true"
+                data-testid="landing-store-googleplay-locked"
+                className="p-2.5 rounded-xl border border-amber-400/40 bg-white/5 text-left opacity-80 cursor-not-allowed flex flex-col gap-0.5"
+              >
+                <span className="flex items-center justify-between gap-1 text-[11px] font-extrabold text-white">
+                  <span>Google Play</span>
+                  <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+                </span>
+                <span className="text-[9.5px] font-bold text-amber-300 leading-tight">
+                  {locale === 'en'
+                    ? 'Will be activated in future'
+                    : locale === 'ru'
+                      ? 'Будет активировано в будущем'
+                      : locale === 'tr'
+                        ? 'Gelecekte aktif edilecek'
+                        : 'Gələcəkdə aktiv ediləcək'}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                data-locked="true"
+                data-testid="landing-store-appstore-locked"
+                className="p-2.5 rounded-xl border border-amber-400/40 bg-white/5 text-left opacity-80 cursor-not-allowed flex flex-col gap-0.5"
+              >
+                <span className="flex items-center justify-between gap-1 text-[11px] font-extrabold text-white">
+                  <span>iOS App Store</span>
+                  <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+                </span>
+                <span className="text-[9.5px] font-bold text-amber-300 leading-tight">
+                  {locale === 'en'
+                    ? 'Will be activated in future'
+                    : locale === 'ru'
+                      ? 'Будет активировано в будущем'
+                      : locale === 'tr'
+                        ? 'Gelecekte aktif edilecek'
+                        : 'Gələcəkdə aktiv ediləcək'}
+                </span>
+              </button>
+            </div>
             {onOpenSimulator && (
               <button
                 type="button"

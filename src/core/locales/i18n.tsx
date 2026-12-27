@@ -22,7 +22,72 @@ const DICTS: Record<LanguageCode, Record<string, string>> = {
 const LOCALE_STORAGE_KEY = 'worklife_locale_v1';
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export interface SeoLocaleMetadata {
+  title: string;
+  description: string;
+  ogLocale: string;
+}
+
+export const SEO_METADATA_BY_LOCALE: Record<LanguageCode, SeoLocaleMetadata> = {
+  az: {
+    title: 'WorkLife — İşsahibi, Usta, Market və Kuryer Platforması',
+    description:
+      'Azərbaycanın 40 şəhər və rayonunu əhatə edən İşsahibi, Usta, Market və Kuryer platforması. Real avtomobil yolu marşrutu, QR və PIN təhlükəsizliyi.',
+    ogLocale: 'az_AZ',
+  },
+  tr: {
+    title: 'WorkLife — İşveren, Usta, Market ve Kurye Platformu',
+    description:
+      'Azerbaycan genelinde 40 şehir ve bölgeyi kapsayan İşveren, Usta, Market ve Kurye platformu. Gerçek yol rotası, QR ve PIN güvenliği.',
+    ogLocale: 'tr_TR',
+  },
+  ru: {
+    title: 'WorkLife — Платформа Заказчиков, Мастеров, Маркетов и Курьеров',
+    description:
+      'Единая платформа для заказчиков, мастеров, строительных маркетов и курьеров в 40 городах Азербайджана. Реальные маршруты, QR и PIN защита.',
+    ogLocale: 'ru_RU',
+  },
+  en: {
+    title: 'WorkLife — Employer, Craftsman, Market & Courier Platform',
+    description:
+      'Unified digital platform connecting employers, craftsmen, supply markets, and couriers across 40 cities in Azerbaijan with real road routing, QR & PIN security.',
+    ogLocale: 'en_US',
+  },
+};
+
+function upsertMetaTag(attrName: 'name' | 'property', attrValue: string, content: string): void {
+  if (typeof document === 'undefined' || !document.head) return;
+  let el = document.head.querySelector(`meta[${attrName}="${attrValue}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attrName, attrValue);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
+export function applySeoMetadataForLocale(locale: LanguageCode): void {
+  if (typeof document === 'undefined') return;
+  const meta = SEO_METADATA_BY_LOCALE[locale] ?? SEO_METADATA_BY_LOCALE.az;
+  document.documentElement.lang = locale;
+  const translatedTitle = translateForLocale(locale, 'app.pageTitle');
+  const title = translatedTitle && translatedTitle !== 'app.pageTitle' ? translatedTitle : meta.title;
+  document.title = title;
+  upsertMetaTag('name', 'description', meta.description);
+  upsertMetaTag('property', 'og:title', title);
+  upsertMetaTag('property', 'og:description', meta.description);
+  upsertMetaTag('property', 'og:locale', meta.ogLocale);
+  upsertMetaTag('name', 'twitter:title', title);
+  upsertMetaTag('name', 'twitter:description', meta.description);
+}
+
 export function getCurrentLocale(): LanguageCode {
+  if (typeof window !== 'undefined' && window.location?.search) {
+    const langParam = new URLSearchParams(window.location.search).get('lang')?.trim().toLowerCase();
+    if (langParam === 'az' || langParam === 'tr' || langParam === 'ru' || langParam === 'en') {
+      return langParam;
+    }
+  }
   const saved = storageGetString(LOCALE_STORAGE_KEY);
   if (saved === 'az' || saved === 'tr' || saved === 'ru' || saved === 'en') return saved;
   return detectSystemLanguage();
@@ -75,13 +140,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<LanguageCode>(() => getCurrentLocale());
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale;
-      const pageTitle = translateForLocale(locale, 'app.pageTitle');
-      if (pageTitle && pageTitle !== 'app.pageTitle') {
-        document.title = pageTitle;
-      }
-    }
+    applySeoMetadataForLocale(locale);
     storageSet(LOCALE_STORAGE_KEY, locale);
   }, [locale]);
 

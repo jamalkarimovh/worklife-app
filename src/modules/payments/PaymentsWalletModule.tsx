@@ -116,6 +116,73 @@ export function PaymentsWalletModule({
         <Lock className="w-4 h-4 text-slate-400 shrink-0" />
       </button>
 
+      {/* Locked future fintech & fiscal integrations — zero demo balances */}
+      <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        data-locked="true"
+        data-testid="wallet-anipay-escrow-locked"
+        className="w-full p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/60 border border-amber-300/70 dark:border-amber-700/60 flex items-center justify-between gap-3 opacity-85 cursor-not-allowed text-left"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+            <Shield className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+              AniPay / m10 · Komissiya · KOB Abunəlik & Escrow
+            </p>
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-amber-700 dark:text-amber-300">
+              <Lock className="w-3 h-3 shrink-0" />
+              <span>
+                {locale === 'en'
+                  ? 'Will be activated in future'
+                  : locale === 'ru'
+                    ? 'Будет активировано в будущем'
+                    : locale === 'tr'
+                      ? 'Gelecekte aktif edilecek'
+                      : 'Gələcəkdə aktiv ediləcək'}
+              </span>
+            </span>
+          </div>
+        </div>
+        <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+      </button>
+
+      <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        data-locked="true"
+        data-testid="wallet-eqaime-ekassa-locked"
+        className="w-full p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-900/60 border border-amber-300/70 dark:border-amber-700/60 flex items-center justify-between gap-3 opacity-85 cursor-not-allowed text-left"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
+            <FileText className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+              Elektron Qaimə (e-Qaimə) & e-Kassa Fiskal
+            </p>
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-amber-700 dark:text-amber-300">
+              <Lock className="w-3 h-3 shrink-0" />
+              <span>
+                {locale === 'en'
+                  ? 'Will be activated in future'
+                  : locale === 'ru'
+                    ? 'Будет активировано в будущем'
+                    : locale === 'tr'
+                      ? 'Gelecekte aktif edilecek'
+                      : 'Gələcəkdə aktiv ediləcək'}
+              </span>
+            </span>
+          </div>
+        </div>
+        <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+      </button>
+
       {/* Audit journal is strictly restricted to management (Admin / Super Admin) */}
       {isManagementUser && audits.length > 0 && (
         <div className="p-3 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">

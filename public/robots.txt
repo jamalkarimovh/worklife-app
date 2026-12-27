@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://worklife-app.onrender.com/sitemap.xml

@@ -173,6 +173,107 @@ const BAKU_ROADS: Array<{ width: number; oneWay?: boolean; pts: Array<[number, n
   },
 ];
 
+/**
+ * Nationwide offline highway corridors connecting Baku, Absheron, northern/western/southern
+ * regions, Nakhchivan AR, and all 7 Karabakh & East Zangazur recovery cities.
+ */
+export const AZERBAIJAN_HIGHWAYS: Array<{ name: string; width: number; pts: Array<[number, number]> }> = [
+  // M1: Bakı – Sumqayıt – Xaçmaz – Quba – Qusar (Şimal dəhlizi)
+  {
+    name: 'M1 Şimal',
+    width: 2.6,
+    pts: [
+      [40.4093, 49.8671], // Bakı
+      [40.4539, 49.7406], // Xırdalan
+      [40.5855, 49.6317], // Sumqayıt
+      [41.3611, 48.5136], // Quba
+      [41.4275, 48.4302], // Qusar
+      [41.4635, 48.806],  // Xaçmaz
+    ],
+  },
+  // Bakı – Şamaxı – İsmayıllı – Qəbələ – Oğuz – Şəki – Qax – Zaqatala (Şimal-Qərb dəhlizi)
+  {
+    name: 'Şimal-Qərb',
+    width: 2.4,
+    pts: [
+      [40.4093, 49.8671], // Bakı
+      [40.6314, 48.6414], // Şamaxı
+      [40.7886, 48.1519], // İsmayıllı
+      [40.9814, 47.8458], // Qəbələ
+      [41.0714, 47.4653], // Oğuz
+      [41.1919, 47.1706], // Şəki
+      [41.4183, 46.9204], // Qax
+      [41.6336, 46.6439], // Zaqatala
+    ],
+  },
+  // M2: Bakı – Kürdəmir – Ucar – Göyçay – Yevlax – Gəncə – Şəmkir – Tovuz – Qazax (Qərb dəhlizi)
+  {
+    name: 'M2 Qərb',
+    width: 2.8,
+    pts: [
+      [40.4093, 49.8671], // Bakı
+      [40.3453, 48.1509], // Kürdəmir
+      [40.519, 47.6542],  // Ucar
+      [40.6531, 47.7406], // Göyçay
+      [40.6183, 47.15],   // Yevlax
+      [40.7703, 47.0489], // Mingəçevir
+      [40.6828, 46.3606], // Gəncə
+      [40.8298, 46.0178], // Şəmkir
+      [40.9922, 45.6283], // Tovuz
+      [41.0925, 45.3656], // Qazax
+    ],
+  },
+  // M3: Bakı – Salyan – Şirvan – Sabirabad – Cəlilabad – Masallı – Lənkəran – Astara (Cənub dəhlizi)
+  {
+    name: 'M3 Cənub',
+    width: 2.6,
+    pts: [
+      [40.4093, 49.8671], // Bakı
+      [39.5962, 48.9848], // Salyan
+      [39.9378, 48.929],  // Şirvan
+      [40.0086, 48.4775], // Sabirabad
+      [39.2096, 48.4919], // Cəlilabad
+      [39.0353, 48.6654], // Masallı
+      [38.7536, 48.8511], // Lənkəran
+      [38.4561, 48.875],  // Astara
+    ],
+  },
+  // Qarabağ & Şərqi Zəngəzur bərpa dəhlizi 1: Yevlax – Bərdə – Ağdam – Xankəndi – Şuşa – Laçın – Kəlbəcər
+  {
+    name: 'Qarabağ-1',
+    width: 2.5,
+    pts: [
+      [40.6183, 47.15],   // Yevlax
+      [40.3744, 47.1267], // Bərdə
+      [39.991, 46.9274],  // Ağdam
+      [39.8177, 46.7528], // Xankəndi
+      [39.7601, 46.7499], // Şuşa
+      [39.6383, 46.5461], // Laçın
+      [40.1024, 46.0365], // Kəlbəcər
+    ],
+  },
+  // Qarabağ & Şərqi Zəngəzur bərpa dəhlizi 2: Ağcabədi – Beyləqan – Füzuli – Zəngilan
+  {
+    name: 'Qarabağ-2',
+    width: 2.3,
+    pts: [
+      [40.0502, 47.4594], // Ağcabədi
+      [39.7756, 47.6186], // Beyləqan
+      [39.6009, 47.1439], // Füzuli
+      [39.0837, 46.6525], // Zəngilan
+    ],
+  },
+  // Zəngilan – Naxçıvan MR bağlantısı (Zəngəzur xətti)
+  {
+    name: 'Naxçıvan MR',
+    width: 2.2,
+    pts: [
+      [39.0837, 46.6525], // Zəngilan
+      [39.2089, 45.4122], // Naxçıvan
+    ],
+  },
+];
+
 // Key Baku traffic intersections with traffic signals & pedestrian crossings
 const BAKU_TRAFFIC_NODES: Array<[number, number]> = [
   [40.3794, 49.8481], // 28 May
@@ -250,6 +351,31 @@ export function createBakuCanvasTileLayer(theme: MapColorTheme = 'light'): L.Gri
       ctx.closePath();
       ctx.fill();
 
+      // 3.5. Nationwide offline highway corridors (all regions + 7 Karabakh/East Zangazur cities)
+      for (const hw of AZERBAIJAN_HIGHWAYS) {
+        ctx.strokeStyle = palette.roadCasing;
+        ctx.lineWidth = hw.width + 1.8;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        hw.pts.forEach(([lat, lng], idx) => {
+          const [px, py] = projectToTilePx(lat, lng, west, east, north, south, s);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = palette.roadFill;
+        ctx.lineWidth = hw.width;
+        ctx.beginPath();
+        hw.pts.forEach(([lat, lng], idx) => {
+          const [px, py] = projectToTilePx(lat, lng, west, east, north, south, s);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      }
+
       // 4. Road casing & crisp road fill (Color #3 + #4)
       for (const road of BAKU_ROADS) {
         ctx.strokeStyle = palette.roadCasing;
@@ -326,12 +452,17 @@ export function createBakuCanvasTileLayer(theme: MapColorTheme = 'light'): L.Gri
       for (const reg of AZERBAIJAN_REGIONS) {
         const [px, py] = projectToTilePx(reg.coords.lat, reg.coords.lng, west, east, north, south, s);
         if (px < -50 || px > s + 50 || py < -20 || py > s + 20) continue;
+        ctx.strokeStyle = palette.routeGlow;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(px, py, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.fillStyle = palette.accent;
         ctx.beginPath();
         ctx.arc(px, py, 3.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = palette.labelText;
-        ctx.fillText(reg.nameAz, px + 6, py + 3);
+        ctx.fillText(reg.nameAz, px + 8, py + 3);
       }
 
       return tile;

@@ -143,6 +143,7 @@ import {
 import { AdminLiveEventLogsCard } from './AdminLiveEventLogsCard.tsx';
 import { AdminLiveMetricsGrid } from './AdminLiveMetricsGrid.tsx';
 import { AdminLiveTopologyCard } from './AdminLiveTopologyCard.tsx';
+import { AdminNationwideAndRoadmapPanel } from './AdminNationwideAndRoadmapPanel.tsx';
 import { AdminMenuToolsView, type MenuCategoryId } from './AdminMenuToolsView.tsx';
 import { AdminMetricDetailView } from './AdminMetricDetailView.tsx';
 import { AdminRoleAuthorizationPanel } from './AdminRoleAuthorizationPanel.tsx';
@@ -2642,6 +2643,12 @@ export function AdminDashboardModal({
                   </div>
                 );
               })}
+              <AdminNationwideAndRoadmapPanel
+                jobs={jobs}
+                users={users}
+                marketStores={marketStores}
+                callouts={callouts}
+              />
             </div>
           );
           })()
