@@ -1803,7 +1803,7 @@ describe('WorkLife v18 — Redesigned Dark Admin/SuperAdmin Panel, Speedometer, 
             type="button"
             data-testid="login-op1"
             onClick={() =>
-              void signInWithCredentials({ identifier: '*operator1*', password: 'oper123' })
+              void signInWithCredentials({ identifier: '*operator*', password: 'operator1' })
             }
           >
             Login Operator
@@ -1900,7 +1900,7 @@ describe('WorkLife v18 — Redesigned Dark Admin/SuperAdmin Panel, Speedometer, 
     expect(screen.getByTestId('admin-role-authz-panel')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('authz-perm-toggle-viewFinanceTransfers'));
     fireEvent.click(screen.getByTestId('authz-save-staff-btn'));
-    const updatedOp = loadStaffAccounts().find((s) => s.login === '*operator1*');
+    const updatedOp = loadStaffAccounts().find((s) => s.login === '*operator*');
     expect(updatedOp?.permissions.viewFinanceTransfers).toBe(true);
 
     fireEvent.click(screen.getByTestId('authz-add-staff-btn'));

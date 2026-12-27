@@ -10,3 +10,4 @@ export * from './store/enterpriseStore.ts';
 export * from './store/adminStore.ts';
 export * from './store/receiptsStore.ts';
 export * from './store/staffRolesStore.ts';
+export * from './store/operatorDeskStore.ts';

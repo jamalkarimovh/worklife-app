@@ -77,6 +77,7 @@ import { downloadDailyAdminReportPdf, downloadReceiptAsPdf } from '../../shared/
 import { loadOnlinePresenceMap, loadRegisteredUserDirectory } from '../auth/AuthContext.tsx';
 import { formatCalloutStatusAz, formatJobStatusAz, formatPortalLabelAz } from './adminLabels.ts';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { OperatorDispatchPortalView } from './OperatorDispatchPortalView.tsx';
 import {
   ADMIN_ACTION_HELP_META,
   STAFF_MODULE_HELP_META,
@@ -123,6 +124,38 @@ function triggerJsonExport(prefix: string, payload: Record<string, unknown>): vo
 }
 
 export function StaffRolePortalView({
+  staffAccount,
+  isPreviewMode = false,
+  onExitPreview,
+  onClose,
+  onSignOut,
+  onShowToast,
+}: StaffRolePortalViewProps) {
+  if (staffAccount.roleId === 'operator_dispatch_tech') {
+    return (
+      <OperatorDispatchPortalView
+        staffAccount={staffAccount}
+        isPreviewMode={isPreviewMode}
+        onExitPreview={onExitPreview}
+        onClose={onClose}
+        onSignOut={onSignOut}
+        onShowToast={onShowToast}
+      />
+    );
+  }
+  return (
+    <StandardStaffRolePortalView
+      staffAccount={staffAccount}
+      isPreviewMode={isPreviewMode}
+      onExitPreview={onExitPreview}
+      onClose={onClose}
+      onSignOut={onSignOut}
+      onShowToast={onShowToast}
+    />
+  );
+}
+
+function StandardStaffRolePortalView({
   staffAccount,
   isPreviewMode = false,
   onExitPreview,

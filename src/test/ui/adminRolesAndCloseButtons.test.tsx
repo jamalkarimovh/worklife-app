@@ -85,6 +85,7 @@ describe('Admin RBAC, 8 Role Panels, Reviews Split & Universal Close X Buttons',
 
     const migrated = loadStaffAccounts();
     expect(migrated[0].fullName).toBe('Operator & Dispetçer');
+    expect(migrated[0].login).toBe('*operator*');
     // Custom real staff name is preserved
     expect(migrated[1].fullName).toBe('Orxan Vəliyev');
   });

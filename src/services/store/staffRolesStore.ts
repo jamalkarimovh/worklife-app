@@ -235,8 +235,8 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     mergedFrom: 'Dəstək Operatoru + Dispetçer/Logistika + Texniki Sistem Nəzarətçisi',
     summary:
       'Canlı çatlara cavab verir, sahədəki kuryer-usta marşrutlarını yönləndirir, server ms sürətini və texniki baxım rejimini izləyir.',
-    defaultLogin: '*operator1*',
-    defaultPasswordHash: 'sha256$3255d432bf9763eacfbaf15c4b02ca3256e52ccfd2511df7a121b914545489dd',
+    defaultLogin: '*operator*',
+    defaultPasswordHash: 'sha256$2aaceb8af5cb5063a078cbe3d1f40906db88d119e9ff93761029768ed97c29ec',
     defaultFullName: 'Operator & Dispetçer',
     defaultShift: '09:00–18:00',
     defaultPerms: [
@@ -524,8 +524,24 @@ function normalizeStaffAccount(raw: Partial<StaffMemberAccount>): StaffMemberAcc
     ? raw.moduleOrder.filter((id) => allModIds.includes(id))
     : getDefaultModuleOrderForRole(roleId);
   const dedupOrder = Array.from(new Set([...rawOrder, ...allModIds]));
-    const normalizedLogin = sanitizeText(raw.login || STAFF_ROLE_TEMPLATES[roleId].defaultLogin, 60).toLowerCase();
+    const rawLogin = sanitizeText(raw.login || STAFF_ROLE_TEMPLATES[roleId].defaultLogin, 60).toLowerCase();
     const rawPwd = String(raw.password || STAFF_ROLE_TEMPLATES[roleId].defaultPasswordHash);
+    const LEGACY_OP_HASHES = new Set([
+      'sha256$3255d432bf9763eacfbaf15c4b02ca3256e52ccfd2511df7a121b914545489dd',
+      'sha256$60350c4e9c24fbc6a6f1bea4afbe01ce294868c854c450fea3311fea8db9dedd',
+      'sha256$08c0973f414ee60161cab1d41e6d97e9c7cdc6f80d571197ec0eb362d21c8da5',
+    ]);
+    const isDefaultOperatorRecord =
+      roleId === 'operator_dispatch_tech' &&
+      (raw.id === 'stf_default_operator_dispatch_tech' || !raw.id);
+    const isLegacyDefaultOperator = isDefaultOperatorRecord && rawLogin === '*operator1*';
+    const normalizedLogin = isLegacyDefaultOperator ? '*operator*' : rawLogin;
+    const shouldUpgradeDefaultOpPwd =
+      isDefaultOperatorRecord &&
+      (isLegacyDefaultOperator || !isHashedSecret(rawPwd) || LEGACY_OP_HASHES.has(rawPwd));
+    const upgradedPwd = shouldUpgradeDefaultOpPwd
+      ? STAFF_ROLE_TEMPLATES.operator_dispatch_tech.defaultPasswordHash
+      : rawPwd;
     const rawFullName = sanitizeText(raw.fullName || STAFF_ROLE_TEMPLATES[roleId].defaultFullName, 80);
     const resolvedFullName =
       rawFullName in LEGACY_DEMO_STAFF_NAMES
@@ -536,7 +552,7 @@ function normalizeStaffAccount(raw: Partial<StaffMemberAccount>): StaffMemberAcc
     fullName: resolvedFullName,
     roleId,
     login: normalizedLogin,
-    password: isHashedSecret(rawPwd) ? rawPwd : hashScopedSecret(normalizedLogin, rawPwd),
+    password: isHashedSecret(upgradedPwd) ? upgradedPwd : hashScopedSecret(normalizedLogin, upgradedPwd),
     status: raw.status === 'suspended' ? 'suspended' : 'active',
     permissions: {
       ...defPerms,

@@ -35,6 +35,9 @@ describe('WorkLife Security Hardening & Code Quality Audit', () => {
     for (const secret of ['oper123', 'part123', 'mkt123', 'hr123', 'dir123', 'fin123', 'mod123', 'law123']) {
       expect(staffStore).not.toContain(secret);
     }
+    // Check that 'operator1' never appears as a quoted plaintext password literal
+    expect(staffStore).not.toContain("'operator1'");
+    expect(staffStore).not.toContain('"operator1"');
   });
 
   it('hashes SubAdmin and Staff passwords with scoped SHA-256 and verifies correctly', () => {
@@ -48,8 +51,9 @@ describe('WorkLife Security Hardening & Code Quality Audit', () => {
     for (const s of staffAccounts) {
       expect(isHashedSecret(s.password)).toBe(true);
     }
-    const op = staffAccounts.find((s) => s.login === '*operator1*')!;
-    expect(verifyScopedSecret(op.login, 'oper123', op.password)).toBe(true);
+    const op = staffAccounts.find((s) => s.login === '*operator*')!;
+    expect(op).toBeTruthy();
+    expect(verifyScopedSecret(op.login, 'operator1', op.password)).toBe(true);
     expect(verifyScopedSecret(op.login, 'wrongpass', op.password)).toBe(false);
 
     // Updating staff shift with empty password keeps existing hashed secret intact
