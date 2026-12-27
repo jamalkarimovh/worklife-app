@@ -57,6 +57,9 @@ import {
 } from './adminLabels.ts';
 import { AvatarBadge } from '../../shared/components/AvatarBadge.tsx';
 import { OfficialReceiptCard } from '../../shared/components/OfficialReceiptCard.tsx';
+import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
+import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { ADMIN_ACTION_HELP_META } from './staffHelpCatalog.ts';
 import { copyTextToClipboard } from '../../shared/utils/clipboard.ts';
 import { DEFAULT_CLOUD_API_BASE, triggerManualCloudRefresh } from '../../services/cloudSync.ts';
 import {
@@ -254,6 +257,7 @@ export function AdminDashboardModal({
   const [cityFilter, setCityFilter] = useState<string>('Hamısı');
   const [financeSubTab, setFinanceSubTab] = useState<FinanceSubTab>('bank');
   const [jobsSubTab, setJobsSubTab] = useState<JobsSubTab>('listings');
+  const [adminReviewsFilter, setAdminReviewsFilter] = useState<'all' | 'received' | 'given'>('all');
   const [jobStatusFilter, setJobStatusFilter] = useState<JobStatusFilter>('all');
   const [systemSubTab, setSystemSubTab] = useState<SystemSubTab>('sanctions');
 
@@ -1528,13 +1532,12 @@ export function AdminDashboardModal({
         <p className="text-[10.5px] font-extrabold text-amber-300">
           Sistem Bildirişləri və Xəbərdarlıqlar ({missingReceipts.length + audits.slice(0, 6).length})
         </p>
-        <button
-          type="button"
+        <SectionCloseButton
+          testId="admin-alerts-drawer-close-btn"
+          variant="dark"
+          label="Bildirişlər panelini bağla"
           onClick={() => setShowAlertsDrawer(false)}
-          className="wl-btn-glass-slate !min-w-0 !min-h-6 px-2 py-0.5 rounded text-[9px] font-bold text-slate-200 cursor-pointer"
-        >
-          Bağla
-        </button>
+        />
       </div>
       {missingReceipts.map((m) => (
         <div
@@ -2108,6 +2111,33 @@ export function AdminDashboardModal({
           className="flex-1 min-w-0 p-2 sm:p-2.5 lg:p-5 space-y-2 lg:space-y-3 overflow-y-auto lg:overflow-y-scroll wl-desktop-scroll"
         >
 
+        {/* Universal Section Top-Right X Close Bar for Opened Admin Sections */}
+        {!superAdminView && bottomSection !== 'overview' && bottomSection !== 'roles' && (
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">
+              {bottomSection === 'users'
+                ? 'Üzvlər & Tərəfdaşlar'
+                : bottomSection === 'finance'
+                  ? 'Maliyyə & Qaimələr'
+                  : bottomSection === 'jobs'
+                    ? 'Elanlar, Sifarişlər & Rəylər'
+                    : bottomSection === 'menu'
+                      ? 'Admin Menyu Alətləri'
+                      : bottomSection === 'themes'
+                        ? 'Tema & Görünüş Mərkəzi'
+                        : bottomSection === 'system'
+                          ? 'Sistem & Audit İdarəetməsi'
+                          : 'Admin Profil'}
+            </span>
+            <SectionCloseButton
+              testId={`admin-section-close-${bottomSection}`}
+              variant="dark"
+              label="Bölməni bağla və əsas icmala qayıt"
+              onClick={() => setBottomSection('overview')}
+            />
+          </div>
+        )}
+
         {superAdminView === 'create_admin' && isSuperAdmin && (
           <SuperAdminCreateAdminView
             accountUid={accountUid}
@@ -2117,6 +2147,7 @@ export function AdminDashboardModal({
               refreshAll();
             }}
             onCreatedGoManage={() => setSuperAdminView('manage_admins')}
+            onClose={() => setSuperAdminView(null)}
             onShowToast={onShowToast}
           />
         )}
@@ -2129,6 +2160,7 @@ export function AdminDashboardModal({
             sanctions={sanctions}
             onOpenCreateAdmin={() => setSuperAdminView('create_admin')}
             onRefresh={refreshAll}
+            onClose={() => setSuperAdminView(null)}
             onShowToast={onShowToast}
           />
         )}
@@ -2137,6 +2169,7 @@ export function AdminDashboardModal({
           <SuperAdminOperatorsView
             accountUid={accountUid}
             onRefresh={refreshAll}
+            onClose={() => setSuperAdminView(null)}
             onShowToast={onShowToast}
           />
         )}
@@ -2209,14 +2242,12 @@ export function AdminDashboardModal({
                     {statDetailView === 'system_errors' &&
                       `Sistem Xətaları və Diaqnostika (${totalSystemErrorsCount})`}
                   </p>
-                  <button
-                    type="button"
-                    data-testid="admin-stat-detail-close-btn"
+                  <SectionCloseButton
+                    testId="admin-stat-detail-close-btn"
+                    variant="dark"
+                    label="Detal panelini bağla"
                     onClick={() => setStatDetailView(null)}
-                    className="!min-w-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer"
-                  >
-                    Bağla
-                  </button>
+                  />
                 </div>
 
                 {statDetailView === 'active_users' && (
@@ -3912,27 +3943,132 @@ export function AdminDashboardModal({
             )}
 
             {jobsSubTab === 'reviews' && (
-              <div className="space-y-2">
+              <div data-testid="admin-reviews-split-panel" className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="admin-reviews-tab-all"
+                      onClick={() => setAdminReviewsFilter('all')}
+                      className={`!min-w-0 !min-h-7 px-2.5 rounded-lg text-[10.5px] font-extrabold border cursor-pointer ${
+                        adminReviewsFilter === 'all'
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
+                          : 'bg-slate-900/75 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      Hamısı ({reviews.length})
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="admin-reviews-tab-received"
+                      onClick={() => setAdminReviewsFilter('received')}
+                      className={`!min-w-0 !min-h-7 px-2.5 rounded-lg text-[10.5px] font-extrabold border cursor-pointer ${
+                        adminReviewsFilter === 'received'
+                          ? 'bg-emerald-600 text-white border-emerald-400'
+                          : 'bg-slate-900/75 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      Aldığı rəylər — Usta üzrə ({reviews.length})
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="admin-reviews-tab-given"
+                      onClick={() => setAdminReviewsFilter('given')}
+                      className={`!min-w-0 !min-h-7 px-2.5 rounded-lg text-[10.5px] font-extrabold border cursor-pointer ${
+                        adminReviewsFilter === 'given'
+                          ? 'bg-sky-600 text-white border-sky-400'
+                          : 'bg-slate-900/75 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      Verdiyi rəylər — İşsahibi üzrə ({reviews.length})
+                    </button>
+                  </div>
+                  <AdminInfoHelpButton
+                    size="xs"
+                    content={ADMIN_ACTION_HELP_META.reviewsSplit}
+                  />
+                </div>
+
                 {reviews.length === 0 ? (
                   <p className="text-xs text-slate-400">Hələ rəy yoxdur.</p>
+                ) : adminReviewsFilter === 'received' ? (
+                  reviews.map((rev, i) => (
+                    <div
+                      key={rev.id || i}
+                      className="p-2.5 rounded-xl wl-cockpit-card border-emerald-600/40 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-600 text-emerald-300 text-[9.5px] font-black">
+                            Aldığı rəy
+                          </span>
+                          <p className="font-bold text-white truncate">
+                            Alan (Usta): {rev.workerName} · {rev.stars} ★
+                          </p>
+                        </div>
+                        <p className="text-[10.5px] text-slate-400">
+                          Verən (İşsahibi): {rev.employerName} · #{rev.jobNumber}
+                        </p>
+                        <p className="text-[11px] text-slate-200">{rev.comment || 'Şərh yoxdur'}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(`${rev.workerName}: ${rev.comment || rev.stars}`)}
+                        className="!min-w-0 px-2 py-1 rounded bg-slate-800 text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Copy className="w-3 h-3" /> Kopyala
+                      </button>
+                    </div>
+                  ))
+                ) : adminReviewsFilter === 'given' ? (
+                  reviews.map((rev, i) => (
+                    <div
+                      key={rev.id || i}
+                      className="p-2.5 rounded-xl wl-cockpit-card border-sky-600/40 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-sky-950 border border-sky-600 text-sky-300 text-[9.5px] font-black">
+                            Verdiyi rəy
+                          </span>
+                          <p className="font-bold text-white truncate">
+                            Verən (İşsahibi): {rev.employerName} · {rev.stars} ★
+                          </p>
+                        </div>
+                        <p className="text-[10.5px] text-slate-400">
+                          Alan (Usta): {rev.workerName} · #{rev.jobNumber}
+                        </p>
+                        <p className="text-[11px] text-slate-200">{rev.comment || 'Şərh yoxdur'}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(`${rev.employerName} -> ${rev.workerName}: ${rev.comment || rev.stars}`)}
+                        className="!min-w-0 px-2 py-1 rounded bg-slate-800 text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Copy className="w-3 h-3" /> Kopyala
+                      </button>
+                    </div>
+                  ))
                 ) : (
                   reviews.map((rev, i) => (
                     <div
-                      key={i}
+                      key={rev.id || i}
                       className="p-2.5 rounded-xl wl-cockpit-card flex items-center justify-between gap-2 text-xs"
                     >
-                      <div>
+                      <div className="min-w-0 space-y-0.5">
                         <p className="font-bold text-white">
-                          {rev.workerName} · {rev.stars} ★ (İşsahibi: {rev.employerName})
+                          <span className="text-sky-300">Verən:</span> {rev.employerName} →{' '}
+                          <span className="text-emerald-300">Alan:</span> {rev.workerName} ·{' '}
+                          <span className="text-amber-300">{rev.stars} ★</span>
                         </p>
                         <p className="text-[11px] text-slate-400">{rev.comment || 'Şərh yoxdur'}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCopy(`${rev.workerName}: ${rev.comment || rev.stars}`)}
-                        className="px-2 py-1 rounded bg-slate-800 text-slate-200 text-[10px] font-bold cursor-pointer"
+                        className="!min-w-0 px-2 py-1 rounded bg-slate-800 text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                       >
-                        Kopyala
+                        <Copy className="w-3 h-3" /> Kopyala
                       </button>
                     </div>
                   ))
@@ -4063,6 +4199,7 @@ export function AdminDashboardModal({
         {!superAdminView && bottomSection === 'roles' && (
           <AdminRoleAuthorizationPanel
             actorUid={accountUid}
+            onClose={() => setBottomSection('overview')}
             onShowToast={onShowToast}
           />
         )}

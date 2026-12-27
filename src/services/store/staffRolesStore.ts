@@ -214,6 +214,17 @@ export interface StaffRoleTemplate {
   defaultModules: string[];
 }
 
+export const LEGACY_DEMO_STAFF_NAMES: Record<string, StaffRoleId> = {
+  'Rəşad Əməliyyat (Operator)': 'operator_dispatch_tech',
+  'Aygün Tərəfdaşlıq (KYC)': 'partner_kyc',
+  'Nərmin Marketinq': 'marketing_analytics',
+  'Günel HR Menecer': 'hr_manager',
+  'Kamran Direktor': 'director',
+  'Elçin Maliyyə': 'finance_accounting',
+  'Tural Moderator': 'moderation_safety',
+  'Fəridə Hüquq': 'dispute_legal',
+};
+
 export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
   operator_dispatch_tech: {
     roleId: 'operator_dispatch_tech',
@@ -226,7 +237,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'Canlı çatlara cavab verir, sahədəki kuryer-usta marşrutlarını yönləndirir, server ms sürətini və texniki baxım rejimini izləyir.',
     defaultLogin: '*operator1*',
     defaultPasswordHash: 'sha256$3255d432bf9763eacfbaf15c4b02ca3256e52ccfd2511df7a121b914545489dd',
-    defaultFullName: 'Rəşad Əməliyyat (Operator)',
+    defaultFullName: 'Operator & Dispetçer',
     defaultShift: '09:00–18:00',
     defaultPerms: [
       'viewOverviewKpis',
@@ -250,7 +261,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'Usta, kuryer və şirkətlərin sənəd/VÖEN verifikasiyasını aparır ("Təsdiqli ✓"), yeni market və obyektləri qoşur.',
     defaultLogin: '*partner1*',
     defaultPasswordHash: 'sha256$59b087e5e7efa7c09ce8699506b850f997309aff85ae18ef4e981089fb863b64',
-    defaultFullName: 'Aygün Tərəfdaşlıq (KYC)',
+    defaultFullName: 'Tərəfdaşlıq & KYC Meneceri',
     defaultShift: '09:00–18:00',
     defaultPerms: [
       'viewOverviewKpis',
@@ -271,7 +282,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'Şəhər/peşə statistikasını analiz edir, hədəfli kampaniya bildirişləri göndərir və PDF analitik hesabatlar ixrac edir.',
     defaultLogin: '*marketinq1*',
     defaultPasswordHash: 'sha256$290ef2fe67e596cb578d7a75345c1eaa724a9e4e43c2bd16b3d3a9a4b003e5d0',
-    defaultFullName: 'Nərmin Marketinq',
+    defaultFullName: 'Marketinq & Analitika Meneceri',
     defaultShift: '10:00–19:00',
     defaultPerms: [
       'viewOverviewKpis',
@@ -291,7 +302,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'Şöbə əməkdaşlarının iş qrafikini, növbələrini, KPI icra göstəricilərini və yeni kadr sənədləşməsini izləyir.',
     defaultLogin: '*hr1*',
     defaultPasswordHash: 'sha256$70ae40d84721a746a0fb721d9c23227790b47d37e9f3bf21a099e32ed2e5b11b',
-    defaultFullName: 'Günel HR Menecer',
+    defaultFullName: 'HR & Heyət Meneceri',
     defaultShift: '09:00–18:00',
     defaultPerms: [
       'viewOverviewKpis',
@@ -311,7 +322,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'Bütün şöbələrin yekun performansını, ümumi maliyyə dövriyyəsini, risk xətalarını və audit qeydlərini oxuyur.',
     defaultLogin: '*direktor*',
     defaultPasswordHash: 'sha256$a077609f22f9aae97300cddc7c0eba036e484c2346d51bc16b5d892cc3880a55',
-    defaultFullName: 'Kamran Direktor',
+    defaultFullName: 'Direktor',
     defaultShift: 'Tam Nəzarət',
     defaultPerms: [
       'viewOverviewKpis',
@@ -335,7 +346,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'Bank köçürmələrini, cüzdan dövriyyəsini, göndərilmiş və çatışmayan qaimə/çekləri nəzarətdə saxlayır.',
     defaultLogin: '*maliyye1*',
     defaultPasswordHash: 'sha256$2daae4600a1b66fcdadfbac6912cad2daa9aae36d1edf8fbd519d31de3864c1e',
-    defaultFullName: 'Elçin Maliyyə',
+    defaultFullName: 'Maliyyə & Mühasibatlıq',
     defaultShift: '09:00–18:00',
     defaultPerms: [
       'viewOverviewKpis',
@@ -356,7 +367,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'Elan və rəylərdəki pozuntuları təmizləyir, qayda pozan istifadəçilərə xəbərdarlıq və müvəqqəti blok tətbiq edir.',
     defaultLogin: '*moderator1*',
     defaultPasswordHash: 'sha256$3b9cd1f2398783c004bcb2bc4c13409ecaa2ed9dd394abcb0cae14fc445f7854',
-    defaultFullName: 'Tural Moderator',
+    defaultFullName: 'Moderasiya & Təhlükəsizlik',
     defaultShift: '12:00–21:00',
     defaultPerms: [
       'viewOverviewKpis',
@@ -376,7 +387,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
       'İş sahibi–usta–kuryer mübahisələrini, ləğv edilmiş işləri və aşağı reytinqli şikayətləri hüquqi qərarla bağlayır.',
     defaultLogin: '*huquq1*',
     defaultPasswordHash: 'sha256$bde06ce7143d736bb674bd6430852666982203f60ae3ad6be360d1b8a9df923c',
-    defaultFullName: 'Fəridə Hüquq',
+    defaultFullName: 'Mübahisə & Hüquq (Arbitraj)',
     defaultShift: '09:00–18:00',
     defaultPerms: [
       'viewOverviewKpis',
@@ -515,9 +526,14 @@ function normalizeStaffAccount(raw: Partial<StaffMemberAccount>): StaffMemberAcc
   const dedupOrder = Array.from(new Set([...rawOrder, ...allModIds]));
     const normalizedLogin = sanitizeText(raw.login || STAFF_ROLE_TEMPLATES[roleId].defaultLogin, 60).toLowerCase();
     const rawPwd = String(raw.password || STAFF_ROLE_TEMPLATES[roleId].defaultPasswordHash);
+    const rawFullName = sanitizeText(raw.fullName || STAFF_ROLE_TEMPLATES[roleId].defaultFullName, 80);
+    const resolvedFullName =
+      rawFullName in LEGACY_DEMO_STAFF_NAMES
+        ? STAFF_ROLE_TEMPLATES[roleId].defaultFullName
+        : rawFullName;
     return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `stf_${roleId}`,
-    fullName: sanitizeText(raw.fullName || STAFF_ROLE_TEMPLATES[roleId].defaultFullName, 80),
+    fullName: resolvedFullName,
     roleId,
     login: normalizedLogin,
     password: isHashedSecret(rawPwd) ? rawPwd : hashScopedSecret(normalizedLogin, rawPwd),

@@ -63,6 +63,7 @@ import {
   type ProfessionId,
 } from '../../services/worklifeStore.ts';
 import { EmptyState } from '../../shared/components/EmptyState.tsx';
+import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import { JobChatModal } from '../../shared/components/JobChatModal.tsx';
 import { MarketOrderChatModal } from '../../shared/components/MarketOrderChatModal.tsx';
 import { useAuth } from '../auth/AuthModule.tsx';
@@ -496,6 +497,23 @@ export function MenuScreen({
     onChangeSubView('hub');
   };
 
+  const renderSubViewTopBar = (extraClassName = '') => (
+    <div className={`flex items-center justify-between gap-2 ${extraClassName}`}>
+      <button
+        type="button"
+        onClick={backToHub}
+        className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline shadow-none cursor-pointer"
+      >
+        ← {t('nav.menu')}
+      </button>
+      <SectionCloseButton
+        testId="menu-subview-close-x-btn"
+        label="Bölməni bağla"
+        onClick={backToHub}
+      />
+    </div>
+  );
+
   const completedDeliveryCallouts = useMemo(
     () => effectiveCallouts.filter((c) => c.status === 'arrived' && c.handoverStage === 'handed_over'),
     [effectiveCallouts]
@@ -544,13 +562,7 @@ export function MenuScreen({
     if (activePortal === 'market') {
       return (
         <div data-testid="menu-history-view" className="p-4 space-y-3">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
+          {renderSubViewTopBar()}
           <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white">
             Market Tarixçə / Arxiv
           </h1>
@@ -561,13 +573,7 @@ export function MenuScreen({
 
     return (
       <div data-testid="menu-history-view" className="p-4 space-y-3">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
 
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
@@ -787,13 +793,7 @@ export function MenuScreen({
         data-locked="true"
         className="p-4 space-y-3"
       >
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <div className="p-5 rounded-2xl bg-slate-100/90 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-center">
           <div className="w-11 h-11 mx-auto rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 flex items-center justify-center">
             <Lock className="w-5 h-5" />
@@ -816,13 +816,7 @@ export function MenuScreen({
   if (subView === 'reviews') {
     return (
       <div data-testid="menu-reviews-view" className="p-4 space-y-3">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <WorkerReviewsSection
           activePortal={activePortal}
           currentUid={account?.uid}
@@ -838,13 +832,7 @@ export function MenuScreen({
     if (activePortal === 'worker') {
       return (
         <div data-testid="menu-published-jobs-view" className="p-4 space-y-3">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline shadow-none cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
+          {renderSubViewTopBar()}
           <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <BriefcaseBusiness className="w-4 h-4 text-emerald-700" />
             <span>
@@ -903,13 +891,7 @@ export function MenuScreen({
 
     return (
       <div data-testid="menu-published-jobs-view" className="p-4 space-y-3">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline shadow-none cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
           <BriefcaseBusiness className="w-4 h-4 text-emerald-700" />
           <span>
@@ -968,13 +950,7 @@ export function MenuScreen({
 
       return (
         <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
+          {renderSubViewTopBar()}
           <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <Wrench className="w-4 h-4 text-amber-600" />
             <span>
@@ -1200,13 +1176,7 @@ export function MenuScreen({
     if (activePortal === 'market') {
       return (
         <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
+          {renderSubViewTopBar()}
           <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <Store className="w-4 h-4 text-amber-600" />
             <span>
@@ -1292,13 +1262,7 @@ export function MenuScreen({
     if (activePortal === 'delivery') {
       return (
         <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
+          {renderSubViewTopBar()}
           <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <Truck className="w-4 h-4 text-sky-600" />
             <span>
@@ -1391,13 +1355,7 @@ export function MenuScreen({
 
     return (
       <div data-testid="menu-in-progress-jobs-view" className="p-4 space-y-3">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <InProgressJobsModal
           inline
           selectedJobId={focusedJobId}
@@ -1415,15 +1373,7 @@ export function MenuScreen({
   if (subView === 'create_job') {
     return (
       <div data-testid="menu-create-job-view" className="py-3 space-y-3">
-        <div className="px-4">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
-        </div>
+        {renderSubViewTopBar('px-4')}
         <CreateJobWizard
           inline
           draftKey={draftPersistenceKey ?? 'employer_create_wizard'}
@@ -1461,13 +1411,7 @@ export function MenuScreen({
 
     return (
       <div data-testid="menu-worker-materials-view" className="p-4 space-y-3">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white">
           {t('menu.workerMaterialsTitle')}
         </h1>
@@ -1552,13 +1496,7 @@ export function MenuScreen({
     );
     return (
       <div data-testid="menu-courier-tracking-view" className="p-4 space-y-3">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <CourierTrackingModal
           inline
           orders={activeCourierOrders}
@@ -1589,13 +1527,7 @@ export function MenuScreen({
     const requestedOrders = orders.filter((o) => o.status === 'requested');
     return (
       <div data-testid="menu-market-requests-view" className="p-4 space-y-4">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline shadow-none cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <MarketWorkerRequestsModal
           inline
           requestedOrders={requestedOrders}
@@ -1677,13 +1609,7 @@ export function MenuScreen({
   if (subView === 'personal_couriers' && activePortal === 'market') {
     return (
       <div data-testid="menu-personal-couriers-view" className="p-4 space-y-4">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
 
         <div className="space-y-1">
           <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1814,15 +1740,7 @@ export function MenuScreen({
   if (subView === 'markets' && activePortal !== 'delivery') {
     return (
       <div className="space-y-1">
-        <div className="px-4 pt-3">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
-        </div>
+        {renderSubViewTopBar('px-4 pt-3')}
         <MarketModule
           activePortal={activePortal}
           jobs={jobs}
@@ -1838,15 +1756,7 @@ export function MenuScreen({
   if (subView === 'professions' && activePortal !== 'worker') {
     return (
       <div className="space-y-1">
-        <div className="px-4 pt-3">
-          <button
-            type="button"
-            onClick={backToHub}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-          >
-            ← {t('nav.menu')}
-          </button>
-        </div>
+        {renderSubViewTopBar('px-4 pt-3')}
         <ProfessionsModule
           selectedProfession={selectedProfession}
           openCountsByProfession={openCountsByProfession}
@@ -1860,13 +1770,7 @@ export function MenuScreen({
   if (subView === 'market_archive') {
     return (
       <div className="p-4 space-y-3">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar()}
         <h1 className="font-display text-base font-extrabold text-slate-900 dark:text-white">
           Market Tarixçə / Arxiv
         </h1>
@@ -1878,13 +1782,7 @@ export function MenuScreen({
   if (subView === 'company') {
     return (
       <div className="space-y-2 p-2">
-        <button
-          type="button"
-          onClick={backToHub}
-          className="px-2 pt-2 text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          ← {t('nav.menu')}
-        </button>
+        {renderSubViewTopBar('px-2 pt-2')}
         <CompanyMapView onShowToast={onShowToast} />
       </div>
     );

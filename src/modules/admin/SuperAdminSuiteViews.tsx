@@ -19,6 +19,9 @@ import {
   Users,
 } from 'lucide-react';
 import type { AuditLogEntry } from '../../core/auditLedger.ts';
+import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
+import { ADMIN_PERMISSION_GUIDES } from './adminPermissionGuides.ts';
+import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
 import { formatSanctionKindAz } from './adminLabels.ts';
 import {
   addOperatorInternalNote,
@@ -139,12 +142,14 @@ export function SuperAdminCreateAdminView({
   config,
   onConfigUpdated,
   onCreatedGoManage,
+  onClose,
   onShowToast,
 }: {
   accountUid: string;
   config: AdminSystemConfig;
   onConfigUpdated: (next: AdminSystemConfig) => void;
   onCreatedGoManage: () => void;
+  onClose?: () => void;
   onShowToast: (msg: string) => void;
 }) {
   const nextSlot = config.subAdmins.length + 2;
@@ -180,11 +185,21 @@ export function SuperAdminCreateAdminView({
   return (
     <div data-testid="superadmin-create-admin-view" className="space-y-3">
       <div className="p-3.5 rounded-2xl wl-cockpit-card border-amber-500/45 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <UserPlus className="w-4 h-4 text-amber-400 shrink-0" />
-          <p className="text-xs font-black text-amber-300 uppercase tracking-wide">
-            Yeni Admin Paneli Hazırla
-          </p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <UserPlus className="w-4 h-4 text-amber-400 shrink-0" />
+            <p className="text-xs font-black text-amber-300 uppercase tracking-wide truncate">
+              Yeni Admin Paneli Hazırla
+            </p>
+          </div>
+          {onClose && (
+            <SectionCloseButton
+              testId="superadmin-create-admin-close-btn"
+              variant="dark"
+              label="Yeni admin bölməsini bağla"
+              onClick={onClose}
+            />
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -248,19 +263,38 @@ export function SuperAdminCreateAdminView({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {ADMIN_VIEW_PERMISSIONS.map(({ key, label }) => {
             const on = draftPerms[key];
+            const guide = ADMIN_PERMISSION_GUIDES[key];
             return (
-              <button
+              <div
                 key={key}
-                type="button"
-                data-testid={`create-perm-toggle-${key}`}
-                onClick={() => handleToggleDraft(key)}
-                className="p-2 rounded-lg wl-cockpit-subcard flex items-center justify-between gap-2 text-left text-[11px] cursor-pointer"
+                className="p-2 rounded-lg wl-cockpit-subcard flex items-center gap-1.5 text-[11px]"
               >
-                <span className="text-slate-200 truncate">{label}</span>
-                <span className={on ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold'}>
-                  {on ? 'Görsün ✓' : 'Gizli ✕'}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  data-testid={`create-perm-toggle-${key}`}
+                  onClick={() => handleToggleDraft(key)}
+                  className="!min-w-0 flex-1 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="text-slate-200 truncate">{label}</span>
+                  <span className={on ? 'text-emerald-400 font-extrabold shrink-0' : 'text-rose-400 font-extrabold shrink-0'}>
+                    {on ? 'Görsün ✓' : 'Gizli ✕'}
+                  </span>
+                </button>
+                {guide && (
+                  <AdminInfoHelpButton
+                    size="xs"
+                    content={{
+                      title: label,
+                      badge: 'Görmə İcazəsi',
+                      whatItDoes: guide.whatItDoes,
+                      whenEnabled: guide.whenEnabled,
+                      whenDisabled: guide.whenDisabled,
+                      usageExample: guide.example,
+                      accentHex: guide.borderHex,
+                    }}
+                  />
+                )}
+              </div>
             );
           })}
         </div>
@@ -275,19 +309,38 @@ export function SuperAdminCreateAdminView({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {ADMIN_ACTION_PERMISSIONS.map(({ key, label }) => {
             const on = draftPerms[key];
+            const guide = ADMIN_PERMISSION_GUIDES[key];
             return (
-              <button
+              <div
                 key={key}
-                type="button"
-                data-testid={`create-perm-toggle-${key}`}
-                onClick={() => handleToggleDraft(key)}
-                className="p-2 rounded-lg wl-cockpit-subcard flex items-center justify-between gap-2 text-left text-[11px] cursor-pointer"
+                className="p-2 rounded-lg wl-cockpit-subcard flex items-center gap-1.5 text-[11px]"
               >
-                <span className="text-slate-200 truncate">{label}</span>
-                <span className={on ? 'text-emerald-400 font-extrabold' : 'text-rose-400 font-extrabold'}>
-                  {on ? 'Açıq' : 'Bağlı'}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  data-testid={`create-perm-toggle-${key}`}
+                  onClick={() => handleToggleDraft(key)}
+                  className="!min-w-0 flex-1 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="text-slate-200 truncate">{label}</span>
+                  <span className={on ? 'text-emerald-400 font-extrabold shrink-0' : 'text-rose-400 font-extrabold shrink-0'}>
+                    {on ? 'Açıq' : 'Bağlı'}
+                  </span>
+                </button>
+                {guide && (
+                  <AdminInfoHelpButton
+                    size="xs"
+                    content={{
+                      title: label,
+                      badge: 'İcra İcazəsi',
+                      whatItDoes: guide.whatItDoes,
+                      whenEnabled: guide.whenEnabled,
+                      whenDisabled: guide.whenDisabled,
+                      usageExample: guide.example,
+                      accentHex: guide.borderHex,
+                    }}
+                  />
+                )}
+              </div>
             );
           })}
         </div>
@@ -313,6 +366,7 @@ export function SuperAdminManageAdminsView({
   sanctions,
   onOpenCreateAdmin,
   onRefresh,
+  onClose,
   onShowToast,
 }: {
   accountUid: string;
@@ -321,6 +375,7 @@ export function SuperAdminManageAdminsView({
   sanctions: UserSanctionRecord[];
   onOpenCreateAdmin: () => void;
   onRefresh: () => void;
+  onClose?: () => void;
   onShowToast: (msg: string) => void;
 }) {
   const [selectedSubAdminId, setSelectedSubAdminId] = useState<string | null>(null);
@@ -358,13 +413,23 @@ export function SuperAdminManageAdminsView({
             <Users className="w-4 h-4" />
             Bütün Adminlər və Nəzarət Mərkəzi ({config.subAdmins.length + 1})
           </p>
-          <button
-            type="button"
-            onClick={onOpenCreateAdmin}
-            className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" /> Ətraflı İcazələrlə Yarat
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenCreateAdmin}
+              className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" /> Ətraflı İcazələrlə Yarat
+            </button>
+            {onClose && (
+              <SectionCloseButton
+                testId="superadmin-manage-admins-close-btn"
+                variant="dark"
+                label="Adminlər bölməsini bağla"
+                onClick={onClose}
+              />
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -637,10 +702,12 @@ export function SuperAdminManageAdminsView({
 export function SuperAdminOperatorsView({
   accountUid,
   onRefresh,
+  onClose,
   onShowToast,
 }: {
   accountUid: string;
   onRefresh: () => void;
+  onClose?: () => void;
   onShowToast: (msg: string) => void;
 }) {
   const [operators, setOperators] = useState(() => loadSupportOperators());
@@ -684,10 +751,20 @@ export function SuperAdminOperatorsView({
     <div data-testid="superadmin-operators-view" className="space-y-3">
       {/* Create Operator */}
       <div className="p-3 rounded-2xl wl-cockpit-card border-cyan-500/35 space-y-2">
-        <p className="text-xs font-extrabold text-cyan-300 flex items-center gap-1.5">
-          <Headphones className="w-4 h-4" />
-          Operatorlar və Canlı Müştəri Xidməti İdarəsi ({operators.length})
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-extrabold text-cyan-300 flex items-center gap-1.5">
+            <Headphones className="w-4 h-4" />
+            Operatorlar və Canlı Müştəri Xidməti İdarəsi ({operators.length})
+          </p>
+          {onClose && (
+            <SectionCloseButton
+              testId="superadmin-operators-close-btn"
+              variant="dark"
+              label="Operatorlar bölməsini bağla"
+              onClick={onClose}
+            />
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           <input
             type="text"

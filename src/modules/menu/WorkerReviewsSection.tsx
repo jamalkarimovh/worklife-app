@@ -33,6 +33,9 @@ export function WorkerReviewsSection({
   const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
   const [editStars, setEditStars] = useState(5);
   const [editComment, setEditComment] = useState('');
+  const [reviewDirectionFilter, setReviewDirectionFilter] = useState<'all' | 'received' | 'given'>(
+    'all'
+  );
 
   useEffect(() => {
     return subscribeWorkLifeState(() => setStoreVersion((v) => v + 1));
@@ -60,18 +63,35 @@ export function WorkerReviewsSection({
     [employerCompletedJobs]
   );
 
+  const receivedCount = useMemo(
+    () => (currentUid ? allReviews.filter((r) => r.workerId === currentUid).length : 0),
+    [allReviews, currentUid]
+  );
+
+  const givenCount = useMemo(
+    () => (currentUid ? allReviews.filter((r) => r.employerId === currentUid).length : 0),
+    [allReviews, currentUid]
+  );
+
   const filteredReviews = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return allReviews;
-    return allReviews.filter(
-      (r) =>
+    return allReviews.filter((r) => {
+      if (currentUid && reviewDirectionFilter === 'received' && r.workerId !== currentUid) {
+        return false;
+      }
+      if (currentUid && reviewDirectionFilter === 'given' && r.employerId !== currentUid) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         r.workerName.toLowerCase().includes(q) ||
         r.employerName.toLowerCase().includes(q) ||
         r.comment.toLowerCase().includes(q) ||
         r.jobTitle.toLowerCase().includes(q) ||
         String(r.jobNumber).includes(q)
-    );
-  }, [allReviews, searchQuery]);
+      );
+    });
+  }, [allReviews, currentUid, reviewDirectionFilter, searchQuery]);
 
   const averageStars = useMemo(() => {
     if (filteredReviews.length === 0) return 0;
@@ -119,6 +139,50 @@ export function WorkerReviewsSection({
               onShowToast?.(`Ustaya ${stars}/5 ulduz və rəy verildi!`);
             }}
           />
+        </div>
+      )}
+
+      {currentUid && (
+        <div
+          data-testid="reviews-direction-tabs"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <button
+            type="button"
+            data-testid="reviews-filter-all"
+            onClick={() => setReviewDirectionFilter('all')}
+            className={`!min-w-0 min-h-8 px-3 rounded-xl text-[11px] font-extrabold border cursor-pointer transition-colors ${
+              reviewDirectionFilter === 'all'
+                ? 'bg-amber-500 text-slate-950 border-amber-500'
+                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            Hamısı ({allReviews.length})
+          </button>
+          <button
+            type="button"
+            data-testid="reviews-filter-received"
+            onClick={() => setReviewDirectionFilter('received')}
+            className={`!min-w-0 min-h-8 px-3 rounded-xl text-[11px] font-extrabold border cursor-pointer transition-colors ${
+              reviewDirectionFilter === 'received'
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            Aldığım rəylər ({receivedCount})
+          </button>
+          <button
+            type="button"
+            data-testid="reviews-filter-given"
+            onClick={() => setReviewDirectionFilter('given')}
+            className={`!min-w-0 min-h-8 px-3 rounded-xl text-[11px] font-extrabold border cursor-pointer transition-colors ${
+              reviewDirectionFilter === 'given'
+                ? 'bg-sky-600 text-white border-sky-600'
+                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            Verdiyim rəylər ({givenCount})
+          </button>
         </div>
       )}
 

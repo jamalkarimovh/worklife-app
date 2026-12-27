@@ -58,6 +58,7 @@ import {
   type WorkerReviewItem,
 } from '../../services/worklifeStore.ts';
 import { OfficialReceiptCard } from '../../shared/components/OfficialReceiptCard.tsx';
+import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import {
   downloadDailyAdminReportPdf,
   type DailyAdminReportPayload,
@@ -555,6 +556,18 @@ export function AdminMenuToolsView({
               <span>← Menyu</span>
             </button>
             <p className="text-xs font-black text-white truncate">{activeInnerMeta.label}</p>
+            <SectionCloseButton
+              testId="admin-menu-inner-close-btn"
+              variant="dark"
+              label="Alt bölməni bağla"
+              onClick={() =>
+                setInnerViewState({
+                  openSignal: openCategorySignal,
+                  resetSignal: resetMenuSignal,
+                  view: null,
+                })
+              }
+            />
           </div>
 
           {/* Horizontal Inner Switcher for Menyu Tools */}

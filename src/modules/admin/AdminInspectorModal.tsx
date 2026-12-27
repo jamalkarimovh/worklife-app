@@ -19,10 +19,12 @@ import {
   Trash2,
   Truck,
   Wrench,
-  X,
 } from 'lucide-react';
 import { AvatarBadge } from '../../shared/components/AvatarBadge.tsx';
 import { OfficialReceiptCard } from '../../shared/components/OfficialReceiptCard.tsx';
+import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
+import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { ADMIN_ACTION_HELP_META } from './staffHelpCatalog.ts';
 import { copyTextToClipboard } from '../../shared/utils/clipboard.ts';
 import { downloadReceiptAsPdf } from '../../shared/utils/pdfExport.ts';
 import type { AccountType } from '../../core/security.ts';
@@ -107,6 +109,7 @@ export function AdminInspectorModal({
 }: AdminInspectorModalProps) {
   const [banDuration, setBanDuration] = useState<SanctionDurationLabel>('24 saat');
   const [sanctionReason, setSanctionReason] = useState('');
+  const [reviewSplitTab, setReviewSplitTab] = useState<'all' | 'received' | 'given'>('all');
 
   const handleCopy = async (text: string, label = 'Məlumat kopyalandı') => {
     await copyTextToClipboard(text);
@@ -173,14 +176,12 @@ export function AdminInspectorModal({
               </h3>
             </div>
           </div>
-          <button
-            type="button"
-            data-testid="admin-inspector-close-btn"
+          <SectionCloseButton
+            testId="admin-inspector-close-btn"
+            variant="dark"
+            label="360° Müfəttişi bağla"
             onClick={onClose}
-            className="!min-w-0 w-8 h-8 rounded-lg wl-btn-glass-slate text-slate-200 flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
 
         {/* USER 360° PRIVATE INSPECTOR */}
@@ -219,9 +220,12 @@ export function AdminInspectorModal({
                 m.actorUid === u.uid ||
                 (u.displayName && m.actorName === u.displayName)
             );
-            const userReviews = reviews.filter(
-              (r) => r.workerId === u.uid || r.employerId === u.uid
-            );
+            const receivedReviews = reviews.filter((r) => r.workerId === u.uid);
+            const givenReviews = reviews.filter((r) => r.employerId === u.uid);
+            const avgReceivedStars =
+              receivedReviews.length > 0
+                ? (receivedReviews.reduce((s, r) => s + r.stars, 0) / receivedReviews.length).toFixed(1)
+                : '—';
             const userChats = adminLoadAllChatsForUser(u.uid, u.displayName);
 
             const copySummary = `İstifadəçi: ${u.displayName}\nID: ${u.userIdCode}\nUID: ${u.uid}\nTel: ${u.phone || '-'}\nWhatsApp: ${u.whatsappNumber || u.phone || '-'}\nWhatsApp Business: ${u.whatsappBusinessNumber || '—'}\nE-poçt: ${u.email || '-'}\nÜnvan: ${u.cityAddress || 'Bakı, Azərbaycan'}`;
@@ -609,31 +613,175 @@ export function AdminInspectorModal({
                   )}
                 </div>
 
-                {/* Jobs, Orders, Reviews */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                {/* Jobs & Market Orders */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div className="p-2.5 rounded-xl wl-cockpit-card">
                     <p className="font-extrabold text-white">İşlər / Elanlar ({userJobs.length})</p>
-                    {userJobs.slice(0, 5).map((j) => (
-                      <p key={j.id} className="text-slate-400 truncate">
-                        #{j.jobNumber} {j.title} ({formatJobStatusAz(j.status)})
-                      </p>
-                    ))}
+                    {userJobs.length === 0 ? (
+                      <p className="text-slate-400 mt-1">Hələ elan / iş yoxdur.</p>
+                    ) : (
+                      userJobs.slice(0, 5).map((j) => (
+                        <p key={j.id} className="text-slate-400 truncate">
+                          #{j.jobNumber} {j.title} ({formatJobStatusAz(j.status)})
+                        </p>
+                      ))
+                    )}
                   </div>
                   <div className="p-2.5 rounded-xl wl-cockpit-card">
                     <p className="font-extrabold text-white">Market Sifarişləri ({userOrders.length})</p>
-                    {userOrders.slice(0, 5).map((o) => (
-                      <p key={o.id} className="text-slate-400 truncate">
-                        {o.storeName} · {o.totalAmount} AZN ({formatOrderStatusAz(o.status)})
-                      </p>
-                    ))}
+                    {userOrders.length === 0 ? (
+                      <p className="text-slate-400 mt-1">Hələ market sifarişi yoxdur.</p>
+                    ) : (
+                      userOrders.slice(0, 5).map((o) => (
+                        <p key={o.id} className="text-slate-400 truncate">
+                          {o.storeName} · {o.totalAmount} AZN ({formatOrderStatusAz(o.status)})
+                        </p>
+                      ))
+                    )}
                   </div>
-                  <div className="p-2.5 rounded-xl wl-cockpit-card">
-                    <p className="font-extrabold text-white">Rəylər ({userReviews.length})</p>
-                    {userReviews.slice(0, 5).map((r) => (
-                      <p key={r.id} className="text-slate-400 truncate">
-                        {r.stars} ★ · {r.comment || 'Şərh yoxdur'}
+                </div>
+
+                {/* Split Reviews: Aldığı rəylər & Verdiyi rəylər */}
+                <div
+                  data-testid="inspector-reviews-split"
+                  className="p-3 rounded-xl wl-cockpit-card space-y-2.5 text-[11px]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-extrabold text-amber-300">
+                        Rəylər ({receivedReviews.length + givenReviews.length})
                       </p>
-                    ))}
+                      <AdminInfoHelpButton
+                        testId="inspector-reviews-help-btn"
+                        size="xs"
+                        content={ADMIN_ACTION_HELP_META.reviewsSplit}
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        data-testid="inspector-reviews-tab-all"
+                        onClick={() => setReviewSplitTab('all')}
+                        className={`!min-w-0 !min-h-6 px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                          reviewSplitTab === 'all'
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-900 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        Hamısı ({receivedReviews.length + givenReviews.length})
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="inspector-reviews-tab-received"
+                        onClick={() => setReviewSplitTab('received')}
+                        className={`!min-w-0 !min-h-6 px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                          reviewSplitTab === 'received'
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                            : 'bg-slate-900 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        Aldığı rəylər ({receivedReviews.length})
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="inspector-reviews-tab-given"
+                        onClick={() => setReviewSplitTab('given')}
+                        className={`!min-w-0 !min-h-6 px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                          reviewSplitTab === 'given'
+                            ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                            : 'bg-slate-900 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        Verdiyi rəylər ({givenReviews.length})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`grid grid-cols-1 gap-2 ${
+                      reviewSplitTab === 'all' ? 'sm:grid-cols-2' : ''
+                    }`}
+                  >
+                    {(reviewSplitTab === 'all' || reviewSplitTab === 'received') && (
+                      <div
+                        data-testid="inspector-reviews-received"
+                        className="p-2.5 rounded-xl bg-emerald-950/20 border border-emerald-700/45 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-extrabold text-emerald-300">
+                            Aldığı rəylər ({receivedReviews.length})
+                          </p>
+                          <span className="font-mono text-[10px] text-amber-300">
+                            Orta: {avgReceivedStars} ★
+                          </span>
+                        </div>
+                        {receivedReviews.length === 0 ? (
+                          <p className="text-slate-400">Hələ aldığı rəy yoxdur.</p>
+                        ) : (
+                          <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                            {receivedReviews.map((r) => (
+                              <div
+                                key={r.id}
+                                className="p-2 rounded-lg wl-cockpit-subcard space-y-0.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-white truncate">
+                                    Verən: {r.employerName || 'İşsahibi'}
+                                  </span>
+                                  <span className="font-mono text-amber-300 shrink-0">
+                                    {r.stars} ★
+                                  </span>
+                                </div>
+                                <p className="text-[10px] text-slate-400 truncate">
+                                  #{r.jobNumber} · {r.jobTitle}
+                                </p>
+                                <p className="text-slate-200 break-words">
+                                  {r.comment || 'Şərh yazılmayıb'}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(reviewSplitTab === 'all' || reviewSplitTab === 'given') && (
+                      <div
+                        data-testid="inspector-reviews-given"
+                        className="p-2.5 rounded-xl bg-sky-950/20 border border-sky-700/45 space-y-1.5"
+                      >
+                        <p className="font-extrabold text-sky-300">
+                          Verdiyi rəylər ({givenReviews.length})
+                        </p>
+                        {givenReviews.length === 0 ? (
+                          <p className="text-slate-400">Hələ başqalarına yazdığı rəy yoxdur.</p>
+                        ) : (
+                          <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                            {givenReviews.map((r) => (
+                              <div
+                                key={r.id}
+                                className="p-2 rounded-lg wl-cockpit-subcard space-y-0.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-white truncate">
+                                    Alan: {r.workerName || 'Usta'}
+                                  </span>
+                                  <span className="font-mono text-amber-300 shrink-0">
+                                    {r.stars} ★
+                                  </span>
+                                </div>
+                                <p className="text-[10px] text-slate-400 truncate">
+                                  #{r.jobNumber} · {r.jobTitle}
+                                </p>
+                                <p className="text-slate-200 break-words">
+                                  {r.comment || 'Şərh yazılmayıb'}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

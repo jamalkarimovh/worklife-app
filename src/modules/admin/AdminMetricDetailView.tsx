@@ -20,6 +20,7 @@ import {
 import type { AuditLogEntry } from '../../core/auditLedger.ts';
 import { formatTransferRate, type LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
 import type { MissingReceiptDiagnostic, SystemErrorLogEntry } from '../../services/worklifeStore.ts';
+import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import {
   BigMatteSpeedometerSvg,
   LOAD_ZONES,
@@ -535,6 +536,13 @@ export function AdminMetricDetailView(props: AdminMetricDetailViewProps) {
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Yenilə</span>
         </button>
+
+        <SectionCloseButton
+          testId="admin-metric-detail-close-btn"
+          variant="dark"
+          label="Detal panelini bağla"
+          onClick={onBack}
+        />
       </div>
 
       {/* Hero Enlarged Matte Speedometer Card */}

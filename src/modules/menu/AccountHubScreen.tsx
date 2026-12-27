@@ -26,6 +26,7 @@ import type { PortalId } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { type WalletState } from '../../services/worklifeStore.ts';
 import { AvatarBadge } from '../../shared/components/AvatarBadge.tsx';
+import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import { useAuth } from '../auth/AuthModule.tsx';
 import { PaymentsWalletModule } from '../payments/PaymentsWalletModule.tsx';
 import { PersonalMessagesScreen } from './account/PersonalMessagesScreen.tsx';
@@ -83,28 +84,38 @@ export function AccountScreen({
       : '';
 
   const renderSubViewBackBar = (title: string) => (
-    <div className="px-4 pt-3 lg:px-6 lg:pt-4 space-y-1.5">
-      <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+    <div className="px-4 pt-3 lg:px-6 lg:pt-4 flex items-start justify-between gap-2">
+      <div className="space-y-1.5 min-w-0">
+        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <button
+            type="button"
+            onClick={() => onChangeSubView('hub')}
+            className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer"
+          >
+            {t('nav.account')}
+          </button>
+          <span className="text-slate-400 dark:text-slate-600">/</span>
+          <span className="text-slate-700 dark:text-slate-200 truncate">{title}</span>
+        </div>
         <button
           type="button"
-          onClick={() => onChangeSubView('hub')}
-          className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer"
+          onClick={() => {
+            setProfileLaunchIntent('default');
+            onChangeSubView('hub');
+          }}
+          className="!min-w-0 !min-h-7 text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
         >
-          {t('nav.account')}
+          {t('acc.backToHub')}
         </button>
-        <span className="text-slate-400 dark:text-slate-600">/</span>
-        <span className="text-slate-700 dark:text-slate-200">{title}</span>
       </div>
-      <button
-        type="button"
+      <SectionCloseButton
+        testId={`account-subview-close-${subView}`}
+        label={`${title} bölməsini bağla`}
         onClick={() => {
           setProfileLaunchIntent('default');
           onChangeSubView('hub');
         }}
-        className="!min-w-0 !min-h-7 text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-      >
-        {t('acc.backToHub')}
-      </button>
+      />
     </div>
   );
 
@@ -126,7 +137,18 @@ export function AccountScreen({
   }
 
   if (subView === 'personal_messages') {
-    return <PersonalMessagesScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />;
+    return (
+      <div className="space-y-1 lg:px-2">
+        <div className="flex justify-end px-4 pt-3 lg:px-6">
+          <SectionCloseButton
+            testId="account-subview-close-personal_messages"
+            label="Mesajlar bölməsini bağla"
+            onClick={() => onChangeSubView('hub')}
+          />
+        </div>
+        <PersonalMessagesScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />
+      </div>
+    );
   }
 
   if (subView === 'account_details') {
@@ -164,12 +186,21 @@ export function AccountScreen({
   if (subView === 'support') {
     return (
       <div className="space-y-1 lg:px-2">
-        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 px-6 pt-4">
-          <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
-            {t('nav.account')}
-          </button>
-          <span className="text-slate-400 dark:text-slate-600">/</span>
-          <span className="text-slate-700 dark:text-slate-200">{t('acc.support')}</span>
+        <div className="flex items-center justify-between gap-2 px-4 lg:px-6 pt-3 lg:pt-4">
+          <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
+              {t('nav.account')}
+            </button>
+            <span className="text-slate-400 dark:text-slate-600">/</span>
+            <span className="text-slate-700 dark:text-slate-200">{t('acc.support')}</span>
+          </div>
+          <div className="ml-auto">
+            <SectionCloseButton
+              testId="account-subview-close-support"
+              label="Dəstək bölməsini bağla"
+              onClick={() => onChangeSubView('hub')}
+            />
+          </div>
         </div>
         <SupportScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />
       </div>
@@ -179,12 +210,21 @@ export function AccountScreen({
   if (subView === 'settings') {
     return (
       <div className="space-y-1 lg:px-2">
-        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 px-6 pt-4">
-          <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
-            {t('nav.account')}
-          </button>
-          <span className="text-slate-400 dark:text-slate-600">/</span>
-          <span className="text-slate-700 dark:text-slate-200">{t('acc.settings')}</span>
+        <div className="flex items-center justify-between gap-2 px-4 lg:px-6 pt-3 lg:pt-4">
+          <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
+              {t('nav.account')}
+            </button>
+            <span className="text-slate-400 dark:text-slate-600">/</span>
+            <span className="text-slate-700 dark:text-slate-200">{t('acc.settings')}</span>
+          </div>
+          <div className="ml-auto">
+            <SectionCloseButton
+              testId="account-subview-close-settings"
+              label="Ayarlar bölməsini bağla"
+              onClick={() => onChangeSubView('hub')}
+            />
+          </div>
         </div>
         <SettingsScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />
       </div>
@@ -194,12 +234,21 @@ export function AccountScreen({
   if (subView === 'privacy') {
     return (
       <div className="space-y-1 lg:px-2">
-        <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 px-6 pt-4">
-          <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
-            {t('nav.account')}
-          </button>
-          <span className="text-slate-400 dark:text-slate-600">/</span>
-          <span className="text-slate-700 dark:text-slate-200">{t('acc.privacy')}</span>
+        <div className="flex items-center justify-between gap-2 px-4 lg:px-6 pt-3 lg:pt-4">
+          <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <button type="button" onClick={() => onChangeSubView('hub')} className="!min-w-0 !min-h-0 hover:text-teal-500 cursor-pointer">
+              {t('nav.account')}
+            </button>
+            <span className="text-slate-400 dark:text-slate-600">/</span>
+            <span className="text-slate-700 dark:text-slate-200">{t('acc.privacy')}</span>
+          </div>
+          <div className="ml-auto">
+            <SectionCloseButton
+              testId="account-subview-close-privacy"
+              label="Məxfilik bölməsini bağla"
+              onClick={() => onChangeSubView('hub')}
+            />
+          </div>
         </div>
         <PrivacyScreen onBack={() => onChangeSubView('hub')} onShowToast={onShowToast} />
       </div>
@@ -218,13 +267,20 @@ export function AccountScreen({
   if (subView === 'receipts') {
     return (
       <div className="space-y-3 p-4">
-        <button
-          type="button"
-          onClick={() => onChangeSubView('hub')}
-          className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-        >
-          {t('acc.backToHub')}
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onChangeSubView('hub')}
+            className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+          >
+            {t('acc.backToHub')}
+          </button>
+          <SectionCloseButton
+            testId="account-subview-close-receipts"
+            label="Çeklər və Qaimələr bölməsini bağla"
+            onClick={() => onChangeSubView('hub')}
+          />
+        </div>
         <div
           data-testid="account-receipts-locked-view"
           className="rounded-2xl bg-white dark:bg-[#1E293B] border border-amber-300/70 dark:border-amber-700/60 p-6 text-center space-y-2"
