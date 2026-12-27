@@ -29,6 +29,10 @@ const RELAY_SOURCE_KEYS = new Set<string>([
   'worklife_company_entities_v1',
   'worklife_support_operators_v1',
   'worklife_operator_tickets_v1',
+  'worklife_operator_calls_v1',
+  'worklife_operator_escalations_v1',
+  'worklife_operator_tasks_v1',
+  'worklife_operator_templates_v1',
   'worklife_staff_accounts_v1',
   'worklife_system_errors_v1',
 ]);
@@ -70,6 +74,10 @@ export const SYNCED_STORAGE_KEYS = new Set<string>([
   'worklife_user_sanctions_v1',
   'worklife_support_operators_v1',
   'worklife_operator_tickets_v1',
+  'worklife_operator_calls_v1',
+  'worklife_operator_escalations_v1',
+  'worklife_operator_tasks_v1',
+  'worklife_operator_templates_v1',
   'worklife_staff_accounts_v1',
   'worklife_system_errors_v1',
 ]);

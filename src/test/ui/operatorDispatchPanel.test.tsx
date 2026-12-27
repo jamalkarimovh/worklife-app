@@ -8,7 +8,12 @@ import {
   createJobListing,
   createOperatorTicket,
   loadAdminConfig,
+  loadExecutiveLetters,
   loadJobs,
+  loadOperatorCalls,
+  loadOperatorDailyTasks,
+  loadOperatorEscalations,
+  loadOperatorTemplates,
   loadOperatorTickets,
   loadStaffAccounts,
   loadSupportMessages,
@@ -44,12 +49,12 @@ function OperatorLoginHarness() {
   );
 }
 
-describe('Dedicated Operator & Dispetçer Panel (*operator* / operator1)', () => {
+describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it('logs in with *operator* / operator1 and renders bespoke Operator & Dispetçer dashboard', async () => {
+  it('logs in with *operator* / operator1 and renders all 5 exact spatial zones with zero mini-map inside chat', async () => {
     render(
       <I18nProvider>
         <AuthProvider>
@@ -64,24 +69,61 @@ describe('Dedicated Operator & Dispetçer Panel (*operator* / operator1)', () =>
       expect(screen.getByTestId('op-auth-login')).toHaveTextContent('*operator*');
     });
 
+    // Zone 1: Left sidebar brand + 2 groups + pinned profile/signout
+    expect(screen.getByText('WL')).toBeInTheDocument();
+    expect(screen.getByText('WorkLife')).toBeInTheDocument();
+    expect(screen.getByText('OPERATOR PANELİ')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-tab-support_chats')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-sip_calls')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-tab-dispatch')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-tickets')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-worker_issues')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-customer_queries')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-receipt_issues')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-disputed_orders')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-live_map')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-daily_tasks')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-nav-templates')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-tab-profile')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-portal-signout-btn')).toBeInTheDocument();
+
+    // Strict RBAC isolation
+    expect(screen.queryByTestId('staff-tab-finance')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-tab-hr')).not.toBeInTheDocument();
+
+    // Zone 2: Top Header Bar
     expect(screen.getByText('OPERATOR & DİSPETÇER PANELİ')).toBeInTheDocument();
     expect(screen.getByText('CANLI · ONLAYN')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-nav-panel')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-kpi-users')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-global-search')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-portal-refresh-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-sip-status-pill')).toBeInTheDocument();
+
+    // Zone 3: 4 KPI Cards
+    expect(screen.getByTestId('operator-kpi-calls')).toBeInTheDocument();
     expect(screen.getByTestId('operator-kpi-tickets')).toBeInTheDocument();
     expect(screen.getByTestId('operator-kpi-orders')).toBeInTheDocument();
     expect(screen.getByTestId('operator-kpi-completed')).toBeInTheDocument();
+
+    // Zone 4: Main Split with ZERO mini-map inside right chat pane
+    expect(screen.getByTestId('staff-module-support_chats')).toBeInTheDocument();
+    expect(screen.queryByTestId('operator-live-radar-map')).not.toBeInTheDocument();
+    expect(screen.getByTestId('operator-chat-sip-call-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-chat-dispatch-btn')).toBeInTheDocument();
+
+    // Zone 5: Bottom Management & Coordination Strip (3 sub-columns)
     expect(screen.getByTestId('operator-quick-actions-dock')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-escalate-shift-lead')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-escalate-coo')).toBeInTheDocument();
+    expect(screen.getByTestId('staff-tab-telemetry')).toBeInTheDocument();
     expect(screen.getByTestId('operator-action-dispatch')).toBeInTheDocument();
     expect(screen.getByTestId('operator-action-assign-worker')).toBeInTheDocument();
-    expect(screen.getByTestId('staff-tab-telemetry')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-action-history')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-action-dispatchers')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-action-check-receipt')).toBeInTheDocument();
     expect(screen.getByTestId('operator-action-urgent')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-action-workers-map')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-action-dispatchers')).toBeInTheDocument();
   });
 
-  it('syncs live support messages two-way, accepts tickets, assigns workers, and toggles maintenance', () => {
+  it('syncs live chat, SIP calls, escalations, daily tasks, templates, worker assignment, radar map & telemetry', () => {
     const onToast = vi.fn();
     const opAcct = loadStaffAccounts().find((s) => s.login === '*operator*')!;
     expect(opAcct).toBeTruthy();
@@ -91,8 +133,12 @@ describe('Dedicated Operator & Dispetçer Panel (*operator* / operator1)', () =>
     const customTicket = createOperatorTicket({
       requesterName: 'Elnur Quliyev',
       requesterRole: 'employer',
-      subject: 'Təmir problemi',
+      subject: 'Təmir problemi (Usta gecikir)',
       category: 'repair',
+      channel: 'chat',
+      linkedOrderLabel: '#5021',
+      contactPhone: '+994 XX XXX XX XX',
+      urgent: true,
       actorUid: 'test_seed',
     })!;
 
@@ -118,7 +164,7 @@ describe('Dedicated Operator & Dispetçer Panel (*operator* / operator1)', () =>
           displayName: 'Təcrübəli Usta',
           activePortal: 'worker',
           ownedPortals: ['worker'],
-          phone: '+994 50 111 22 33',
+          phone: '+994 XX XXX XX XX',
           createdAtIso: '2026-12-01T00:00:00.000Z',
           updatedAtIso: '2026-12-01T00:00:00.000Z',
         },
@@ -127,8 +173,10 @@ describe('Dedicated Operator & Dispetçer Panel (*operator* / operator1)', () =>
 
     render(<StaffRolePortalView staffAccount={opAcct} onShowToast={onToast} />);
 
-    // 1. Live user message appears right away in Active Chat window
-    expect(screen.getByText('Salam, usta gecikir, kömək edin.')).toBeInTheDocument();
+    // 1. Live user message appears right away in queue subject & Active Chat window
+    expect(screen.getAllByText('Salam, usta gecikir, kömək edin.').length).toBeGreaterThanOrEqual(
+      1
+    );
 
     // 2. Reply on live thread syncs back to supportStore (SupportScreen)
     fireEvent.change(screen.getByTestId('staff-support-reply-input'), {
@@ -143,11 +191,22 @@ describe('Dedicated Operator & Dispetçer Panel (*operator* / operator1)', () =>
 
     // 3. Accept custom ticket
     fireEvent.click(screen.getByTestId(`operator-ticket-accept-btn-${customTicket.id}`));
-    expect(
-      loadOperatorTickets().find((t) => t.id === customTicket.id)?.status
-    ).toBe('accepted');
+    expect(loadOperatorTickets().find((t) => t.id === customTicket.id)?.status).toBe('accepted');
 
-    // 4. Assign worker to open job from quick actions dock
+    // 4. Start & End SIP Call on active ticket -> persists to call log + system note
+    fireEvent.click(screen.getByTestId('operator-chat-sip-call-btn'));
+    expect(loadOperatorCalls()).toHaveLength(1);
+    expect(loadOperatorCalls()[0].status).toBe('active');
+    fireEvent.click(screen.getByTestId('operator-chat-sip-call-btn'));
+    expect(loadOperatorCalls()[0].status).toBe('ended');
+
+    // 5. Escalate to Shift Lead & COO -> persists escalations + executive letters + ticket note
+    fireEvent.click(screen.getByTestId('operator-escalate-shift-lead'));
+    fireEvent.click(screen.getByTestId('operator-escalate-coo'));
+    expect(loadOperatorEscalations()).toHaveLength(2);
+    expect(loadExecutiveLetters().length).toBeGreaterThanOrEqual(2);
+
+    // 6. Assign worker to open job from quick actions dock
     fireEvent.click(screen.getByTestId('operator-action-assign-worker'));
     expect(screen.getByTestId('operator-modal-assign-worker')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('operator-assign-submit-btn'));
@@ -155,16 +214,37 @@ describe('Dedicated Operator & Dispetçer Panel (*operator* / operator1)', () =>
     expect(updatedJob.status).toBe('assigned');
     expect(updatedJob.selectedWorkerId).toBe('wrk_1');
 
-    // 5. Open Dispatchers modal
+    // 7. Open Dispatchers modal
     fireEvent.click(screen.getByTestId('operator-action-dispatchers'));
     expect(screen.getByTestId('operator-modal-dispatchers')).toBeInTheDocument();
     expect(screen.getByText('Bütün Dispetçerlər & Operatorlar')).toBeInTheDocument();
+    // Close dispatchers modal via Escape backdrop click or close button
+    fireEvent.click(screen.getByTestId('operator-modal-dispatchers'));
 
-    // 6. Open Workers Map Radar
-    fireEvent.click(screen.getByTestId('operator-action-workers-map'));
+    // 8. Daily Tasks CRUD
+    fireEvent.click(screen.getByTestId('operator-nav-daily_tasks'));
+    fireEvent.change(screen.getByTestId('operator-task-input'), {
+      target: { value: 'Növbə sonu hesabatını yoxla' },
+    });
+    fireEvent.click(screen.getByTestId('operator-task-add-btn'));
+    expect(loadOperatorDailyTasks()).toHaveLength(1);
+
+    // 9. Quick-Reply Templates CRUD
+    fireEvent.click(screen.getByTestId('operator-nav-templates'));
+    fireEvent.change(screen.getByTestId('operator-template-title-input'), {
+      target: { value: 'Gecikmə üzrxahlığı' },
+    });
+    fireEvent.change(screen.getByTestId('operator-template-body-input'), {
+      target: { value: 'Gecikməyə görə üzr istəyirik, usta yoldadır.' },
+    });
+    fireEvent.click(screen.getByTestId('operator-template-add-btn'));
+    expect(loadOperatorTemplates().some((t) => t.title === 'Gecikmə üzrxahlığı')).toBe(true);
+
+    // 10. Open Live Map Radar via sidebar
+    fireEvent.click(screen.getByTestId('operator-nav-live_map'));
     expect(screen.getByTestId('operator-live-radar-map')).toBeInTheDocument();
 
-    // 7. Return to panel & open Telemetry -> toggle maintenance mode
+    // 11. Return to panel & open Telemetry -> toggle maintenance mode
     fireEvent.click(screen.getByTestId('operator-nav-panel'));
     fireEvent.click(screen.getByTestId('staff-tab-telemetry'));
     expect(screen.getByTestId('staff-module-telemetry')).toBeInTheDocument();

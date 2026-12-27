@@ -1,18 +1,25 @@
 import { recordAuditEvent, sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
+import { recordSystemError, sendExecutiveLetter } from './adminStore.ts';
 import { notifyStateChange } from './eventBus.ts';
 import { incrementStaffHandledCount } from './staffRolesStore.ts';
 import { appendSupportMessage, loadSupportMessages } from './supportStore.ts';
 
 export const OPERATOR_TICKETS_KEY = 'worklife_operator_tickets_v1';
+export const OPERATOR_CALLS_KEY = 'worklife_operator_calls_v1';
+export const OPERATOR_ESCALATIONS_KEY = 'worklife_operator_escalations_v1';
+export const OPERATOR_TASKS_KEY = 'worklife_operator_tasks_v1';
+export const OPERATOR_TEMPLATES_KEY = 'worklife_operator_templates_v1';
 
 export type OperatorTicketRole = 'employer' | 'worker' | 'market' | 'delivery';
 export type OperatorTicketCategory = 'repair' | 'order' | 'payment' | 'dispatch' | 'general';
 export type OperatorTicketStatus = 'open' | 'pending' | 'accepted' | 'resolved';
+export type OperatorTicketChannel = 'chat' | 'call';
+export type OperatorEscalationTarget = 'shift_lead' | 'coo_ops' | 'tech_support';
 
 export interface OperatorTicketMessage {
   id: string;
-  from: 'user' | 'operator';
+  from: 'user' | 'operator' | 'system';
   senderName: string;
   text: string;
   time: string;
@@ -28,6 +35,10 @@ export interface OperatorSupportTicket {
   subject: string;
   category: OperatorTicketCategory;
   status: OperatorTicketStatus;
+  channel?: OperatorTicketChannel;
+  linkedOrderLabel?: string;
+  contactPhone?: string;
+  urgent?: boolean;
   assignedOperatorId?: string;
   assignedOperatorName?: string;
   linkedJobId?: string;
@@ -35,6 +46,48 @@ export interface OperatorSupportTicket {
   messages: OperatorTicketMessage[];
   createdAtIso: string;
   updatedAtIso: string;
+}
+
+export interface OperatorSipCall {
+  id: string;
+  ticketId?: string;
+  peerName: string;
+  peerRole: OperatorTicketRole;
+  maskedPhone: string;
+  direction: 'inbound' | 'outbound';
+  status: 'ringing' | 'active' | 'ended' | 'missed';
+  durationSec: number;
+  startedAtIso: string;
+  endedAtIso?: string;
+  operatorName: string;
+}
+
+export interface OperatorEscalationItem {
+  id: string;
+  target: OperatorEscalationTarget;
+  targetLabel: string;
+  ticketId?: string;
+  ticketNumber?: string;
+  summary: string;
+  createdBy: string;
+  status: 'escalated' | 'resolved';
+  createdAtIso: string;
+}
+
+export interface OperatorDailyTask {
+  id: string;
+  title: string;
+  priority: 'normal' | 'urgent';
+  done: boolean;
+  createdAtIso: string;
+  completedAtIso?: string;
+}
+
+export interface OperatorQuickTemplate {
+  id: string;
+  title: string;
+  body: string;
+  category: OperatorTicketCategory;
 }
 
 function nowTimeLabel(): string {
@@ -107,6 +160,10 @@ function buildLiveSupportTicket(persistedMeta?: OperatorSupportTicket): Operator
 
   const lastUserMsg = [...liveMsgs].reverse().find((m) => m.from === 'user');
 
+  const extraNotes: OperatorTicketMessage[] = (persistedMeta?.messages ?? []).filter(
+    (m) => m.from === 'system'
+  );
+
   return {
     id: 'tkt_live_support',
     ticketNumber: persistedMeta?.ticketNumber || '#WL-LIVE',
@@ -119,10 +176,14 @@ function buildLiveSupportTicket(persistedMeta?: OperatorSupportTicket): Operator
       'Tətbiq daxilindən canlı müraciət axını',
     category: persistedMeta?.category || 'general',
     status: defaultStatus,
+    channel: persistedMeta?.channel || 'chat',
+    linkedOrderLabel: persistedMeta?.linkedOrderLabel,
+    contactPhone: persistedMeta?.contactPhone || '+994 XX XXX XX XX',
+    urgent: persistedMeta?.urgent,
     assignedOperatorId: persistedMeta?.assignedOperatorId,
     assignedOperatorName: persistedMeta?.assignedOperatorName,
     syncWithLiveSupport: true,
-    messages: mappedMessages,
+    messages: [...mappedMessages, ...extraNotes],
     createdAtIso: persistedMeta?.createdAtIso || new Date(0).toISOString(),
     updatedAtIso: persistedMeta?.updatedAtIso || new Date(0).toISOString(),
   };
@@ -146,6 +207,10 @@ export function createOperatorTicket(params: {
   requesterRole: OperatorTicketRole;
   subject: string;
   category?: OperatorTicketCategory;
+  channel?: OperatorTicketChannel;
+  linkedOrderLabel?: string;
+  contactPhone?: string;
+  urgent?: boolean;
   initialMessage?: string;
   linkedJobId?: string;
   actorUid: string;
@@ -169,6 +234,14 @@ export function createOperatorTicket(params: {
     subject: cleanSubject,
     category: params.category || 'general',
     status: 'open',
+    channel: params.channel || 'chat',
+    linkedOrderLabel: params.linkedOrderLabel
+      ? sanitizeText(params.linkedOrderLabel, 64)
+      : undefined,
+    contactPhone: params.contactPhone
+      ? sanitizeText(params.contactPhone, 32)
+      : '+994 XX XXX XX XX',
+    urgent: Boolean(params.urgent),
     linkedJobId: params.linkedJobId,
     messages: [
       {
@@ -374,4 +447,376 @@ export function reopenOperatorTicket(params: {
     );
   }
   return loadOperatorTickets();
+}
+
+export function appendOperatorTicketSystemNote(params: {
+  ticketId: string;
+  text: string;
+  actorUid: string;
+}): OperatorSupportTicket[] {
+  const cleanText = sanitizeText(params.text, 280);
+  if (!cleanText) return loadOperatorTickets();
+
+  const current = readPersistedTickets();
+  const nowIso = new Date().toISOString();
+  const noteMsg: OperatorTicketMessage = {
+    id: `tmsg_sys_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    from: 'system',
+    senderName: 'Sistem',
+    text: cleanText,
+    time: nowTimeLabel(),
+    createdAtIso: nowIso,
+  };
+
+  if (params.ticketId === 'tkt_live_support') {
+    const prev = current.find((t) => t.id === 'tkt_live_support');
+    const prevNotes = (prev?.messages ?? []).filter((m) => m.from === 'system');
+    const updatedLive: OperatorSupportTicket = {
+      ...(prev ?? buildLiveSupportTicket()),
+      id: 'tkt_live_support',
+      syncWithLiveSupport: true,
+      messages: [...prevNotes, noteMsg],
+      updatedAtIso: nowIso,
+    };
+    savePersistedTickets([updatedLive, ...current.filter((t) => t.id !== 'tkt_live_support')]);
+  } else {
+    const next = current.map((t) =>
+      t.id === params.ticketId
+        ? { ...t, messages: [...t.messages, noteMsg], updatedAtIso: nowIso }
+        : t
+    );
+    savePersistedTickets(next);
+  }
+
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: params.ticketId,
+    summary: `Müraciət qeydi əlavə edildi: ${cleanText}`,
+  });
+  return loadOperatorTickets();
+}
+
+// =========================================================================
+// SIP CALL LOG STORE (worklife_operator_calls_v1)
+// =========================================================================
+
+export function loadOperatorCalls(): OperatorSipCall[] {
+  const raw = storageGet<unknown>(OPERATOR_CALLS_KEY, []);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is OperatorSipCall =>
+    Boolean(item && typeof item === 'object' && typeof (item as OperatorSipCall).id === 'string')
+  );
+}
+
+function saveOperatorCalls(calls: OperatorSipCall[]): void {
+  storageSet(OPERATOR_CALLS_KEY, calls.slice(0, 100));
+  notifyStateChange();
+}
+
+export function startOperatorCall(params: {
+  ticketId?: string;
+  peerName: string;
+  peerRole: OperatorTicketRole;
+  maskedPhone?: string;
+  direction?: 'inbound' | 'outbound';
+  operatorName: string;
+  actorUid: string;
+}): OperatorSipCall {
+  const nowIso = new Date().toISOString();
+  const call: OperatorSipCall = {
+    id: `sip_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    ticketId: params.ticketId,
+    peerName: sanitizeText(params.peerName, 80) || 'İstifadəçi',
+    peerRole: params.peerRole,
+    maskedPhone: sanitizeText(params.maskedPhone || '+994 XX XXX XX XX', 32),
+    direction: params.direction || 'outbound',
+    status: 'active',
+    durationSec: 0,
+    startedAtIso: nowIso,
+    operatorName: sanitizeText(params.operatorName, 80) || 'Operator & Dispetçer',
+  };
+  saveOperatorCalls([call, ...loadOperatorCalls()]);
+  if (params.ticketId) {
+    appendOperatorTicketSystemNote({
+      ticketId: params.ticketId,
+      text: `SIP zəng başladıldı: ${call.peerName} (${call.maskedPhone})`,
+      actorUid: params.actorUid,
+    });
+  }
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: call.id,
+    summary: `SIP zəng başladıldı (${call.direction}): ${call.peerName}`,
+  });
+  return call;
+}
+
+export function endOperatorCall(
+  callId: string,
+  durationSec: number,
+  actorUid: string
+): OperatorSipCall[] {
+  const safeDuration = Math.max(0, Math.floor(durationSec));
+  const nowIso = new Date().toISOString();
+  const current = loadOperatorCalls();
+  const target = current.find((c) => c.id === callId);
+  const next = current.map((c) =>
+    c.id === callId
+      ? { ...c, status: 'ended' as const, durationSec: safeDuration, endedAtIso: nowIso }
+      : c
+  );
+  saveOperatorCalls(next);
+  if (target?.ticketId) {
+    appendOperatorTicketSystemNote({
+      ticketId: target.ticketId,
+      text: `SIP zəng başa çatdı (${safeDuration} san) — ${target.peerName}`,
+      actorUid,
+    });
+  }
+  recordAuditEvent({
+    actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: callId,
+    summary: `SIP zəng bitdi (${safeDuration} san)`,
+  });
+  return next;
+}
+
+// =========================================================================
+// ESCALATIONS STORE (worklife_operator_escalations_v1)
+// =========================================================================
+
+const ESCALATION_TARGET_LABELS: Record<OperatorEscalationTarget, string> = {
+  shift_lead: 'Növbə Rəhbəri',
+  coo_ops: 'COO / Əməliyyat Rəhbəri',
+  tech_support: 'Texniki Dəstək',
+};
+
+export function loadOperatorEscalations(): OperatorEscalationItem[] {
+  const raw = storageGet<unknown>(OPERATOR_ESCALATIONS_KEY, []);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is OperatorEscalationItem =>
+    Boolean(
+      item && typeof item === 'object' && typeof (item as OperatorEscalationItem).id === 'string'
+    )
+  );
+}
+
+function saveOperatorEscalations(items: OperatorEscalationItem[]): void {
+  storageSet(OPERATOR_ESCALATIONS_KEY, items.slice(0, 100));
+  notifyStateChange();
+}
+
+export function createOperatorEscalation(params: {
+  target: OperatorEscalationTarget;
+  ticketId?: string;
+  ticketNumber?: string;
+  summary: string;
+  createdBy: string;
+  operatorId?: string;
+  actorUid: string;
+}): OperatorEscalationItem {
+  const nowIso = new Date().toISOString();
+  const targetLabel = ESCALATION_TARGET_LABELS[params.target];
+  const cleanSummary = sanitizeText(params.summary, 240) || 'Təcili əməliyyat eskalasiyası';
+  const item: OperatorEscalationItem = {
+    id: `esc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    target: params.target,
+    targetLabel,
+    ticketId: params.ticketId,
+    ticketNumber: params.ticketNumber,
+    summary: cleanSummary,
+    createdBy: sanitizeText(params.createdBy, 80) || 'Operator & Dispetçer',
+    status: 'escalated',
+    createdAtIso: nowIso,
+  };
+  saveOperatorEscalations([item, ...loadOperatorEscalations()]);
+
+  const refPrefix = params.ticketNumber ? `${params.ticketNumber} · ` : '';
+  if (params.target === 'tech_support') {
+    recordSystemError({
+      source: 'system',
+      severity: 'warning',
+      title: `Texniki Dəstək Eskalasiyası: ${refPrefix}${cleanSummary.slice(0, 60)}`,
+      details: `${cleanSummary} (Göndərən: ${item.createdBy})`,
+    });
+  } else {
+    sendExecutiveLetter({
+      title: `Təcili Eskalasiya → ${targetLabel}${params.ticketNumber ? ` (${params.ticketNumber})` : ''}`,
+      body: `${cleanSummary}\nGöndərən: ${item.createdBy}`,
+      kind: 'warning',
+      targetScope: 'all',
+      senderName: item.createdBy,
+      senderRole: 'admin',
+      actorUid: params.actorUid,
+    });
+  }
+
+  if (params.ticketId) {
+    appendOperatorTicketSystemNote({
+      ticketId: params.ticketId,
+      text: `${targetLabel} ünvanına eskalasiya olundu: ${cleanSummary}`,
+      actorUid: params.actorUid,
+    });
+  }
+  if (params.operatorId) {
+    incrementStaffHandledCount(params.operatorId);
+  }
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: item.id,
+    summary: `Eskalasiya (${targetLabel}): ${refPrefix}${cleanSummary}`,
+  });
+  return item;
+}
+
+export function resolveOperatorEscalation(
+  id: string,
+  actorUid: string
+): OperatorEscalationItem[] {
+  const next = loadOperatorEscalations().map((e) =>
+    e.id === id ? { ...e, status: 'resolved' as const } : e
+  );
+  saveOperatorEscalations(next);
+  recordAuditEvent({
+    actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: id,
+    summary: `Eskalasiya həll edildi (${id})`,
+  });
+  return next;
+}
+
+// =========================================================================
+// DAILY SHIFT TASKS STORE (worklife_operator_tasks_v1)
+// =========================================================================
+
+export function loadOperatorDailyTasks(): OperatorDailyTask[] {
+  const raw = storageGet<unknown>(OPERATOR_TASKS_KEY, []);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is OperatorDailyTask =>
+    Boolean(item && typeof item === 'object' && typeof (item as OperatorDailyTask).id === 'string')
+  );
+}
+
+function saveOperatorDailyTasks(tasks: OperatorDailyTask[]): void {
+  storageSet(OPERATOR_TASKS_KEY, tasks.slice(0, 100));
+  notifyStateChange();
+}
+
+export function addOperatorDailyTask(params: {
+  title: string;
+  priority?: 'normal' | 'urgent';
+  actorUid: string;
+}): OperatorDailyTask | null {
+  const cleanTitle = sanitizeText(params.title, 160);
+  if (!cleanTitle) return null;
+  const task: OperatorDailyTask = {
+    id: `tsk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    title: cleanTitle,
+    priority: params.priority || 'normal',
+    done: false,
+    createdAtIso: new Date().toISOString(),
+  };
+  saveOperatorDailyTasks([task, ...loadOperatorDailyTasks()]);
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: task.id,
+    summary: `Gündəlik operator tapşırığı əlavə edildi: ${cleanTitle}`,
+  });
+  return task;
+}
+
+export function toggleOperatorDailyTask(taskId: string): OperatorDailyTask[] {
+  const nowIso = new Date().toISOString();
+  const next = loadOperatorDailyTasks().map((t) =>
+    t.id === taskId
+      ? { ...t, done: !t.done, completedAtIso: !t.done ? nowIso : undefined }
+      : t
+  );
+  saveOperatorDailyTasks(next);
+  return next;
+}
+
+export function deleteOperatorDailyTask(taskId: string): OperatorDailyTask[] {
+  const next = loadOperatorDailyTasks().filter((t) => t.id !== taskId);
+  saveOperatorDailyTasks(next);
+  return next;
+}
+
+// =========================================================================
+// QUICK-REPLY TEMPLATES STORE (worklife_operator_templates_v1)
+// =========================================================================
+
+const DEFAULT_OPERATOR_TEMPLATES: OperatorQuickTemplate[] = [
+  {
+    id: 'tpl_default_dispatch',
+    title: 'Dispetçerlə dəqiqləşdirmə',
+    body: 'Salam, dərhal dispetçerlə əlaqə saxlayıb usta ilə dəqiqləşdirirəm. Zəhmət olmasa gözləyin.',
+    category: 'dispatch',
+  },
+  {
+    id: 'tpl_default_accepted',
+    title: 'Müraciət qəbul olundu',
+    body: 'Müraciətiniz qəbul edildi, sifariş statusu nəzarət altındadır.',
+    category: 'general',
+  },
+  {
+    id: 'tpl_default_courier',
+    title: 'Kuryer marşrutu aktivdir',
+    body: 'Kuryer marşrutu təsdiqləndi, xəritədən canlı izləyə bilərsiniz.',
+    category: 'order',
+  },
+  {
+    id: 'tpl_default_closing',
+    title: 'Yekun təşəkkür',
+    body: 'Təşəkkür edirik! Başqa kömək lazım olarsa bizə yaza və ya zəng edə bilərsiniz.',
+    category: 'general',
+  },
+];
+
+export function loadOperatorTemplates(): OperatorQuickTemplate[] {
+  const raw = storageGet<unknown>(OPERATOR_TEMPLATES_KEY, null);
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_OPERATOR_TEMPLATES;
+  }
+  const valid = raw.filter((item): item is OperatorQuickTemplate =>
+    Boolean(
+      item && typeof item === 'object' && typeof (item as OperatorQuickTemplate).id === 'string'
+    )
+  );
+  return valid.length > 0 ? valid : DEFAULT_OPERATOR_TEMPLATES;
+}
+
+function saveOperatorTemplates(templates: OperatorQuickTemplate[]): void {
+  storageSet(OPERATOR_TEMPLATES_KEY, templates.slice(0, 60));
+  notifyStateChange();
+}
+
+export function addOperatorTemplate(params: {
+  title: string;
+  body: string;
+  category?: OperatorTicketCategory;
+}): OperatorQuickTemplate | null {
+  const cleanTitle = sanitizeText(params.title, 60);
+  const cleanBody = sanitizeText(params.body, 320);
+  if (!cleanTitle || !cleanBody) return null;
+  const tpl: OperatorQuickTemplate = {
+    id: `tpl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    title: cleanTitle,
+    body: cleanBody,
+    category: params.category || 'general',
+  };
+  saveOperatorTemplates([tpl, ...loadOperatorTemplates()]);
+  return tpl;
+}
+
+export function deleteOperatorTemplate(templateId: string): OperatorQuickTemplate[] {
+  const next = loadOperatorTemplates().filter((t) => t.id !== templateId);
+  saveOperatorTemplates(next.length > 0 ? next : DEFAULT_OPERATOR_TEMPLATES);
+  return loadOperatorTemplates();
 }
