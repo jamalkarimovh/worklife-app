@@ -26,6 +26,30 @@ export interface OperatorTicketMessage {
   createdAtIso: string;
 }
 
+export interface OperatorTicketAttachment {
+  id: string;
+  label: string;
+  dataUrl: string;
+  addedAtIso: string;
+}
+
+export interface OperatorTicketInternalNote {
+  id: string;
+  authorName: string;
+  text: string;
+  time: string;
+  createdAtIso: string;
+}
+
+export const OPERATOR_TICKET_TAG_PRESETS = [
+  '#gecikmə',
+  '#ünvan',
+  '#material',
+  '#təcili',
+  '#qaimə',
+  '#vip',
+] as const;
+
 export interface OperatorSupportTicket {
   id: string;
   ticketNumber: string;
@@ -43,10 +67,19 @@ export interface OperatorSupportTicket {
   assignedOperatorName?: string;
   linkedJobId?: string;
   syncWithLiveSupport?: boolean;
+  tags?: string[];
+  attachments?: OperatorTicketAttachment[];
+  internalNotes?: OperatorTicketInternalNote[];
   messages: OperatorTicketMessage[];
   createdAtIso: string;
   updatedAtIso: string;
 }
+
+export type OperatorCallDisposition =
+  | 'resolved'
+  | 'no_answer'
+  | 'callback_scheduled'
+  | 'escalated';
 
 export interface OperatorSipCall {
   id: string;
@@ -60,6 +93,9 @@ export interface OperatorSipCall {
   startedAtIso: string;
   endedAtIso?: string;
   operatorName: string;
+  disposition?: OperatorCallDisposition;
+  callbackDueIso?: string;
+  dispositionNote?: string;
 }
 
 export interface OperatorEscalationItem {
@@ -183,6 +219,9 @@ function buildLiveSupportTicket(persistedMeta?: OperatorSupportTicket): Operator
     assignedOperatorId: persistedMeta?.assignedOperatorId,
     assignedOperatorName: persistedMeta?.assignedOperatorName,
     syncWithLiveSupport: true,
+    tags: persistedMeta?.tags ?? [],
+    attachments: persistedMeta?.attachments ?? [],
+    internalNotes: persistedMeta?.internalNotes ?? [],
     messages: [...mappedMessages, ...extraNotes],
     createdAtIso: persistedMeta?.createdAtIso || new Date(0).toISOString(),
     updatedAtIso: persistedMeta?.updatedAtIso || new Date(0).toISOString(),
@@ -497,6 +536,285 @@ export function appendOperatorTicketSystemNote(params: {
   return loadOperatorTickets();
 }
 
+export function toggleOperatorTicketTag(
+  ticketId: string,
+  tag: string,
+  actorUid: string
+): OperatorSupportTicket[] {
+  const cleanTag = sanitizeText(tag, 32);
+  if (!cleanTag) return loadOperatorTickets();
+  const normalized = cleanTag.startsWith('#') ? cleanTag : `#${cleanTag}`;
+  const current = readPersistedTickets();
+  const nowIso = new Date().toISOString();
+
+  const applyToggle = (t: OperatorSupportTicket): OperatorSupportTicket => {
+    const prevTags = Array.isArray(t.tags) ? t.tags : [];
+    const nextTags = prevTags.includes(normalized)
+      ? prevTags.filter((item) => item !== normalized)
+      : [...prevTags, normalized];
+    return { ...t, tags: nextTags, updatedAtIso: nowIso };
+  };
+
+  if (ticketId === 'tkt_live_support') {
+    const prev = current.find((t) => t.id === 'tkt_live_support') ?? buildLiveSupportTicket();
+    savePersistedTickets([
+      applyToggle({ ...prev, id: 'tkt_live_support', syncWithLiveSupport: true }),
+      ...current.filter((t) => t.id !== 'tkt_live_support'),
+    ]);
+  } else {
+    savePersistedTickets(current.map((t) => (t.id === ticketId ? applyToggle(t) : t)));
+  }
+
+  recordAuditEvent({
+    actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: ticketId,
+    summary: `Bilet etiketi dəyişdirildi (${normalized})`,
+  });
+  return loadOperatorTickets();
+}
+
+export function addOperatorTicketInternalNote(params: {
+  ticketId: string;
+  authorName: string;
+  text: string;
+  actorUid: string;
+}): OperatorSupportTicket[] {
+  const cleanText = sanitizeText(params.text, 320);
+  if (!cleanText) return loadOperatorTickets();
+  const nowIso = new Date().toISOString();
+  const note: OperatorTicketInternalNote = {
+    id: `inote_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    authorName: sanitizeText(params.authorName, 80) || 'Operator & Dispetçer',
+    text: cleanText,
+    time: nowTimeLabel(),
+    createdAtIso: nowIso,
+  };
+  const current = readPersistedTickets();
+
+  // NOTE: Intentionally NEVER calls appendSupportMessage so clients NEVER see internal whisper notes.
+  if (params.ticketId === 'tkt_live_support') {
+    const prev = current.find((t) => t.id === 'tkt_live_support') ?? buildLiveSupportTicket();
+    const prevNotes = Array.isArray(prev.internalNotes) ? prev.internalNotes : [];
+    const updatedLive: OperatorSupportTicket = {
+      ...prev,
+      id: 'tkt_live_support',
+      syncWithLiveSupport: true,
+      internalNotes: [...prevNotes, note],
+      updatedAtIso: nowIso,
+    };
+    savePersistedTickets([updatedLive, ...current.filter((t) => t.id !== 'tkt_live_support')]);
+  } else {
+    savePersistedTickets(
+      current.map((t) =>
+        t.id === params.ticketId
+          ? { ...t, internalNotes: [...(t.internalNotes ?? []), note], updatedAtIso: nowIso }
+          : t
+      )
+    );
+  }
+
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: params.ticketId,
+    summary: `Daxili gizli qeyd əlavə edildi (${params.ticketId})`,
+  });
+  return loadOperatorTickets();
+}
+
+export function addOperatorTicketAttachment(params: {
+  ticketId: string;
+  label: string;
+  dataUrl: string;
+  actorUid: string;
+}): OperatorSupportTicket[] {
+  const cleanLabel = sanitizeText(params.label, 80) || 'Foto sübut';
+  if (!params.dataUrl || !params.dataUrl.startsWith('data:image/')) {
+    return loadOperatorTickets();
+  }
+  const nowIso = new Date().toISOString();
+  const attachment: OperatorTicketAttachment = {
+    id: `att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    label: cleanLabel,
+    dataUrl: params.dataUrl,
+    addedAtIso: nowIso,
+  };
+  const current = readPersistedTickets();
+
+  if (params.ticketId === 'tkt_live_support') {
+    const prev = current.find((t) => t.id === 'tkt_live_support') ?? buildLiveSupportTicket();
+    const prevAtt = Array.isArray(prev.attachments) ? prev.attachments : [];
+    savePersistedTickets([
+      {
+        ...prev,
+        id: 'tkt_live_support',
+        syncWithLiveSupport: true,
+        attachments: [...prevAtt, attachment].slice(-12),
+        updatedAtIso: nowIso,
+      },
+      ...current.filter((t) => t.id !== 'tkt_live_support'),
+    ]);
+  } else {
+    savePersistedTickets(
+      current.map((t) =>
+        t.id === params.ticketId
+          ? { ...t, attachments: [...(t.attachments ?? []), attachment].slice(-12), updatedAtIso: nowIso }
+          : t
+      )
+    );
+  }
+
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: params.ticketId,
+    summary: `Biletə şəkil sübutu əlavə edildi: ${cleanLabel}`,
+  });
+  return loadOperatorTickets();
+}
+
+export function transferOperatorTicket(params: {
+  ticketId: string;
+  targetOperatorId: string;
+  targetOperatorName: string;
+  actorUid: string;
+}): OperatorSupportTicket[] {
+  const cleanName = sanitizeText(params.targetOperatorName, 80);
+  if (!cleanName) return loadOperatorTickets();
+  const current = readPersistedTickets();
+  const nowIso = new Date().toISOString();
+  const noteMsg: OperatorTicketMessage = {
+    id: `tmsg_tr_${Date.now().toString(36)}`,
+    from: 'system',
+    senderName: 'Sistem',
+    text: `Müraciət operatora ötürüldü: ${cleanName}`,
+    time: nowTimeLabel(),
+    createdAtIso: nowIso,
+  };
+
+  if (params.ticketId === 'tkt_live_support') {
+    const prev = current.find((t) => t.id === 'tkt_live_support') ?? buildLiveSupportTicket();
+    const prevSys = (prev.messages ?? []).filter((m) => m.from === 'system');
+    savePersistedTickets([
+      {
+        ...prev,
+        id: 'tkt_live_support',
+        syncWithLiveSupport: true,
+        assignedOperatorId: params.targetOperatorId,
+        assignedOperatorName: cleanName,
+        messages: [...prevSys, noteMsg],
+        updatedAtIso: nowIso,
+      },
+      ...current.filter((t) => t.id !== 'tkt_live_support'),
+    ]);
+  } else {
+    savePersistedTickets(
+      current.map((t) =>
+        t.id === params.ticketId
+          ? {
+              ...t,
+              assignedOperatorId: params.targetOperatorId,
+              assignedOperatorName: cleanName,
+              messages: [...t.messages, noteMsg],
+              updatedAtIso: nowIso,
+            }
+          : t
+      )
+    );
+  }
+
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: params.ticketId,
+    summary: `Bilet ötürüldü → ${cleanName} (${params.ticketId})`,
+  });
+  return loadOperatorTickets();
+}
+
+export function mergeOperatorTickets(params: {
+  primaryTicketId: string;
+  secondaryTicketId: string;
+  actorUid: string;
+}): OperatorSupportTicket[] {
+  if (
+    params.primaryTicketId === params.secondaryTicketId ||
+    params.secondaryTicketId === 'tkt_live_support'
+  ) {
+    return loadOperatorTickets();
+  }
+  const current = readPersistedTickets();
+  const secondary = current.find((t) => t.id === params.secondaryTicketId);
+  if (!secondary) return loadOperatorTickets();
+  const nowIso = new Date().toISOString();
+
+  const mergeNote: OperatorTicketMessage = {
+    id: `tmsg_merge_${Date.now().toString(36)}`,
+    from: 'system',
+    senderName: 'Sistem',
+    text: `Təkrar bilet birləşdirildi: ${secondary.ticketNumber} (${secondary.requesterName} — ${secondary.subject})`,
+    time: nowTimeLabel(),
+    createdAtIso: nowIso,
+  };
+
+  if (params.primaryTicketId === 'tkt_live_support') {
+    const prev = current.find((t) => t.id === 'tkt_live_support') ?? buildLiveSupportTicket();
+    const prevSys = (prev.messages ?? []).filter((m) => m.from === 'system');
+    const mergedTags = Array.from(new Set([...(prev.tags ?? []), ...(secondary.tags ?? [])]));
+    const mergedInternal = [...(prev.internalNotes ?? []), ...(secondary.internalNotes ?? [])];
+    const mergedAttachments = [...(prev.attachments ?? []), ...(secondary.attachments ?? [])].slice(-12);
+    const remaining = current.filter(
+      (t) => t.id !== 'tkt_live_support' && t.id !== params.secondaryTicketId
+    );
+    savePersistedTickets([
+      {
+        ...prev,
+        id: 'tkt_live_support',
+        syncWithLiveSupport: true,
+        tags: mergedTags,
+        internalNotes: mergedInternal,
+        attachments: mergedAttachments,
+        messages: [...prevSys, mergeNote],
+        updatedAtIso: nowIso,
+      },
+      ...remaining,
+    ]);
+  } else {
+    const primary = current.find((t) => t.id === params.primaryTicketId);
+    if (!primary) return loadOperatorTickets();
+    const mergedTags = Array.from(new Set([...(primary.tags ?? []), ...(secondary.tags ?? [])]));
+    const mergedInternal = [...(primary.internalNotes ?? []), ...(secondary.internalNotes ?? [])];
+    const mergedAttachments = [
+      ...(primary.attachments ?? []),
+      ...(secondary.attachments ?? []),
+    ].slice(-12);
+    const next = current
+      .filter((t) => t.id !== params.secondaryTicketId)
+      .map((t) =>
+        t.id === params.primaryTicketId
+          ? {
+              ...t,
+              tags: mergedTags,
+              internalNotes: mergedInternal,
+              attachments: mergedAttachments,
+              messages: [...t.messages, mergeNote, ...secondary.messages],
+              updatedAtIso: nowIso,
+            }
+          : t
+      );
+    savePersistedTickets(next);
+  }
+
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: params.primaryTicketId,
+    summary: `Biletlər birləşdirildi: ${secondary.ticketNumber} → ${params.primaryTicketId}`,
+  });
+  return loadOperatorTickets();
+}
+
 // =========================================================================
 // SIP CALL LOG STORE (worklife_operator_calls_v1)
 // =========================================================================
@@ -580,6 +898,56 @@ export function endOperatorCall(
     action: 'ADMIN_ACTION',
     targetId: callId,
     summary: `SIP zəng bitdi (${safeDuration} san)`,
+  });
+  return next;
+}
+
+export function setOperatorCallDisposition(params: {
+  callId: string;
+  disposition: OperatorCallDisposition;
+  note?: string;
+  callbackMinutes?: number;
+  actorUid: string;
+}): OperatorSipCall[] {
+  const cleanNote = params.note ? sanitizeText(params.note, 200) : undefined;
+  const callbackDueIso =
+    params.disposition === 'callback_scheduled' && params.callbackMinutes
+      ? new Date(Date.now() + Math.max(1, params.callbackMinutes) * 60_000).toISOString()
+      : undefined;
+  const current = loadOperatorCalls();
+  const target = current.find((c) => c.id === params.callId);
+  const next = current.map((c) =>
+    c.id === params.callId
+      ? {
+          ...c,
+          disposition: params.disposition,
+          dispositionNote: cleanNote,
+          callbackDueIso,
+        }
+      : c
+  );
+  saveOperatorCalls(next);
+
+  const labelMap: Record<OperatorCallDisposition, string> = {
+    resolved: 'Həll olundu',
+    no_answer: 'Cavab vermədi',
+    callback_scheduled: `${params.callbackMinutes || 10} dəq sonra geri zəng`,
+    escalated: 'Eskalasiya olundu',
+  };
+
+  if (target?.ticketId) {
+    appendOperatorTicketSystemNote({
+      ticketId: target.ticketId,
+      text: `Zəng nəticəsi: ${labelMap[params.disposition]}${cleanNote ? ` — ${cleanNote}` : ''}`,
+      actorUid: params.actorUid,
+    });
+  }
+
+  recordAuditEvent({
+    actorUid: params.actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: params.callId,
+    summary: `SIP zəng nəticəsi: ${labelMap[params.disposition]}`,
   });
   return next;
 }

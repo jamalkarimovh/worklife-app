@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  AlertOctagon,
   AlertTriangle,
   ArrowRightLeft,
   Bell,
   Bold,
   BookOpen,
+  Camera,
   CheckCircle2,
   CheckSquare,
   ChevronRight,
   Clock,
   FileWarning,
   GitFork,
+  GitMerge,
   Headphones,
   Italic,
+  Languages,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -33,13 +37,17 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sliders,
+  StickyNote,
+  Tag,
   Ticket,
   Trash2,
   Truck,
   UserCheck,
+  UserCircle2,
   UserPlus,
   Users,
   Wrench,
+  X,
 } from 'lucide-react';
 import { readAuditEvents } from '../../core/security.ts';
 import { triggerManualCloudRefresh } from '../../services/cloudSync.ts';
@@ -48,6 +56,8 @@ import {
   acceptOperatorTicket,
   addOperatorDailyTask,
   addOperatorTemplate,
+  addOperatorTicketAttachment,
+  addOperatorTicketInternalNote,
   adminReissueMissingReceipt,
   adminUpdateCourierCalloutStatus,
   adminUpdateMaterialOrderStatus,
@@ -58,6 +68,8 @@ import {
   createOperatorTicket,
   deleteOperatorDailyTask,
   deleteOperatorTemplate,
+  detectSlaDelays,
+  emergencySwapJobWorker,
   endOperatorCall,
   findMissingReceiptsDiagnostics,
   formatOperatorTicketRoleAz,
@@ -73,6 +85,7 @@ import {
   loadOperatorDailyTasks,
   loadOperatorEscalations,
   loadOperatorPrefs,
+  loadOperatorSosAlerts,
   loadOperatorTemplates,
   loadOperatorTickets,
   loadStaffAccounts,
@@ -80,6 +93,8 @@ import {
   loadSystemErrors,
   loadUserSuggestions,
   loadWallet,
+  mergeOperatorTickets,
+  OPERATOR_TICKET_TAG_PRESETS,
   recordDisputeResolution,
   reopenOperatorTicket,
   replyToOperatorTicket,
@@ -89,15 +104,21 @@ import {
   resolveOperatorTicket,
   resolveSystemError,
   saveOperatorPrefs,
+  scheduleOperatorCallback,
+  setOperatorCallDisposition,
   STAFF_PERMISSION_META,
   STAFF_ROLE_TEMPLATES,
   startOperatorCall,
   subscribeWorkLifeState,
   toggleMaintenanceBanner,
   toggleOperatorDailyTask,
+  toggleOperatorTicketTag,
+  transferOperatorTicket,
+  translateOperatorText,
   upsertStaffAccount,
   type DisputeResolutionRecord,
   type MaterialOrder,
+  type OperatorCallDisposition,
   type OperatorEscalationTarget,
   type OperatorPanelPrefs,
   type OperatorSipCall,
@@ -108,6 +129,7 @@ import {
   type OperatorTicketStatus,
   type StaffMemberAccount,
 } from '../../services/worklifeStore.ts';
+import type { LanguageCode } from '../../core/countryConfig.ts';
 import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import { loadOnlinePresenceMap, loadRegisteredUserDirectory } from '../auth/AuthContext.tsx';
 import {
@@ -118,6 +140,7 @@ import {
 } from './adminLabels.ts';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
 import { OPERATOR_HELP_CATALOG, type OperatorHelpKey } from './operatorHelpCatalog.ts';
+import { OperatorCommandHubView, type CommandHubTab } from './OperatorCommandHubView.tsx';
 import { OperatorLiveLeafletMap } from './OperatorLiveLeafletMap.tsx';
 import { STAFF_PERMISSION_HELP_META } from './staffHelpCatalog.ts';
 import { StaffPermissionIcon } from './StaffRoleIcons.tsx';
@@ -194,6 +217,7 @@ type OperatorNavId =
   | 'receipt_issues'
   | 'disputed_orders'
   | 'live_map'
+  | 'command_hub'
   | 'daily_tasks'
   | 'templates'
   | 'telemetry'
@@ -272,6 +296,14 @@ export function OperatorDispatchPortalView({
   const [globalSearch, setGlobalSearch] = useState('');
   const [queueFilter, setQueueFilter] = useState<QueueFilterTab>('all');
   const [selectedTicketId, setSelectedTicketId] = useState<string>('tkt_live_support');
+  const [openChatTabIds, setOpenChatTabIds] = useState<string[]>(['tkt_live_support']);
+  const [showChat360, setShowChat360] = useState(false);
+  const [showChatTools, setShowChatTools] = useState(false);
+  const [isInternalNoteMode, setIsInternalNoteMode] = useState(false);
+  const [translateTargetLang, setTranslateTargetLang] = useState<LanguageCode>('en');
+  const [translatedPreview, setTranslatedPreview] = useState('');
+  const [pendingDispositionCallId, setPendingDispositionCallId] = useState<string | null>(null);
+  const [commandHubInitialTab, setCommandHubInitialTab] = useState<CommandHubTab>('crisis');
   const [chatDraft, setChatDraft] = useState('');
   const [showTemplatesBar, setShowTemplatesBar] = useState(false);
   const [sipOnline, setSipOnline] = useState(true);
@@ -331,7 +363,44 @@ export function OperatorDispatchPortalView({
   const [disputeSummary, setDisputeSummary] = useState('');
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const bump = () => setRefreshTick((v) => v + 1);
+
+  const selectTicketWithTab = (ticketId: string) => {
+    setSelectedTicketId(ticketId);
+    setTranslatedPreview('');
+    setOpenChatTabIds((prev) => {
+      if (prev.includes(ticketId)) return prev;
+      return [...prev, ticketId].slice(-4);
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const navMap: Record<string, OperatorNavId> = {
+          '1': 'panel',
+          '2': 'support_chats',
+          '3': 'dispatch',
+          '4': 'live_map',
+          '5': 'command_hub',
+        };
+        const target = navMap[e.key];
+        if (target) {
+          e.preventDefault();
+          setActiveNav(target);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const updatePrefs = (partial: Partial<OperatorPanelPrefs>, toastMsg?: string) => {
     const saved = saveOperatorPrefs(partial);
@@ -382,6 +451,9 @@ export function OperatorDispatchPortalView({
   const suggestions = loadUserSuggestions();
   const systemErrors = loadSystemErrors();
   const unresolvedErrors = systemErrors.filter((e) => !e.resolved);
+  const sosAlerts = loadOperatorSosAlerts();
+  const activeSosCount = sosAlerts.filter((a) => a.status !== 'resolved').length;
+  const slaDelayCount = detectSlaDelays({ jobs, callouts, orders, tickets }).length;
   const supportOperators = loadSupportOperators();
   const allStaffAccounts = loadStaffAccounts();
   const operatorStaffAccounts = allStaffAccounts.filter(
@@ -593,6 +665,18 @@ export function OperatorDispatchPortalView({
 
   const handleSendChat = () => {
     if (!activeTicket || !chatDraft.trim()) return;
+    if (isInternalNoteMode) {
+      addOperatorTicketInternalNote({
+        ticketId: activeTicket.id,
+        authorName: staffAccount.fullName,
+        text: chatDraft.trim(),
+        actorUid,
+      });
+      setChatDraft('');
+      bump();
+      onShowToast('Daxili gizli qeyd əlavə edildi (müştəri görmür)');
+      return;
+    }
     replyToOperatorTicket({
       ticketId: activeTicket.id,
       text: chatDraft.trim(),
@@ -604,6 +688,24 @@ export function OperatorDispatchPortalView({
     setShowTemplatesBar(false);
     bump();
     onShowToast('Mesaj göndərildi və sinxronlaşdırıldı');
+  };
+
+  const handlePhotoProofChange = (file: File | undefined) => {
+    if (!file || !activeTicket) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl.startsWith('data:image/')) return;
+      addOperatorTicketAttachment({
+        ticketId: activeTicket.id,
+        label: file.name || 'Foto sübut',
+        dataUrl,
+        actorUid,
+      });
+      bump();
+      onShowToast('Şəkil sübutu biletə əlavə edildi');
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleFormatWrap = (token: '**' | '*') => {
@@ -663,12 +765,14 @@ export function OperatorDispatchPortalView({
 
   const handleEndSipCall = () => {
     if (!activeCall) return;
-    endOperatorCall(activeCall.id, callElapsedSec, actorUid);
+    const endedId = activeCall.id;
+    endOperatorCall(endedId, callElapsedSec, actorUid);
+    setPendingDispositionCallId(endedId);
     setActiveCall(null);
     setCallElapsedSec(0);
     setCallMuted(false);
     bump();
-    onShowToast('SIP zəng başa çatdı və qeydiyyata alındı');
+    onShowToast('SIP zəng başa çatdı — nəticə kodunu seçin');
   };
 
   const handleEscalate = (target: OperatorEscalationTarget) => {
@@ -890,6 +994,15 @@ export function OperatorDispatchPortalView({
       visible: true,
     },
     {
+      id: 'command_hub',
+      label: 'Əməliyyat Mərkəzi & Növbə',
+      icon: ShieldAlert,
+      badge: activeSosCount + slaDelayCount || undefined,
+      testId: 'operator-nav-command_hub',
+      helpKey: 'nav_command_hub',
+      visible: true,
+    },
+    {
       id: 'daily_tasks',
       label: 'Gündəlik Tapşırıqlar',
       icon: CheckSquare,
@@ -916,7 +1029,7 @@ export function OperatorDispatchPortalView({
       <div
         key={ticket.id}
         data-testid={`operator-ticket-card-${ticket.id}`}
-        onClick={() => setSelectedTicketId(ticket.id)}
+        onClick={() => selectTicketWithTab(ticket.id)}
         className={`rounded-xl border px-3 py-2.5 transition-all cursor-pointer space-y-1.5 ${
           isSelected
             ? 'bg-[#13293A] border-[#14B8A6] shadow-[0_0_16px_rgba(20,184,166,0.16)]'
@@ -1017,9 +1130,81 @@ export function OperatorDispatchPortalView({
   };
 
   // Pure Right Chat & Communication Window (ZERO mini-map!)
-  const renderActiveChatWindow = () => (
+  const renderActiveChatWindow = () => {
+    const mergeCandidates = activeTicket
+      ? tickets.filter((t) => t.id !== activeTicket.id && t.id !== 'tkt_live_support')
+      : [];
+    const lastIncomingMsg = activeTicket
+      ? [...activeTicket.messages].reverse().find((m) => m.from === 'user')
+      : undefined;
+    const pendingCall = pendingDispositionCallId
+      ? sipCalls.find((c) => c.id === pendingDispositionCallId && !c.disposition)
+      : undefined;
+    const peerOrders = activeTicket
+      ? orders.filter(
+          (o) =>
+            o.storeName.toLowerCase().includes(activeTicket.requesterName.toLowerCase()) ||
+            activeTicket.linkedOrderLabel?.includes(o.id.slice(-4))
+        ).slice(0, 3)
+      : [];
+    const peerJobs = activeTicket
+      ? jobs
+          .filter(
+            (j) =>
+              j.employerName === activeTicket.requesterName ||
+              j.employerId === activeTicket.requesterUid ||
+              activeTicket.linkedOrderLabel?.includes(String(j.jobNumber))
+          )
+          .slice(0, 3)
+      : [];
+
+    return (
     <div className="relative rounded-2xl bg-[#101E2B] border border-[#1B3548] flex flex-col overflow-hidden min-w-0 min-h-0 flex-1 h-full">
       <OpHelp k="section_chat" className="top-1 left-1" />
+      {/* Multi-Chat Parallel Tabs (up to 4) */}
+      <div
+        data-testid="operator-multichat-tabs"
+        className="pl-5 pr-2 py-1 bg-[#08121B] border-b border-[#172C3D] flex items-center gap-1 overflow-x-auto wl-desktop-scroll shrink-0 relative"
+      >
+        <OpHelp k="btn_chat_multi_tabs" className="top-0.5 left-1" />
+        {openChatTabIds.map((tid) => {
+          const tabTicket = tickets.find((t) => t.id === tid);
+          if (!tabTicket) return null;
+          const active = tabTicket.id === activeTicket?.id;
+          return (
+            <div
+              key={tid}
+              className={`inline-flex items-center gap-1 px-2 h-5 rounded-md border text-[9px] font-bold shrink-0 cursor-pointer ${
+                active
+                  ? 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]'
+                  : 'bg-[#101E2B] border-[#1E3A4E] text-slate-400 hover:text-slate-200'
+              }`}
+              onClick={() => selectTicketWithTab(tid)}
+            >
+              <span className="truncate max-w-[90px]">
+                {tabTicket.ticketNumber} {tabTicket.requesterName.split(' ')[0]}
+              </span>
+              {openChatTabIds.length > 1 && (
+                <button
+                  type="button"
+                  aria-label="Tabı bağla"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const rest = openChatTabIds.filter((id) => id !== tid);
+                    setOpenChatTabIds(rest);
+                    if (selectedTicketId === tid && rest[0]) {
+                      setSelectedTicketId(rest[0]);
+                    }
+                  }}
+                  className="!min-w-0 !min-h-0 p-0 text-slate-400 hover:text-rose-400 cursor-pointer"
+                >
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
       {/* Header */}
       <div className="pl-4 pr-3 py-2 border-b border-[#172C3D] bg-[#0E1A26] flex items-center justify-between gap-2 shrink-0 flex-wrap xl:flex-nowrap">
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -1106,6 +1291,44 @@ export function OperatorDispatchPortalView({
             <div className="relative shrink-0">
               <button
                 type="button"
+                data-testid="operator-chat-360-toggle"
+                onClick={() => setShowChat360((v) => !v)}
+                className={`!min-w-0 !min-h-0 h-6 pl-3 pr-2 rounded-md border text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                  showChat360
+                    ? 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]'
+                    : 'bg-[#142536] border-[#24465E] text-slate-200'
+                }`}
+              >
+                <UserCircle2 className="w-2.5 h-2.5" />
+                <span>360°</span>
+              </button>
+              <OpHelp k="btn_chat_360" />
+            </div>
+          )}
+
+          {activeTicket && (
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="operator-chat-tools-toggle"
+                onClick={() => setShowChatTools((v) => !v)}
+                className={`!min-w-0 !min-h-0 h-6 pl-3 pr-2 rounded-md border text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                  showChatTools
+                    ? 'bg-[#2A200E] border-[#F59E0B] text-[#FCD34D]'
+                    : 'bg-[#142536] border-[#24465E] text-slate-200'
+                }`}
+              >
+                <Tag className="w-2.5 h-2.5" />
+                <span>Alətlər</span>
+              </button>
+              <OpHelp k="btn_chat_tags" />
+            </div>
+          )}
+
+          {activeTicket && (
+            <div className="relative shrink-0">
+              <button
+                type="button"
                 data-testid="operator-ticket-resolve-btn"
                 onClick={() => {
                   if (activeTicket.status === 'resolved') {
@@ -1168,6 +1391,234 @@ export function OperatorDispatchPortalView({
         </div>
       )}
 
+      {/* Post-Call SIP Disposition Bar */}
+      {pendingCall && !activeCall && (
+        <div
+          data-testid="operator-sip-disposition-bar"
+          className="relative px-3.5 pl-5 py-1.5 bg-[#102536] border-b border-[#14B8A6]/40 flex flex-wrap items-center justify-between gap-2 text-[9.5px] shrink-0"
+        >
+          <OpHelp k="btn_call_disposition" className="top-1 left-1" />
+          <span className="font-bold text-[#2DD4BF]">
+            Zəng nəticəsi ({pendingCall.peerName}):
+          </span>
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                { id: 'resolved', label: 'Həll olundu', cls: 'bg-[#0B2E26] border-[#10B981] text-[#34D399]' },
+                { id: 'no_answer', label: 'Cavab vermədi', cls: 'bg-[#2A200E] border-[#F59E0B] text-[#FCD34D]' },
+                { id: 'callback_scheduled', label: '10 dəq geri zəng', cls: 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]' },
+                { id: 'escalated', label: 'Eskalasiya', cls: 'bg-[#2A1519] border-[#EF4444] text-[#FCA5A5]' },
+              ] as Array<{ id: OperatorCallDisposition; label: string; cls: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                data-testid={`operator-call-disposition-${opt.id}`}
+                onClick={() => {
+                  setOperatorCallDisposition({
+                    callId: pendingCall.id,
+                    disposition: opt.id,
+                    callbackMinutes: opt.id === 'callback_scheduled' ? 10 : undefined,
+                    actorUid,
+                  });
+                  if (opt.id === 'callback_scheduled') {
+                    scheduleOperatorCallback({
+                      peerName: pendingCall.peerName,
+                      maskedPhone: pendingCall.maskedPhone,
+                      ticketId: pendingCall.ticketId,
+                      delayMinutes: 10,
+                      note: 'SIP cavab sonrası geri zəng',
+                      actorUid,
+                    });
+                  }
+                  setPendingDispositionCallId(null);
+                  bump();
+                  onShowToast(`Zəng nəticəsi saxlanıldı: ${opt.label}`);
+                }}
+                className={`!min-w-0 !min-h-0 h-5 px-2 rounded border font-bold cursor-pointer ${opt.cls}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible 360° Quick Card */}
+      {showChat360 && activeTicket && (
+        <div
+          data-testid="operator-chat-360-card"
+          className="px-3.5 py-2 bg-[#0D1A26] border-b border-[#1B3548] grid grid-cols-1 md:grid-cols-3 gap-2 text-[9.5px] shrink-0"
+        >
+          <div>
+            <p className="font-bold text-[#2DD4BF]">{activeTicket.requesterName}</p>
+            <p className="text-slate-300">
+              Rol: {formatOperatorTicketRoleAz(activeTicket.requesterRole)} · {activeTicket.contactPhone || '+994 XX XXX XX XX'}
+            </p>
+            <p className="text-slate-400">
+              Əvvəlki müraciət: {tickets.filter((t) => t.requesterName === activeTicket.requesterName).length}
+            </p>
+          </div>
+          <div>
+            <p className="font-bold text-slate-200">Son Elanlar / Sifarişlər</p>
+            {peerJobs.length === 0 && peerOrders.length === 0 ? (
+              <p className="text-slate-400">Əlaqəli sifariş tapılmadı</p>
+            ) : (
+              <div className="space-y-0.5 text-slate-300">
+                {peerJobs.map((j) => (
+                  <p key={j.id} className="truncate">#{j.jobNumber} · {j.title} ({formatJobStatusAz(j.status)})</p>
+                ))}
+                {peerOrders.map((o) => (
+                  <p key={o.id} className="truncate">Market: {o.storeName} ({formatOrderStatusAz(o.status)})</p>
+                ))}
+              </div>
+            )}
+          </div>
+          <div>
+            <p className="font-bold text-slate-200">Təhvil &amp; Etiketlər</p>
+            <p className="text-slate-300">
+              Aktiv elan/PIN: {peerJobs.some((j) => j.status === 'assigned') ? 'Doğrulama aktiv' : 'Standart'}
+            </p>
+            <p className="text-amber-300 truncate">
+              {(activeTicket.tags ?? []).length > 0
+                ? (activeTicket.tags ?? []).join(' ')
+                : 'Etiket əlavə edilməyib'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible Tags + Transfer + Merge + Translate Bar */}
+      {showChatTools && activeTicket && (
+        <div
+          data-testid="operator-chat-tag-bar"
+          className="px-3 py-1.5 bg-[#0A1520] border-b border-[#1B3548] flex flex-wrap items-center gap-1.5 text-[9.5px] shrink-0"
+        >
+          {OPERATOR_TICKET_TAG_PRESETS.map((tg) => {
+            const active = (activeTicket.tags ?? []).includes(tg);
+            return (
+              <button
+                key={tg}
+                type="button"
+                data-testid={`operator-tag-btn-${tg}`}
+                onClick={() => {
+                  toggleOperatorTicketTag(activeTicket.id, tg, actorUid);
+                  bump();
+                }}
+                className={`!min-w-0 !min-h-0 h-5 px-2 rounded-full border font-bold cursor-pointer ${
+                  active
+                    ? 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]'
+                    : 'bg-[#101E2B] border-[#1E3A4E] text-slate-400'
+                }`}
+              >
+                {tg}
+              </button>
+            );
+          })}
+
+          <div className="relative">
+            <select
+              data-testid="operator-chat-transfer-select"
+              defaultValue=""
+              onChange={(e) => {
+                const targetId = e.target.value;
+                if (!targetId) return;
+                const op = operatorStaffAccounts.find((s) => s.id === targetId);
+                if (op) {
+                  transferOperatorTicket({
+                    ticketId: activeTicket.id,
+                    targetOperatorId: op.id,
+                    targetOperatorName: op.fullName,
+                    actorUid,
+                  });
+                  bump();
+                  onShowToast(`Bilet ötürüldü: ${op.fullName}`);
+                }
+                e.target.value = '';
+              }}
+              className="h-5 pl-3.5 pr-1.5 rounded bg-[#101E2B] border border-[#1E3A4E] text-[9px] text-slate-200"
+            >
+              <option value="">Operatora ötür...</option>
+              {operatorStaffAccounts.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.fullName}
+                </option>
+              ))}
+              <option value="op_shift_lead">Növbə Rəhbəri</option>
+            </select>
+            <OpHelp k="btn_chat_transfer" className="-top-0.5 left-0.5" />
+          </div>
+
+          {mergeCandidates.length > 0 && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="operator-chat-merge-btn"
+                onClick={() => {
+                  const sec = mergeCandidates[0];
+                  mergeOperatorTickets({
+                    primaryTicketId: activeTicket.id,
+                    secondaryTicketId: sec.id,
+                    actorUid,
+                  });
+                  setOpenChatTabIds((prev) => prev.filter((id) => id !== sec.id));
+                  bump();
+                  onShowToast(`${sec.ticketNumber} bu biletə birləşdirildi`);
+                }}
+                className="!min-w-0 !min-h-0 h-5 pl-3.5 pr-2 rounded bg-[#2A200E] border border-[#F59E0B]/60 text-[#FCD34D] text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <GitMerge className="w-2.5 h-2.5" /> Birləşdir ({mergeCandidates[0].ticketNumber})
+              </button>
+              <OpHelp k="btn_chat_merge" className="-top-0.5 left-0.5" />
+            </div>
+          )}
+
+          <div className="relative inline-flex items-center gap-1 ml-auto">
+            <select
+              value={translateTargetLang}
+              onChange={(e) => setTranslateTargetLang(e.target.value as LanguageCode)}
+              className="h-5 px-1 rounded bg-[#101E2B] border border-[#1E3A4E] text-[9px] text-slate-200"
+            >
+              <option value="az">AZ</option>
+              <option value="tr">TR</option>
+              <option value="ru">RU</option>
+              <option value="en">EN</option>
+            </select>
+            <button
+              type="button"
+              data-testid="operator-chat-translate-btn"
+              onClick={() => {
+                const source = chatDraft.trim() || lastIncomingMsg?.text || '';
+                if (!source) return;
+                const trText = translateOperatorText(source, translateTargetLang);
+                setTranslatedPreview(trText);
+                onShowToast(`Tərcümə hazırdır (${translateTargetLang.toUpperCase()})`);
+              }}
+              className="!min-w-0 !min-h-0 h-5 pl-3.5 pr-2 rounded bg-[#0E2B33] border border-[#14B8A6] text-[#2DD4BF] text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Languages className="w-2.5 h-2.5" /> Tərcümə et
+            </button>
+            <OpHelp k="btn_chat_translate" className="-top-0.5 left-0.5" />
+          </div>
+        </div>
+      )}
+
+      {translatedPreview && (
+        <div
+          data-testid="operator-chat-translated-preview"
+          className="px-3 py-1 bg-[#0E2B33]/70 border-b border-[#14B8A6]/40 flex items-center justify-between gap-2 text-[10px] text-[#5EEAD4] shrink-0"
+        >
+          <span className="truncate">{translatedPreview}</span>
+          <button
+            type="button"
+            onClick={() => setTranslatedPreview('')}
+            className="!min-w-0 !min-h-0 text-slate-300 hover:text-white cursor-pointer"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+
       {/* Pure Chat Message Thread (mouse wheel + automatic edge scrollbars) */}
       <div
         data-testid="operator-chat-scroll-area"
@@ -1216,6 +1667,37 @@ export function OperatorDispatchPortalView({
               );
             })
           )}
+          {/* Operator-only Yellow Internal Whisper Notes (never sent to client) */}
+          {(activeTicket?.internalNotes ?? []).map((note) => (
+            <div
+              key={note.id}
+              data-testid={`operator-internal-note-${note.id}`}
+              className="rounded-xl bg-[#2A200E] border border-[#F59E0B]/70 px-3 py-2 text-[10.5px] text-amber-100 space-y-0.5"
+            >
+              <p className="text-[9px] font-black text-[#FCD34D] uppercase tracking-wider inline-flex items-center gap-1">
+                <StickyNote className="w-2.5 h-2.5" /> Daxili Qeyd · Yalnız operatorlar görür · {note.authorName} ({note.time})
+              </p>
+              <p>{note.text}</p>
+            </div>
+          ))}
+          {/* Ticket Photo Proof Attachments */}
+          {(activeTicket?.attachments ?? []).length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {(activeTicket?.attachments ?? []).map((att) => (
+                <div
+                  key={att.id}
+                  className="rounded-lg bg-[#101E2B] border border-[#1B3548] p-1 flex items-center gap-1.5"
+                >
+                  <img
+                    src={att.dataUrl}
+                    alt={att.label}
+                    className="w-10 h-10 object-cover rounded"
+                  />
+                  <span className="text-[9px] text-slate-300 max-w-[90px] truncate">{att.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1260,7 +1742,30 @@ export function OperatorDispatchPortalView({
               <OpHelp k="btn_quick_replies" />
             </div>
 
-            <div className="flex-1 min-w-0 flex items-center gap-1 bg-[#08121B] border border-[#1E3A4E] rounded-lg px-2 h-7">
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="operator-internal-note-toggle"
+                onClick={() => setIsInternalNoteMode((v) => !v)}
+                className={`!min-w-0 !min-h-0 h-7 pl-3 pr-2 rounded-lg border text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
+                  isInternalNoteMode
+                    ? 'bg-[#2A200E] border-[#F59E0B] text-[#FCD34D]'
+                    : 'bg-[#101E2B] border-[#1E3A4E] text-slate-300 hover:text-white'
+                }`}
+              >
+                <StickyNote className="w-2.5 h-2.5" />
+                <span className="hidden sm:inline">Daxili Qeyd</span>
+              </button>
+              <OpHelp k="btn_chat_internal_note" />
+            </div>
+
+            <div
+              className={`flex-1 min-w-0 flex items-center gap-1 rounded-lg px-2 h-7 border ${
+                isInternalNoteMode
+                  ? 'bg-[#2A200E]/60 border-[#F59E0B]'
+                  : 'bg-[#08121B] border-[#1E3A4E]'
+              }`}
+            >
               <input
                 ref={chatInputRef}
                 type="text"
@@ -1268,14 +1773,41 @@ export function OperatorDispatchPortalView({
                 value={chatDraft}
                 onChange={(e) => setChatDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && (!e.shiftKey || e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
                     handleSendChat();
                   }
                 }}
-                placeholder="Mesajınızı daxil edin..."
+                placeholder={
+                  isInternalNoteMode
+                    ? 'Daxili gizli qeyd yazın (yalnız heyət görür)...'
+                    : 'Mesajınızı daxil edin... (Ctrl+Enter)'
+                }
                 className="flex-1 min-w-0 h-6 bg-transparent text-[11px] text-slate-100 placeholder:text-slate-500 outline-none"
               />
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                data-testid="operator-chat-photo-input"
+                className="hidden"
+                onChange={(e) => {
+                  handlePhotoProofChange(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  title="Şəkil sübutu əlavə et"
+                  aria-label="Şəkil sübutu əlavə et"
+                  className="!min-w-0 !min-h-0 w-5 h-5 pl-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <Camera className="w-2.5 h-2.5" />
+                </button>
+                <OpHelp k="btn_chat_attach_photo" />
+              </div>
               <div className="relative shrink-0">
                 <button
                   type="button"
@@ -1319,10 +1851,14 @@ export function OperatorDispatchPortalView({
                 type="button"
                 data-testid="staff-support-reply-btn"
                 onClick={handleSendChat}
-                className="!min-w-0 !min-h-0 h-7 pl-3 pr-3 rounded-lg bg-[#10B981] hover:bg-[#059669] text-slate-950 text-[10px] font-black shadow-[0_0_12px_rgba(16,185,129,0.28)] cursor-pointer shrink-0 inline-flex items-center gap-1"
+                className={`!min-w-0 !min-h-0 h-7 pl-3 pr-3 rounded-lg text-slate-950 text-[10px] font-black cursor-pointer shrink-0 inline-flex items-center gap-1 ${
+                  isInternalNoteMode
+                    ? 'bg-[#F59E0B] hover:bg-[#D97706]'
+                    : 'bg-[#10B981] hover:bg-[#059669] shadow-[0_0_12px_rgba(16,185,129,0.28)]'
+                }`}
               >
                 <Send className="w-3 h-3" />
-                <span>Göndər</span>
+                <span>{isInternalNoteMode ? 'Qeyd Saxla' : 'Göndər'}</span>
               </button>
               <OpHelp k="btn_send_chat" />
             </div>
@@ -1330,7 +1866,8 @@ export function OperatorDispatchPortalView({
         </div>
       )}
     </div>
-  );
+    );
+  };
 
   return (
     <div
@@ -1539,11 +2076,12 @@ export function OperatorDispatchPortalView({
             <OpHelp k="header_search" className="top-0.5 left-1.5" />
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
+              ref={searchInputRef}
               type="text"
               data-testid="operator-global-search"
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder="Müraciət, zəng, bilet və ya problem axtar..."
+              placeholder="Axtar... (Ctrl+K)"
               className="w-full h-8 pl-9 pr-3 rounded-full bg-[#08121B] border border-[#1E3A4E] focus:border-[#14B8A6] text-[11px] text-slate-100 placeholder:text-slate-500 outline-none"
             />
           </div>
@@ -1554,6 +2092,24 @@ export function OperatorDispatchPortalView({
               <p className="text-[10.5px] font-bold text-slate-200 tabular-nums">{clockLabel}</p>
               <p className="text-[9px] text-slate-400">Növbə: {shiftLabel}</p>
             </div>
+
+            {activeSosCount > 0 && (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  data-testid="operator-header-sos-pill"
+                  onClick={() => {
+                    setCommandHubInitialTab('safety');
+                    setActiveNav('command_hub');
+                  }}
+                  className="!min-w-0 h-8 pl-4 pr-2.5 rounded-full bg-[#EF4444] text-white text-[10px] font-black inline-flex items-center gap-1 cursor-pointer animate-pulse"
+                >
+                  <AlertOctagon className="w-3 h-3" />
+                  <span>SOS: {activeSosCount}</span>
+                </button>
+                <OpHelp k="btn_sos_trigger" className="top-0.5 left-1.5" />
+              </div>
+            )}
 
             <div className="relative shrink-0">
               <button
@@ -2753,10 +3309,85 @@ export function OperatorDispatchPortalView({
                 jobs={jobs}
                 callouts={callouts}
                 stores={stores}
+                orders={orders}
+                workers={registeredWorkers.map((w) => ({
+                  uid: w.uid,
+                  displayName: w.displayName,
+                  cityAddress: w.cityAddress,
+                  online: Boolean(presenceMap[w.uid]?.online),
+                }))}
+                sosAlerts={sosAlerts}
                 defaultDaylight={opPrefs.themeId === 'daylight-slate'}
+                onQuickAssignWorker={(jobId, workerUid, workerName, isSwap) => {
+                  if (isSwap) {
+                    emergencySwapJobWorker({
+                      jobId,
+                      newWorkerId: workerUid,
+                      newWorkerName: workerName,
+                      reason: 'Xəritədən birbaşa yedək usta əvəzləməsi',
+                      actorUid,
+                    });
+                    onShowToast(`Yedək usta əvəzləndi: ${workerName}`);
+                  } else {
+                    const targetJob = jobs.find((j) => j.id === jobId);
+                    reserveJobByWorker(jobId, {
+                      workerId: workerUid,
+                      workerName,
+                      professionId: targetJob?.professionId ?? 'plumber',
+                      rating: 4.9,
+                      completedJobs: 12,
+                      verified: true,
+                      etaMinutes: 15,
+                      maskedProxy: `WL-OP-${workerUid.slice(-4).toUpperCase()}`,
+                    });
+                    approveWorkerForJob(jobId, workerUid, actorUid);
+                    onShowToast(`Xəritədən usta təyin edildi: ${workerName}`);
+                  }
+                  bump();
+                }}
+                onFocusSos={() => {
+                  setCommandHubInitialTab('safety');
+                }}
                 onShowToast={onShowToast}
               />
             </section>
+          )}
+
+          {/* SUB-VIEW: 4-TAB OPERATIONS COMMAND HUB */}
+          {activeNav === 'command_hub' && (
+            <OperatorCommandHubView
+              initialTab={commandHubInitialTab}
+              staffAccount={staffAccount}
+              shiftLabel={shiftLabel}
+              actorUid={actorUid}
+              jobs={jobs}
+              callouts={callouts}
+              orders={orders}
+              stores={stores}
+              tickets={tickets}
+              calls={sipCalls}
+              escalations={escalations}
+              tasks={dailyTasks}
+              users={users.map((u) => ({
+                uid: u.uid,
+                displayName: u.displayName,
+                cityAddress: u.cityAddress,
+              }))}
+              workers={registeredWorkers.map((w) => ({
+                uid: w.uid,
+                displayName: w.displayName,
+                cityAddress: w.cityAddress,
+              }))}
+              onCopySopTemplate={(title, body) => {
+                addOperatorTemplate({ title, body, category: 'dispatch' });
+                setChatDraft(body);
+                bump();
+              }}
+              onJumpToMap={() => setActiveNav('live_map')}
+              onClose={() => setActiveNav('panel')}
+              onRefresh={bump}
+              onShowToast={onShowToast}
+            />
           )}
 
           {/* SUB-VIEW: DAILY SHIFT TASKS */}

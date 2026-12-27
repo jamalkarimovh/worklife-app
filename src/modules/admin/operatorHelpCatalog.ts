@@ -125,7 +125,39 @@ export type OperatorHelpKey =
   | 'btn_map_filter_jobs'
   | 'btn_map_filter_couriers'
   | 'btn_map_filter_markets'
-  | 'btn_map_city_jump';
+  | 'btn_map_city_jump'
+  // Pro Ops Command Hub, Upgraded Map & Chat Features
+  | 'nav_command_hub'
+  | 'hub_tab_sla_crisis'
+  | 'hub_tab_shift_reports'
+  | 'hub_tab_team_sop'
+  | 'hub_tab_safety_future'
+  | 'btn_map_chain_route'
+  | 'btn_map_heatmap'
+  | 'btn_map_sos'
+  | 'btn_map_quick_assign'
+  | 'btn_map_region_select'
+  | 'btn_chat_360'
+  | 'btn_chat_tags'
+  | 'btn_chat_internal_note'
+  | 'btn_chat_attach_photo'
+  | 'btn_chat_translate'
+  | 'btn_chat_transfer'
+  | 'btn_chat_merge'
+  | 'btn_chat_multi_tabs'
+  | 'btn_call_disposition'
+  | 'btn_csv_export'
+  | 'btn_shift_handover'
+  | 'btn_callback_schedule'
+  | 'btn_regional_broadcast'
+  | 'btn_pin_qr_assist'
+  | 'btn_emergency_swap'
+  | 'btn_vehicle_upgrade'
+  | 'btn_sos_trigger'
+  | 'btn_spam_report_admin'
+  | 'btn_review_dispute'
+  | 'btn_team_chat_send'
+  | 'btn_future_locked';
 
 const A = '#F59E0B';
 
@@ -995,5 +1027,223 @@ export const OPERATOR_HELP_CATALOG: Record<OperatorHelpKey, AdminHelpModalConten
     accentHex: A,
     whatItDoes: 'Xəritəni seçilmiş Azərbaycan şəhərinə bir kliklə yönəldir.',
     usageExample: 'Regionlardan (Gəncə, Sumqayıt, Şuşa, Naxçıvan) gələn çağırışları dərhal açın.',
+  },
+  nav_command_hub: {
+    title: 'Əməliyyat Mərkəzi & Növbə',
+    badge: 'PRO Mərkəz',
+    accentHex: A,
+    whatItDoes:
+      'SLA/gecikmə radarını, yedək usta əvəzləməsini, CSV hesabatlarını, 40 region bildirişlərini, komanda çatını, SOP kitabçasını və SOS nəzarətini birləşdirir.',
+    usageExample: 'Böhran vəziyyətlərində və ya növbə təhvil-təslimində bu bölmədən istifadə edin.',
+  },
+  hub_tab_sla_crisis: {
+    title: 'SLA & Böhran Zənciri',
+    badge: 'Alt Bölmə',
+    accentHex: A,
+    whatItDoes: 'Gecikən sifarişləri, yüklü marketləri, ağır yük/nəqliyyat uyğunsuzluğunu və yedək usta əvəzləməsini idarə edir.',
+    usageExample: 'Usta gecikirsə eyni elan ID-si üzərində dərhal yedək usta təyin edin.',
+  },
+  hub_tab_shift_reports: {
+    title: 'Növbə, Hesabat & Region',
+    badge: 'Alt Bölmə',
+    accentHex: A,
+    whatItDoes: 'Gündəlik CSV hesabatı, növbə təhvil-təslimi, geri zəng taymerləri, 40 şəhər bildirişi və QR/PIN dəstəyini əhatə edir.',
+    usageExample: 'Növbə bitəndə CSV yükləyin və təhvil-təslim qeydini növbəti operatora ötürün.',
+  },
+  hub_tab_team_sop: {
+    title: 'Komanda Çatı & SOP',
+    badge: 'Alt Bölmə',
+    accentHex: A,
+    whatItDoes: 'Operatorlararası daxili yazışma kanalını və 6 standart hərəkət ssenarisini (SOP Playbook) açır.',
+    usageExample: 'Çətin halda hazır SOP addımlarını izləyib cavab mətnini şablona köçürün.',
+  },
+  hub_tab_safety_future: {
+    title: 'Təhlükəsizlik, SOS & Gələcək',
+    badge: 'Alt Bölmə',
+    accentHex: A,
+    whatItDoes: 'SOS siqnallarını, şübhəli aktivlik/spam radarını, rəy mübahisələrini və gələcək kilidli modulları göstərir.',
+    usageExample: 'Təcili SOS siqnalı gəldikdə xəritədə açıb dərhal reaksiya verin.',
+  },
+  btn_map_chain_route: {
+    title: 'Canlı Zəncir Marşrutu',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'Xəritədə Market → Kuryer → İşsahibi / Usta arasındakı real avtomobil yolu marşrutunu çəkir.',
+    usageExample: 'Bağlamanın hazırda hansı küçədən keçdiyini görmək üçün aktivləşdirin.',
+  },
+  btn_map_heatmap: {
+    title: 'Tələbat İstilik Xəritəsi',
+    badge: 'Analitika',
+    accentHex: A,
+    whatItDoes: '40 şəhər/rayon üzrə aktiv sifariş və kuryer sıxlığını rəngli zonalarla göstərir.',
+    usageExample: 'Hansı bölgədə tələbatın yüksək olduğunu tez müəyyənləşdirin.',
+  },
+  btn_map_sos: {
+    title: 'SOS Siqnalları Təbəqəsi',
+    badge: 'Təhlükəsizlik',
+    accentHex: A,
+    whatItDoes: 'Aktiv SOS / təcili yardım siqnallarının canlı GPS nöqtələrini xəritədə göstərir.',
+    usageExample: 'Qırmızı SOS nişanına klikləyib təcili müdaxilə edin.',
+  },
+  btn_map_quick_assign: {
+    title: 'Xəritədən Birbaşa Təyinat',
+    badge: 'Dispetçer',
+    accentHex: A,
+    whatItDoes: 'Açıq və ya gecikən elana ən yaxın boş ustanı yol məsafəsi (km/ETA) ilə bir kliklə təyin edir.',
+    usageExample: 'Xəritədə sarı/qırmızı elan markerinə klikləyib siyahıdan uyğun ustanı seçin.',
+  },
+  btn_map_region_select: {
+    title: '40 Şəhər / Rayon Seçimi',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'Bakı, regionlar, Naxçıvan MR və Qarabağ/Şərqi Zəngəzur daxil 40 şəhərə ani keçid imkanı verir.',
+    usageExample: 'Siyahıdan istənilən rayonu seçərək xəritəni ora yönəldin.',
+  },
+  btn_chat_360: {
+    title: 'Çat İçi 360° Sürətli Kart',
+    badge: 'Çat Aləti',
+    accentHex: A,
+    whatItDoes: 'Yazışmadan çıxmadan qarşı tərəfin son sifarişlərini, telefon maskasını, PIN/QR vəziyyətini və əvvəlki müraciətlərini açır.',
+    usageExample: 'Cavab yazmazdan əvvəl istifadəçinin son əməliyyatlarını sürətli yoxlayın.',
+  },
+  btn_chat_tags: {
+    title: 'Bilet Etiketləri',
+    badge: 'Təsnifat',
+    accentHex: A,
+    whatItDoes: '#gecikmə, #ünvan, #material, #təcili, #qaimə kimi etiketləri biletə vurub/çıxarır.',
+    usageExample: 'Eyni problemli müraciətləri tez qruplaşdırmaq üçün etiket seçin.',
+  },
+  btn_chat_internal_note: {
+    title: 'Daxili Gizli Qeyd (Sarı)',
+    badge: 'Yalnız Heyət',
+    accentHex: A,
+    whatItDoes: 'Müştəri və ustanın heç vaxt görmədiyi, yalnız operator və rəhbərlik üçün saxlanan sarı qeydləri əlavə edir.',
+    usageExample: 'Daxili araşdırma və ya növbəti növbəyə xəbərdarlıq yazmaq üçün aktivləşdirin.',
+  },
+  btn_chat_attach_photo: {
+    title: 'Şəkil Sübutu Əlavə Et',
+    badge: 'Çat Aləti',
+    accentHex: A,
+    whatItDoes: 'Təmir yeri və ya material fotosunu biletin sübut qalereyasına əlavə edir.',
+    usageExample: 'Yanlış material və ya mübahisəli işlərdə foto sübutu saxlayın.',
+  },
+  btn_chat_translate: {
+    title: '4 Dilli Çat Tərcüməçisi',
+    badge: 'AZ / TR / RU / EN',
+    accentHex: A,
+    whatItDoes: 'Son mesajı və ya cavab mətnini AZ, TR, RU, EN dillərinə oflayn ifadə lüğəti ilə tərcümə edir.',
+    usageExample: 'Başqa dildə yazan istifadəçiyə öz dilində aydın cavab hazırlayın.',
+  },
+  btn_chat_transfer: {
+    title: 'Başqa Operatora Ötür',
+    badge: 'Çat Aləti',
+    accentHex: A,
+    whatItDoes: 'Aktiv müraciəti digər növbə operatoruna/dispetçerə yönləndirir və audit jurnalına yazır.',
+    usageExample: 'Növbə dəyişərkən və ya ixtisaslı dispetçerə ehtiyac olduqda istifadə edin.',
+  },
+  btn_chat_merge: {
+    title: 'Təkrar Bileti Birləşdir',
+    badge: 'Çat Aləti',
+    accentHex: A,
+    whatItDoes: 'Eyni sifarişə aid ikinci bileti seçilmiş əsas biletin içərisinə köçürərək təkrarı aradan qaldırır.',
+    usageExample: 'İstifadəçi eyni problemi iki dəfə açdıqda birini digərinə birləşdirin.',
+  },
+  btn_chat_multi_tabs: {
+    title: 'Çox-Tablı Paralel Çat',
+    badge: 'Sürət',
+    accentHex: A,
+    whatItDoes: 'Eyni anda 4-ə qədər aktiv söhbəti yuxarıda tab şəklində açıq saxlayıb ani keçid edir.',
+    usageExample: 'Paralel olaraq həm usta, həm də işsahibi ilə danışmaq üçün tablardan keçin.',
+  },
+  btn_call_disposition: {
+    title: 'Zəng Nəticə Kodu',
+    badge: 'SIP Zəng',
+    accentHex: A,
+    whatItDoes: 'Bitmiş zəngə rəsmi nəticə (Həll olundu, Cavab vermədi, 10 dəq geri zəng, Eskalasiya) təyin edir.',
+    usageExample: '“10 dəq geri zəng” seçdikdə avtomatik geri zəng xatırlatması yaranır.',
+  },
+  btn_csv_export: {
+    title: 'CSV Gündəlik Hesabat',
+    badge: 'Hesabat',
+    accentHex: A,
+    whatItDoes: 'Operatorun növbə KPI, bilet, SIP zəng və tapşırıq statistikasını UTF-8 CSV faylı kimi yükləyir.',
+    usageExample: 'Növbə sonunda hesabatı Excel-də açmaq üçün yükləyin.',
+  },
+  btn_shift_handover: {
+    title: 'Növbə Təhvil-Təslimi',
+    badge: 'Növbə',
+    accentHex: A,
+    whatItDoes: 'Açıq təcili işləri qeydlərlə növbəti növbəyə rəsmi ötürür və qəbul təsdiqini izləyir.',
+    usageExample: 'Növbəni bitirməzdən əvvəl açıq qalan kritik nömrələri qeyd edib göndərin.',
+  },
+  btn_callback_schedule: {
+    title: 'Geri Zəng Taymeri',
+    badge: 'Rabitə',
+    accentHex: A,
+    whatItDoes: 'Müəyyən dəqiqədən sonra edilməli olan geri zəngi siyahıya salır və bitəndə bağlayır.',
+    usageExample: 'Cavab verməyən usta üçün 10 dəqiqəlik xatırlatma yaradın.',
+  },
+  btn_regional_broadcast: {
+    title: '40 Region Operativ Bildiriş',
+    badge: 'Kütləvi Xəbər',
+    accentHex: A,
+    whatItDoes: 'Seçilmiş şəhər/rayondakı usta, kuryer, market və işsahiblərinə hava/yol xəbərdarlığı göndərir.',
+    usageExample: 'Güclü külək və ya yol təmiri zamanı həmin rayonu seçib xəbərdarlıq yayın.',
+  },
+  btn_pin_qr_assist: {
+    title: 'QR / PIN Təhvil Dəstəyi',
+    badge: 'Auditli Dəstək',
+    accentHex: A,
+    whatItDoes: 'Təhvil kodunda çətinlik olduqda Audit Jurnalına yazılan rəsmi yoxlama/yeniləmə sorğusu yaradır.',
+    usageExample: 'Kodu təsdiqləməkdə ilişən tərəf üçün istinad kodu generasiya edin.',
+  },
+  btn_emergency_swap: {
+    title: 'Təcili Yedək Usta Əvəzləmə',
+    badge: 'Böhran',
+    accentHex: A,
+    whatItDoes: 'Elan nömrəsini və orderId-ni sıfırlamadan gecikən ustanı boş yedək usta ilə əvəz edir.',
+    usageExample: 'Yolda ləğv edən ustanın əvəzinə dərhal yeni ustanı qoşun.',
+  },
+  btn_vehicle_upgrade: {
+    title: 'Nəqliyyat Kateqoriyası Yeniləmə',
+    badge: 'Logistika',
+    accentHex: A,
+    whatItDoes: 'Ağır material sifarişində uyğunsuz nəqliyyatı (Moto/Sedan) Pikap və ya Yük maşınına yüksəldir.',
+    usageExample: 'Sement/armatur sifarişi Moto-ya düşdükdə dərhal Pikapa dəyişin.',
+  },
+  btn_sos_trigger: {
+    title: 'SOS / Təcili Yardım Monitoru',
+    badge: 'Təhlükəsizlik',
+    accentHex: A,
+    whatItDoes: 'Təcili yardım siqnalını yüksək prioritetlə qeydə alır, xəritədə göstərir və müdaxilə statusunu izləyir.',
+    usageExample: 'Hadisə zamanı siqnalı qəbul edib “Müdahilə Et” və sonra “Həll Et” basın.',
+  },
+  btn_spam_report_admin: {
+    title: 'Admin / Super Admin-ə Bildir',
+    badge: 'Keyfiyyət',
+    accentHex: A,
+    whatItDoes: 'Şübhəli və ya spam aktivlikli hesabı bir kliklə rəsmi yoxlama məktubu ilə rəhbərliyə göndərir.',
+    usageExample: 'Ardıcıl elan ləğv edən hesabları yoxlamaya təqdim edin.',
+  },
+  btn_review_dispute: {
+    title: 'Rəy Mübahisəsi Yoxlayıcısı',
+    badge: 'Keyfiyyət',
+    accentHex: A,
+    whatItDoes: 'Qiymətləndirilmiş sifarişin rəyini və tarixçəsini yoxlayıb rəhbərliyə təsdiqə göndərir.',
+    usageExample: 'Ədalətsiz rəy şikayətini sənədləşdirilmiş şəkildə ötürün.',
+  },
+  btn_team_chat_send: {
+    title: 'Daxili Komanda Çatı',
+    badge: 'Heyət',
+    accentHex: A,
+    whatItDoes: 'Növbə operatorları, dispetçerlər və rəhbərlik arasında sürətli daxili yazışma aparır.',
+    usageExample: 'Kanal seçib (Növbə / Dispetçer / Rəhbərlik) komanda üzvləri ilə koordinasiya edin.',
+  },
+  btn_future_locked: {
+    title: 'Gələcək Mərhələ Modulu',
+    badge: 'Kilidli',
+    accentHex: A,
+    whatItDoes: 'Pilotdan sonra xarici provayder inteqrasiyası tələb edən modulları (VoIP/Asterisk, AI köməkçi) şəffaf şəkildə göstərir.',
+    usageExample: 'Bu funksiyalar gələcək mərhələdə rəsmi API qoşulduqdan sonra aktiv ediləcək.',
   },
 };
