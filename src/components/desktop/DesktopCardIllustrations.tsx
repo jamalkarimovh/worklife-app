@@ -1,10 +1,12 @@
 import type { PortalId } from '../../core/countryConfig.ts';
-import heroBakuBg from '../../assets/desktop/hero-baku.jpg';
+import menuHistoryBg from '../../assets/desktop/menu-history.jpg';
+import menuInProgressBg from '../../assets/desktop/menu-in-progress.jpg';
+import menuProfessionsBg from '../../assets/desktop/menu-professions.jpg';
+import menuPublishedBg from '../../assets/desktop/menu-published.jpg';
+import menuReceiptsBg from '../../assets/desktop/menu-receipts.jpg';
+import menuReviewsBg from '../../assets/desktop/menu-reviews.jpg';
 import portalCompanyBg from '../../assets/desktop/portal-company.jpg';
 import portalDeliveryBg from '../../assets/desktop/portal-delivery.jpg';
-import portalEmployerBg from '../../assets/desktop/portal-employer.jpg';
-import portalMarketBg from '../../assets/desktop/portal-market.jpg';
-import portalWorkerBg from '../../assets/desktop/portal-worker.jpg';
 
 export type MenuArtKind =
   | 'published'
@@ -142,55 +144,68 @@ export function PortalBlueprintArt({ portal }: { portal: PortalId }) {
 
 const MENU_CARD_MEDIA: Record<
   MenuArtKind,
-  { src: string; tint: string; objectPos?: string; opacityClass?: string }
+  { src: string; tint: string; objectPos?: string; filterClass?: string; opacityClass?: string }
 > = {
   published: {
-    src: portalEmployerBg,
-    tint: 'dark:from-emerald-950/35 dark:via-emerald-700/15 dark:to-transparent',
-    objectPos: 'object-right',
+    src: menuPublishedBg,
+    tint: 'dark:from-emerald-950/60 dark:via-emerald-900/30 dark:to-transparent',
+    objectPos: 'object-[22%_50%]',
+    filterClass: 'dark:invert dark:hue-rotate-180 dark:brightness-75 dark:contrast-110',
+    opacityClass: 'opacity-28 dark:opacity-45',
   },
   in_progress: {
-    src: portalWorkerBg,
-    tint: 'dark:from-amber-950/35 dark:via-amber-600/20 dark:to-transparent',
-    objectPos: 'object-right',
+    src: menuInProgressBg,
+    tint: 'dark:from-amber-950/45 dark:via-amber-900/20 dark:to-transparent',
+    objectPos: 'object-center',
+    filterClass: 'dark:brightness-75 dark:contrast-110',
+    opacityClass: 'opacity-26 dark:opacity-50',
   },
   reviews: {
-    src: heroBakuBg,
-    tint: 'dark:from-orange-950/35 dark:via-orange-600/20 dark:to-transparent',
-    objectPos: 'object-[82%_58%]',
+    src: menuReviewsBg,
+    tint: 'dark:from-orange-950/65 dark:via-amber-900/35 dark:to-transparent',
+    objectPos: 'object-center',
+    filterClass: 'saturate-75 dark:brightness-70 dark:contrast-125 dark:saturate-50',
+    opacityClass: 'opacity-26 dark:opacity-42',
   },
   history: {
-    src: portalMarketBg,
-    tint: 'dark:from-sky-950/35 dark:via-sky-600/20 dark:to-transparent',
-    objectPos: 'object-right',
+    src: menuHistoryBg,
+    tint: 'dark:from-sky-950/50 dark:via-sky-900/20 dark:to-transparent',
+    objectPos: 'object-center',
+    filterClass: 'dark:brightness-95 dark:contrast-110',
+    opacityClass: 'opacity-28 dark:opacity-60',
   },
   archive: {
-    src: portalMarketBg,
-    tint: 'dark:from-sky-950/35 dark:via-sky-600/20 dark:to-transparent',
-    objectPos: 'object-right',
+    src: menuHistoryBg,
+    tint: 'dark:from-sky-950/50 dark:via-sky-900/20 dark:to-transparent',
+    objectPos: 'object-center',
+    filterClass: 'dark:brightness-95 dark:contrast-110',
+    opacityClass: 'opacity-28 dark:opacity-60',
   },
   couriers: {
     src: portalDeliveryBg,
-    tint: 'dark:from-cyan-950/35 dark:via-cyan-600/20 dark:to-transparent',
+    tint: 'dark:from-cyan-950/35 dark:via-cyan-700/20 dark:to-transparent',
     objectPos: 'object-right',
+    opacityClass: 'opacity-24 dark:opacity-48',
   },
   professions: {
-    src: portalWorkerBg,
-    tint: 'dark:from-slate-950/40 dark:via-slate-600/25 dark:to-transparent',
-    objectPos: 'object-right',
-    opacityClass: 'opacity-18 dark:opacity-28',
+    src: menuProfessionsBg,
+    tint: 'dark:from-slate-950/55 dark:via-slate-800/30 dark:to-transparent',
+    objectPos: 'object-[55%_55%]',
+    filterClass: 'dark:brightness-70 dark:contrast-110 dark:saturate-75',
+    opacityClass: 'opacity-24 dark:opacity-42',
   },
   receipts: {
-    src: portalCompanyBg,
-    tint: 'dark:from-slate-950/45 dark:via-slate-700/25 dark:to-transparent',
-    objectPos: 'object-right',
-    opacityClass: 'opacity-18 dark:opacity-26',
+    src: menuReceiptsBg,
+    tint: 'dark:from-slate-950/65 dark:via-slate-800/35 dark:to-transparent',
+    objectPos: 'object-[55%_45%]',
+    filterClass: 'grayscale-[35%] dark:brightness-65 dark:contrast-115',
+    opacityClass: 'opacity-22 dark:opacity-38',
   },
   company: {
     src: portalCompanyBg,
     tint: 'dark:from-indigo-950/45 dark:via-indigo-700/20 dark:to-transparent',
     objectPos: 'object-right',
-    opacityClass: 'opacity-20 dark:opacity-34',
+    opacityClass: 'opacity-22 dark:opacity-36',
   },
 };
 
@@ -205,16 +220,16 @@ export function MenuBlueprintArt({ kind }: { kind: MenuArtKind }) {
       <img
         src={media.src}
         alt=""
-        className={`w-full h-full object-cover ${media.objectPos ?? 'object-right'} transition-transform duration-500 ${media.opacityClass ?? 'opacity-20 dark:opacity-48'}`}
+        className={`w-full h-full object-cover ${media.objectPos ?? 'object-right'} ${media.filterClass ?? ''} transition-transform duration-500 ${media.opacityClass ?? 'opacity-24 dark:opacity-48'}`}
         style={{
           maskImage:
-            'linear-gradient(to left, rgba(0,0,0,0.92) 22%, rgba(0,0,0,0.4) 60%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to left, rgba(0,0,0,0.92) 18%, rgba(0,0,0,0.42) 52%, rgba(0,0,0,0) 96%)',
           WebkitMaskImage:
-            'linear-gradient(to left, rgba(0,0,0,0.92) 22%, rgba(0,0,0,0.4) 60%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to left, rgba(0,0,0,0.92) 18%, rgba(0,0,0,0.42) 52%, rgba(0,0,0,0) 96%)',
         }}
       />
       <div
-        className={`absolute inset-0 bg-gradient-to-l from-transparent via-white/30 to-white/75 ${media.tint}`}
+        className={`hidden dark:block absolute inset-0 bg-gradient-to-l ${media.tint}`}
       />
     </div>
   );
