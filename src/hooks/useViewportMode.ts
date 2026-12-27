@@ -12,15 +12,6 @@ export function detectNativeShell(): boolean {
   );
 }
 
-export function isSimulatorQueryEnabled(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return new URLSearchParams(window.location.search).get('simulator') === '1';
-  } catch {
-    return false;
-  }
-}
-
 export interface ViewportState {
   width: number;
   isNativeShell: boolean;

@@ -12,10 +12,7 @@ import { BottomNav, type MainTab } from './components/layout/BottomNav.tsx';
 import { TopBar } from './components/layout/TopBar.tsx';
 import { DualAndroidStage } from './components/ui/AndroidPhoneFrame.tsx';
 import { SplashScreen } from './components/ui/SplashScreen.tsx';
-import {
-  isSimulatorQueryEnabled,
-  useViewportMode,
-} from './hooks/useViewportMode.ts';
+import { useViewportMode } from './hooks/useViewportMode.ts';
 import {
   DEMO_UNLOCKED_PORTALS,
   DEMO_USER_EMAIL,
@@ -100,7 +97,6 @@ interface WorkspaceProps {
   defaultPosition: Coordinates;
   peerPosition?: Coordinates;
   peerLabel?: string;
-  onOpenSimulator?: () => void;
 }
 
 function WorkLifeWorkspace({
@@ -109,7 +105,6 @@ function WorkLifeWorkspace({
   defaultPosition,
   peerPosition,
   peerLabel,
-  onOpenSimulator,
 }: WorkspaceProps) {
   const { t, locale } = useI18n();
   const {
@@ -548,7 +543,6 @@ function WorkLifeWorkspace({
                 onOpenLogin={() => setDesktopAuthView('login')}
                 onOpenRegister={() => setDesktopAuthView('register')}
                 onDemoSignIn={handleDesktopDemoSignIn}
-                onOpenSimulator={onOpenSimulator}
               />
             ) : (
               <DesktopAuthWrapper
@@ -966,7 +960,6 @@ function WorkLifeWorkspace({
           userDisplayName={account.displayName}
           userIdCode={account.userIdCode}
           avatarUrl={account.avatarUrl}
-          onOpenSimulator={onOpenSimulator}
           onSignOut={() => void signOut()}
         />
       ) : (
@@ -1419,7 +1412,6 @@ function WorkLifeWorkspace({
 
 export default function App() {
   const [splashDone, setSplashDone] = useState(false);
-  const [simulatorMode, setSimulatorMode] = useState<boolean>(() => isSimulatorQueryEnabled());
   const { isMobileLayout, isNativeShell } = useViewportMode();
 
   useEffect(() => {
@@ -1461,7 +1453,7 @@ export default function App() {
     return installGlobalButtonClickSound();
   }, []);
 
-  if (!isMobileLayout && !isNativeShell && !simulatorMode) {
+  if (!isMobileLayout && !isNativeShell) {
     return (
       <ThemeProvider>
         <I18nProvider>
@@ -1472,7 +1464,6 @@ export default function App() {
               defaultPosition={EMPLOYER_COORDS}
               peerPosition={WORKER_COORDS}
               peerLabel="Canlı Xəritə"
-              onOpenSimulator={() => setSimulatorMode(true)}
             />
           </AuthProvider>
         </I18nProvider>
@@ -1485,16 +1476,6 @@ export default function App() {
       <I18nProvider>
         {!splashDone && (isMobileLayout || isNativeShell) && (
           <SplashScreen onComplete={() => setSplashDone(true)} />
-        )}
-        {simulatorMode && !isNativeShell && !isMobileLayout && (
-          <button
-            type="button"
-            data-testid="exit-simulator-mode-btn"
-            onClick={() => setSimulatorMode(false)}
-            className="fixed bottom-3 left-3 z-[999] px-3.5 h-9 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold cursor-pointer transition-colors"
-          >
-            ← Kompüter Veb Rejiminə Qayıt
-          </button>
         )}
         <DualAndroidStage
           leftPhone={

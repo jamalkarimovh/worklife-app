@@ -174,6 +174,7 @@ describe('WorkLife v49 Spec-Completion Checklist', () => {
     );
     expect(screen.getByTestId('landing-store-googleplay-locked')).toBeDisabled();
     expect(screen.getByTestId('landing-store-appstore-locked')).toBeDisabled();
+    expect(screen.queryByTestId('landing-open-simulator-btn')).not.toBeInTheDocument();
   });
 
   it('renders locked ASAN Login, SİMA İmza, live SMS gateway note, and locked fintech wallet cards', () => {

@@ -9,7 +9,6 @@ import {
   Moon,
   RefreshCw,
   Search,
-  Smartphone,
   Store,
   Sun,
   Truck,
@@ -47,7 +46,6 @@ interface DesktopTopHeaderProps {
   userDisplayName: string;
   userIdCode?: string;
   avatarUrl?: string;
-  onOpenSimulator?: () => void;
   onSignOut: () => void;
 }
 
@@ -81,7 +79,6 @@ export function DesktopTopHeader({
   userDisplayName,
   userIdCode,
   avatarUrl,
-  onOpenSimulator,
   onSignOut: _onSignOut,
 }: DesktopTopHeaderProps) {
   void _onSignOut;
@@ -516,20 +513,6 @@ export function DesktopTopHeader({
                 <UserRound className="w-4 h-4 text-[#0D9488]" />
                 <span>{t('nav.account')}</span>
               </button>
-
-              {onOpenSimulator && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenSimulator();
-                    setProfileOpen(false);
-                  }}
-                  className="w-full px-3 py-2 rounded-xl flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
-                >
-                  <Smartphone className="w-4 h-4 text-[#D97706]" />
-                  <span>4-Cihaz Simulyatoru</span>
-                </button>
-              )}
             </div>
           )}
         </div>

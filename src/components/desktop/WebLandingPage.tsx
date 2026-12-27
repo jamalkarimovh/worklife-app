@@ -5,7 +5,6 @@ import {
   Building2,
   CheckCircle2,
   Download,
-  Globe,
   KeyRound,
   Lock,
   Mail,
@@ -46,7 +45,6 @@ interface WebLandingPageProps {
   onOpenLogin: () => void;
   onOpenRegister: () => void;
   onDemoSignIn: (portal: ActivePortalId) => Promise<void> | void;
-  onOpenSimulator?: () => void;
 }
 
 type RegionFilter = 'all' | 'baku_absheron' | 'karabakh' | 'nakhchivan' | 'regions';
@@ -130,7 +128,6 @@ const COPY: Record<
     apkSubtitle: string;
     apkFeatures: string[];
     apkOpenWeb: string;
-    apkSimBtn: string;
     contactTitle: string;
     contactSubtitle: string;
     contactEmailLabel: string;
@@ -268,7 +265,6 @@ const COPY: Record<
       'Biometrik giriş, sistem bildirişləri və QR skan dəstəyi',
     ],
     apkOpenWeb: 'Veb Platformaya Başla',
-    apkSimBtn: '4-Cihaz Simulyator Rejimi',
     contactTitle: 'Rəsmi Əlaqə və Dəstək',
     contactSubtitle:
       'Tərəfdaşlıq, texniki dəstək və rəsmi müraciətlər üçün bizimlə əlaqə saxlayın.',
@@ -435,7 +431,6 @@ const COPY: Record<
       'Biyometrik giriş, sistem bildirimleri ve QR tarama desteği',
     ],
     apkOpenWeb: 'Web Platformuna Başla',
-    apkSimBtn: '4 Cihaz Simülatör Modu',
     contactTitle: 'Resmi İletişim ve Destek',
     contactSubtitle: 'İş birlikleri, teknik destek ve resmi talepler için bize ulaşın.',
     contactEmailLabel: 'Resmi E-posta',
@@ -582,7 +577,6 @@ const COPY: Record<
       'Биометрия, системные уведомления и сканирование QR',
     ],
     apkOpenWeb: 'Открыть веб-платформу',
-    apkSimBtn: 'Режим 4-устройств симулятора',
     contactTitle: 'Официальные контакты',
     contactSubtitle: 'По вопросам партнёрства и технической поддержки пишите нам.',
     contactEmailLabel: 'Официальная почта',
@@ -729,7 +723,6 @@ const COPY: Record<
       'Biometric login, native notifications, and QR scanning',
     ],
     apkOpenWeb: 'Launch Web Platform',
-    apkSimBtn: '4-Device Simulator Mode',
     contactTitle: 'Official Contact & Support',
     contactSubtitle: 'Reach out for partnerships, technical support, and official inquiries.',
     contactEmailLabel: 'Official Email',
@@ -874,7 +867,6 @@ export function WebLandingPage({
   onOpenLogin,
   onOpenRegister,
   onDemoSignIn,
-  onOpenSimulator,
 }: WebLandingPageProps) {
   const { locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
@@ -1752,17 +1744,6 @@ export function WebLandingPage({
                 </span>
               </button>
             </div>
-            {onOpenSimulator && (
-              <button
-                type="button"
-                data-testid="landing-open-simulator-btn"
-                onClick={onOpenSimulator}
-                className="w-full h-10 px-4 rounded-xl border border-white/15 bg-transparent hover:bg-white/10 text-slate-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Globe className="w-3.5 h-3.5" />
-                <span>{copy.apkSimBtn}</span>
-              </button>
-            )}
           </div>
         </div>
       </section>
