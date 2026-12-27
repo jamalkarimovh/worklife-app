@@ -111,8 +111,21 @@ import {
   formatPortalLabelAz,
 } from './adminLabels.ts';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { OPERATOR_HELP_CATALOG, type OperatorHelpKey } from './operatorHelpCatalog.ts';
 import { STAFF_PERMISSION_HELP_META } from './staffHelpCatalog.ts';
 import { StaffPermissionIcon } from './StaffRoleIcons.tsx';
+
+function OpHelp({ k, className = '' }: { k: OperatorHelpKey; className?: string }) {
+  return (
+    <AdminInfoHelpButton
+      content={OPERATOR_HELP_CATALOG[k]}
+      testId={`operator-help-${k}`}
+      size="micro"
+      tone="amber"
+      className={className}
+    />
+  );
+}
 
 interface OperatorDispatchPortalViewProps {
   staffAccount: StaffMemberAccount;
@@ -505,26 +518,43 @@ export function OperatorDispatchPortalView({
     return { ...pin, xPct: x, yPct: y };
   });
 
-  // Dynamic team presence roster from real staff & support operator stores
-  const shiftTeamMembers = [
+  // Dynamic 2-tier management & shift team hierarchy from real staff/operator stores
+  const directorAccount = allStaffAccounts.find((s) => s.roleId === 'director');
+  const hierarchyLeaders = [
     {
-      id: staffAccount.id,
-      name: staffAccount.fullName,
-      status: activeCall ? 'Zəngdə' : 'Canlı',
-      color: activeCall ? 'bg-[#F59E0B]' : 'bg-[#10B981]',
+      id: directorAccount?.id || 'tier_shift_lead',
+      name: 'Növbə Rəhbəri',
+      role: 'Rəhbərlik',
+      initials: 'NR',
+      status: directorAccount ? (directorAccount.status === 'active' ? 'Onlayn' : 'Oflayn') : 'Onlayn',
+      color: directorAccount?.status === 'active' || !directorAccount ? 'bg-[#10B981]' : 'bg-slate-500',
     },
+    {
+      id: 'tier_coo_ops',
+      name: 'Əməliyyat Rəhbəri',
+      role: 'COO / İdarəetmə',
+      initials: 'ƏR',
+      status: activeEscalations.length > 0 ? 'Bildirilib' : 'Hazır',
+      color: activeEscalations.length > 0 ? 'bg-[#F59E0B]' : 'bg-[#14B8A6]',
+    },
+  ];
+  const secondaryOperators = [
     ...operatorStaffAccounts
       .filter((s) => s.id !== staffAccount.id)
-      .slice(0, 2)
+      .slice(0, 1)
       .map((s) => ({
         id: s.id,
         name: s.fullName,
+        role: 'Dispetçer',
+        initials: formatInitials(s.fullName),
         status: s.status === 'active' ? 'Çatda' : 'Fasilə',
         color: s.status === 'active' ? 'bg-[#14B8A6]' : 'bg-slate-500',
       })),
-    ...supportOperators.slice(0, 2).map((op) => ({
+    ...supportOperators.slice(0, 1).map((op) => ({
       id: op.id,
       name: op.name,
+      role: 'Dəstək',
+      initials: formatInitials(op.name),
       status: op.status === 'online' ? 'Onlayn' : op.status === 'busy' ? 'Zəngdə' : 'Oflayn',
       color:
         op.status === 'online'
@@ -533,16 +563,21 @@ export function OperatorDispatchPortalView({
             ? 'bg-[#F59E0B]'
             : 'bg-slate-500',
     })),
-    ...allStaffAccounts
-      .filter((s) => s.roleId === 'director')
-      .slice(0, 1)
-      .map((s) => ({
-        id: s.id,
-        name: 'Növbə Rəhbəri',
-        status: s.status === 'active' ? 'Onlayn' : 'Oflayn',
-        color: s.status === 'active' ? 'bg-[#10B981]' : 'bg-slate-500',
-      })),
-  ].slice(0, 4);
+  ].slice(0, 1);
+  const hierarchyOperators = [
+    {
+      id: staffAccount.id,
+      name: staffAccount.fullName,
+      role: 'Operator',
+      initials: formatInitials(staffAccount.fullName),
+      status: activeCall ? 'Zəngdə' : 'Canlı',
+      color: activeCall ? 'bg-[#F59E0B]' : 'bg-[#10B981]',
+    },
+    ...secondaryOperators,
+  ];
+  const shiftActiveCount =
+    hierarchyLeaders.filter((m) => m.status !== 'Oflayn').length +
+    hierarchyOperators.filter((m) => m.status !== 'Oflayn').length;
 
   const latestEscalation = activeEscalations[0];
   const latestUrgentBanner = latestEscalation
@@ -773,6 +808,7 @@ export function OperatorDispatchPortalView({
     icon: typeof LayoutDashboard;
     badge?: number;
     testId: string;
+    helpKey: OperatorHelpKey;
     visible: boolean;
   }> = [
     {
@@ -780,6 +816,7 @@ export function OperatorDispatchPortalView({
       label: 'Baş Panel',
       icon: LayoutDashboard,
       testId: 'operator-nav-panel',
+      helpKey: 'nav_panel',
       visible: true,
     },
     {
@@ -788,6 +825,7 @@ export function OperatorDispatchPortalView({
       icon: MessageSquare,
       badge: chatTickets.length,
       testId: 'staff-tab-support_chats',
+      helpKey: 'nav_support_chats',
       visible: perms.viewLiveSupportChats,
     },
     {
@@ -796,6 +834,7 @@ export function OperatorDispatchPortalView({
       icon: Phone,
       badge: sipQueueCount,
       testId: 'operator-nav-sip_calls',
+      helpKey: 'nav_sip_calls',
       visible: true,
     },
     {
@@ -804,6 +843,7 @@ export function OperatorDispatchPortalView({
       icon: GitFork,
       badge: activeOrdersAndJobsCount,
       testId: 'staff-tab-dispatch',
+      helpKey: 'nav_dispatch',
       visible: perms.dispatchCouriersWorkers,
     },
     {
@@ -812,6 +852,7 @@ export function OperatorDispatchPortalView({
       icon: Ticket,
       badge: pendingTickets.length,
       testId: 'operator-nav-tickets',
+      helpKey: 'nav_tickets',
       visible: true,
     },
   ];
@@ -822,6 +863,7 @@ export function OperatorDispatchPortalView({
     icon: typeof Wrench;
     badge?: number;
     testId: string;
+    helpKey: OperatorHelpKey;
     visible: boolean;
   }> = [
     {
@@ -830,6 +872,7 @@ export function OperatorDispatchPortalView({
       icon: Wrench,
       badge: workerTickets.length || undefined,
       testId: 'operator-nav-worker_issues',
+      helpKey: 'nav_worker_issues',
       visible: true,
     },
     {
@@ -838,6 +881,7 @@ export function OperatorDispatchPortalView({
       icon: Headphones,
       badge: customerTickets.length || undefined,
       testId: 'operator-nav-customer_queries',
+      helpKey: 'nav_customer_queries',
       visible: true,
     },
     {
@@ -846,6 +890,7 @@ export function OperatorDispatchPortalView({
       icon: FileWarning,
       badge: missingReceipts.length + billingTickets.length || undefined,
       testId: 'operator-nav-receipt_issues',
+      helpKey: 'nav_receipt_issues',
       visible: true,
     },
     {
@@ -854,6 +899,7 @@ export function OperatorDispatchPortalView({
       icon: Scale,
       badge: disputes.length || undefined,
       testId: 'operator-nav-disputed_orders',
+      helpKey: 'nav_disputed_orders',
       visible: true,
     },
     {
@@ -862,6 +908,7 @@ export function OperatorDispatchPortalView({
       icon: MapPin,
       badge: mapPins.length || undefined,
       testId: 'operator-nav-live_map',
+      helpKey: 'nav_live_map',
       visible: true,
     },
     {
@@ -870,6 +917,7 @@ export function OperatorDispatchPortalView({
       icon: CheckSquare,
       badge: openTasksCount || undefined,
       testId: 'operator-nav-daily_tasks',
+      helpKey: 'nav_daily_tasks',
       visible: true,
     },
     {
@@ -877,6 +925,7 @@ export function OperatorDispatchPortalView({
       label: 'Şablonlar & Sürətli Cavablar',
       icon: BookOpen,
       testId: 'operator-nav-templates',
+      helpKey: 'nav_templates',
       visible: true,
     },
   ];
@@ -932,47 +981,56 @@ export function OperatorDispatchPortalView({
               </span>
             )}
           </span>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              data-testid={`operator-ticket-reply-btn-${ticket.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedTicketId(ticket.id);
-                setTimeout(() => chatInputRef.current?.focus(), 20);
-              }}
-              className="!min-w-0 !min-h-6 h-6 px-2 rounded-lg bg-[#142536] hover:bg-[#1B354B] border border-[#24465E] text-slate-200 text-[9.5px] font-semibold cursor-pointer whitespace-nowrap"
-            >
-              Cavab Yaz
-            </button>
-            <button
-              type="button"
-              data-testid={`operator-ticket-call-btn-${ticket.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleStartSipCall({
-                  ticket,
-                  peerName: ticket.requesterName,
-                  peerRole: ticket.requesterRole,
-                  maskedPhone: ticket.contactPhone,
-                });
-              }}
-              className="!min-w-0 !min-h-6 h-6 px-2 rounded-lg bg-[#0E2B33] hover:bg-[#14404C] border border-[#14B8A6]/60 text-[#2DD4BF] text-[9.5px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-            >
-              <PhoneCall className="w-2.5 h-2.5" /> Zəng Et
-            </button>
-            {(ticket.status === 'open' || ticket.status === 'pending') && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="inline-flex items-center gap-0.5">
               <button
                 type="button"
-                data-testid={`operator-ticket-accept-btn-${ticket.id}`}
+                data-testid={`operator-ticket-reply-btn-${ticket.id}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleAcceptTicket(ticket);
+                  setSelectedTicketId(ticket.id);
+                  setTimeout(() => chatInputRef.current?.focus(), 20);
                 }}
-                className="!min-w-0 !min-h-6 h-6 px-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-slate-950 text-[9.5px] font-black cursor-pointer whitespace-nowrap"
+                className="!min-w-0 !min-h-6 h-6 px-2 rounded-lg bg-[#142536] hover:bg-[#1B354B] border border-[#24465E] text-slate-200 text-[9.5px] font-semibold cursor-pointer whitespace-nowrap"
               >
-                Qəbul Et
+                Cavab Yaz
               </button>
+              <OpHelp k="btn_ticket_reply" />
+            </div>
+            <div className="inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                data-testid={`operator-ticket-call-btn-${ticket.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStartSipCall({
+                    ticket,
+                    peerName: ticket.requesterName,
+                    peerRole: ticket.requesterRole,
+                    maskedPhone: ticket.contactPhone,
+                  });
+                }}
+                className="!min-w-0 !min-h-6 h-6 px-2 rounded-lg bg-[#0E2B33] hover:bg-[#14404C] border border-[#14B8A6]/60 text-[#2DD4BF] text-[9.5px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <PhoneCall className="w-2.5 h-2.5" /> Zəng Et
+              </button>
+              <OpHelp k="btn_ticket_call" />
+            </div>
+            {(ticket.status === 'open' || ticket.status === 'pending') && (
+              <div className="inline-flex items-center gap-0.5">
+                <button
+                  type="button"
+                  data-testid={`operator-ticket-accept-btn-${ticket.id}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleAcceptTicket(ticket);
+                  }}
+                  className="!min-w-0 !min-h-6 h-6 px-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-slate-950 text-[9.5px] font-black cursor-pointer whitespace-nowrap"
+                >
+                  Qəbul Et
+                </button>
+                <OpHelp k="btn_ticket_accept" />
+              </div>
             )}
           </div>
         </div>
@@ -991,9 +1049,12 @@ export function OperatorDispatchPortalView({
             <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#10B981] border-2 border-[#0E1A26]" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-[11.5px] font-extrabold text-white truncate">
-              Aktiv Dəstək &amp; Rabitə Pəncərəsi
-            </h2>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h2 className="text-[11.5px] font-extrabold text-white truncate">
+                Aktiv Dəstək &amp; Rabitə Pəncərəsi
+              </h2>
+              <OpHelp k="section_chat" />
+            </div>
             {activeTicket ? (
               <div className="flex items-center gap-2 text-[9.5px] text-slate-400 truncate">
                 <span className="text-[#2DD4BF] font-bold truncate">
@@ -1012,76 +1073,85 @@ export function OperatorDispatchPortalView({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            data-testid="operator-chat-sip-call-btn"
-            onClick={() => {
-              if (activeCall) {
-                handleEndSipCall();
-              } else if (activeTicket) {
-                handleStartSipCall({
-                  ticket: activeTicket,
-                  peerName: activeTicket.requesterName,
-                  peerRole: activeTicket.requesterRole,
-                  maskedPhone: activeTicket.contactPhone,
-                });
-              } else {
-                setActiveNav('sip_calls');
-              }
-            }}
-            className={`!min-w-0 h-7 px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-              activeCall
-                ? 'bg-[#EF4444]/20 border-[#EF4444] text-rose-200'
-                : 'bg-[#0E2B33] hover:bg-[#14404C] border-[#14B8A6]/70 text-[#2DD4BF]'
-            }`}
-          >
-            {activeCall ? <PhoneOff className="w-3 h-3" /> : <PhoneCall className="w-3 h-3" />}
-            <span>{activeCall ? `Bitir (${formatDuration(callElapsedSec)})` : 'SIP Zəng Et'}</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="operator-chat-dispatch-btn"
-            onClick={() => {
-              if (openJobs.length > 0) {
-                setAssignJobId(openJobs[0].id);
-                setAssignWorkerUid(registeredWorkers[0]?.uid ?? '');
-                setActiveModal('assign_worker');
-              } else {
-                setDispatchOrderId(orders[0]?.id ?? '');
-                setActiveModal('dispatch_modal');
-              }
-            }}
-            className="!min-w-0 h-7 px-2.5 rounded-lg bg-[#142536] hover:bg-[#1B354B] border border-[#24465E] text-slate-200 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-          >
-            <ArrowRightLeft className="w-3 h-3 text-[#F59E0B]" />
-            <span>Dispetçerə Yönləndir</span>
-          </button>
-
-          {activeTicket && (
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="relative shrink-0">
             <button
               type="button"
-              data-testid="operator-ticket-resolve-btn"
+              data-testid="operator-chat-sip-call-btn"
               onClick={() => {
-                if (activeTicket.status === 'resolved') {
-                  reopenOperatorTicket({ ticketId: activeTicket.id, actorUid });
-                  onShowToast('Müraciət yenidən açıldı');
+                if (activeCall) {
+                  handleEndSipCall();
+                } else if (activeTicket) {
+                  handleStartSipCall({
+                    ticket: activeTicket,
+                    peerName: activeTicket.requesterName,
+                    peerRole: activeTicket.requesterRole,
+                    maskedPhone: activeTicket.contactPhone,
+                  });
                 } else {
-                  resolveOperatorTicket({ ticketId: activeTicket.id, actorUid });
-                  onShowToast('Problem həll edildi kimi bağlandı');
+                  setActiveNav('sip_calls');
                 }
-                bump();
               }}
               className={`!min-w-0 h-7 px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                activeTicket.status === 'resolved'
-                  ? 'bg-[#2A200E] border-[#F59E0B]/70 text-amber-200'
-                  : 'bg-[#0B2E26] hover:bg-[#103D33] border-[#10B981]/70 text-[#34D399]'
+                activeCall
+                  ? 'bg-[#EF4444]/20 border-[#EF4444] text-rose-200'
+                  : 'bg-[#0E2B33] hover:bg-[#14404C] border-[#14B8A6]/70 text-[#2DD4BF]'
               }`}
             >
-              <CheckCircle2 className="w-3 h-3" />
-              <span>{activeTicket.status === 'resolved' ? 'Yenidən Aç' : 'Problemi Həll Et'}</span>
+              {activeCall ? <PhoneOff className="w-3 h-3" /> : <PhoneCall className="w-3 h-3" />}
+              <span>{activeCall ? `Bitir (${formatDuration(callElapsedSec)})` : 'SIP Zəng Et'}</span>
             </button>
+            <OpHelp k="btn_sip_call" className="absolute -top-1.5 -right-1.5 z-10" />
+          </div>
+
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              data-testid="operator-chat-dispatch-btn"
+              onClick={() => {
+                if (openJobs.length > 0) {
+                  setAssignJobId(openJobs[0].id);
+                  setAssignWorkerUid(registeredWorkers[0]?.uid ?? '');
+                  setActiveModal('assign_worker');
+                } else {
+                  setDispatchOrderId(orders[0]?.id ?? '');
+                  setActiveModal('dispatch_modal');
+                }
+              }}
+              className="!min-w-0 h-7 px-2.5 rounded-lg bg-[#142536] hover:bg-[#1B354B] border border-[#24465E] text-slate-200 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <ArrowRightLeft className="w-3 h-3 text-[#F59E0B]" />
+              <span>Dispetçerə Yönləndir</span>
+            </button>
+            <OpHelp k="btn_chat_dispatch" className="absolute -top-1.5 -right-1.5 z-10" />
+          </div>
+
+          {activeTicket && (
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="operator-ticket-resolve-btn"
+                onClick={() => {
+                  if (activeTicket.status === 'resolved') {
+                    reopenOperatorTicket({ ticketId: activeTicket.id, actorUid });
+                    onShowToast('Müraciət yenidən açıldı');
+                  } else {
+                    resolveOperatorTicket({ ticketId: activeTicket.id, actorUid });
+                    onShowToast('Problem həll edildi kimi bağlandı');
+                  }
+                  bump();
+                }}
+                className={`!min-w-0 h-7 px-2.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                  activeTicket.status === 'resolved'
+                    ? 'bg-[#2A200E] border-[#F59E0B]/70 text-amber-200'
+                    : 'bg-[#0B2E26] hover:bg-[#103D33] border-[#10B981]/70 text-[#34D399]'
+                }`}
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{activeTicket.status === 'resolved' ? 'Yenidən Aç' : 'Problemi Həll Et'}</span>
+              </button>
+              <OpHelp k="btn_resolve_ticket" className="absolute -top-1.5 -right-1.5 z-10" />
+            </div>
           )}
         </div>
       </div>
@@ -1185,18 +1255,21 @@ export function OperatorDispatchPortalView({
           )}
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowTemplatesBar((v) => !v)}
-              className={`!min-w-0 h-9 px-2.5 rounded-xl border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
-                showTemplatesBar
-                  ? 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]'
-                  : 'bg-[#101E2B] border-[#1E3A4E] text-slate-300 hover:text-white'
-              }`}
-            >
-              <BookOpen className="w-3 h-3" />
-              <span className="hidden sm:inline">Hazır Cavablar</span>
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowTemplatesBar((v) => !v)}
+                className={`!min-w-0 h-9 px-2.5 rounded-xl border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
+                  showTemplatesBar
+                    ? 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]'
+                    : 'bg-[#101E2B] border-[#1E3A4E] text-slate-300 hover:text-white'
+                }`}
+              >
+                <BookOpen className="w-3 h-3" />
+                <span className="hidden sm:inline">Hazır Cavablar</span>
+              </button>
+              <OpHelp k="btn_quick_replies" className="absolute -top-1.5 -right-1.5 z-10" />
+            </div>
 
             <div className="flex-1 min-w-0 flex items-center gap-1 bg-[#08121B] border border-[#1E3A4E] rounded-xl px-2.5 h-9">
               <input
@@ -1214,24 +1287,30 @@ export function OperatorDispatchPortalView({
                 placeholder="Mesajınızı daxil edin..."
                 className="flex-1 min-w-0 h-7 bg-transparent text-[11.5px] text-slate-100 placeholder:text-slate-500 outline-none"
               />
-              <button
-                type="button"
-                onClick={() => handleFormatWrap('**')}
-                title="Qalın mətn"
-                aria-label="Qalın mətn"
-                className="!min-w-0 !min-h-6 w-6 h-6 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
-              >
-                <Bold className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleFormatWrap('*')}
-                title="Kursiv mətn"
-                aria-label="Kursiv mətn"
-                className="!min-w-0 !min-h-6 w-6 h-6 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
-              >
-                <Italic className="w-3 h-3" />
-              </button>
+              <div className="inline-flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleFormatWrap('**')}
+                  title="Qalın mətn"
+                  aria-label="Qalın mətn"
+                  className="!min-w-0 !min-h-6 w-6 h-6 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <Bold className="w-3 h-3" />
+                </button>
+                <OpHelp k="btn_format_bold" />
+              </div>
+              <div className="inline-flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleFormatWrap('*')}
+                  title="Kursiv mətn"
+                  aria-label="Kursiv mətn"
+                  className="!min-w-0 !min-h-6 w-6 h-6 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <Italic className="w-3 h-3" />
+                </button>
+                <OpHelp k="btn_format_italic" />
+              </div>
               <button
                 type="button"
                 onClick={() => setShowTemplatesBar((v) => !v)}
@@ -1243,15 +1322,18 @@ export function OperatorDispatchPortalView({
               </button>
             </div>
 
-            <button
-              type="button"
-              data-testid="staff-support-reply-btn"
-              onClick={handleSendChat}
-              className="!min-w-0 h-9 px-4 rounded-xl bg-[#10B981] hover:bg-[#059669] text-slate-950 text-[11.5px] font-black shadow-[0_0_14px_rgba(16,185,129,0.28)] cursor-pointer shrink-0 inline-flex items-center gap-1"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Göndər</span>
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="staff-support-reply-btn"
+                onClick={handleSendChat}
+                className="!min-w-0 h-9 px-4 rounded-xl bg-[#10B981] hover:bg-[#059669] text-slate-950 text-[11.5px] font-black shadow-[0_0_14px_rgba(16,185,129,0.28)] cursor-pointer shrink-0 inline-flex items-center gap-1"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Göndər</span>
+              </button>
+              <OpHelp k="btn_send_chat" className="absolute -top-1.5 -right-1.5 z-10" />
+            </div>
           </div>
         </div>
       )}
@@ -1366,7 +1448,8 @@ export function OperatorDispatchPortalView({
 
         {/* Profile Card */}
         <div className="hidden md:block px-2.5 pt-2.5 shrink-0">
-          <div className="rounded-xl bg-[#101E2B] border border-[#1B3548] p-2.5 flex items-center gap-2.5">
+          <div className="relative rounded-xl bg-[#101E2B] border border-[#1B3548] p-2.5 flex items-center gap-2.5">
+            <OpHelp k="sidebar_profile" className="absolute -top-1.5 -right-1.5 z-10" />
             <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#164E63] to-[#0F766E] border border-[#2DD4BF]/50 text-white text-xs font-black flex items-center justify-center shrink-0">
               {formatInitials(staffAccount.fullName)}
               <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#10B981] border-2 border-[#101E2B]" />
@@ -1402,39 +1485,41 @@ export function OperatorDispatchPortalView({
                 const Icon = item.icon;
                 const isActive = activeNav === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={item.testId}
-                    onClick={() => setActiveNav(item.id)}
-                    className={`!min-w-0 h-8 md:h-[31px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-left transition-all cursor-pointer border shrink-0 whitespace-nowrap ${
-                      isActive
-                        ? 'border-[#14B8A6] bg-[#0E2B33] text-[#2DD4BF] shadow-[0_0_12px_rgba(20,184,166,0.18)]'
-                        : 'border-transparent hover:bg-[#101E2B] text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 min-w-0">
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="text-[11px] font-semibold truncate">{item.label}</span>
-                    </span>
-                    {typeof item.badge === 'number' && (
-                      <span
-                        className={`px-1.5 py-0.2 rounded-full text-[9px] font-extrabold tabular-nums shrink-0 ${
-                          isActive
-                            ? 'bg-[#14B8A6]/25 text-[#5EEAD4]'
-                            : 'bg-[#152838] text-slate-300'
-                        }`}
-                      >
-                        {item.badge}
+                  <div key={item.id} className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={item.testId}
+                      onClick={() => setActiveNav(item.id)}
+                      className={`flex-1 !min-w-0 h-8 md:h-[30px] px-2 rounded-lg flex items-center justify-between gap-1.5 text-left transition-all cursor-pointer border whitespace-nowrap ${
+                        isActive
+                          ? 'border-[#14B8A6] bg-[#0E2B33] text-[#2DD4BF] shadow-[0_0_12px_rgba(20,184,166,0.18)]'
+                          : 'border-transparent hover:bg-[#101E2B] text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-[10.5px] font-semibold truncate">{item.label}</span>
                       </span>
-                    )}
-                  </button>
+                      {typeof item.badge === 'number' && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded-full text-[9px] font-extrabold tabular-nums shrink-0 ${
+                            isActive
+                              ? 'bg-[#14B8A6]/25 text-[#5EEAD4]'
+                              : 'bg-[#152838] text-slate-300'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                    <OpHelp k={item.helpKey} />
+                  </div>
                 );
               })}
           </div>
 
           {/* Group 2 Header */}
-          <p className="hidden md:block px-2 pt-2 text-[9px] font-extrabold tracking-[0.12em] text-slate-500 uppercase">
+          <p className="hidden md:block px-2 pt-1.5 text-[9px] font-extrabold tracking-[0.12em] text-slate-500 uppercase">
             SƏLAHİYYƏT MODULLARI (DƏSTƏK)
           </p>
           <div className="flex md:flex-col gap-1 shrink-0">
@@ -1444,27 +1529,29 @@ export function OperatorDispatchPortalView({
                 const Icon = item.icon;
                 const isActive = activeNav === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={item.testId}
-                    onClick={() => setActiveNav(item.id)}
-                    className={`!min-w-0 h-8 md:h-[29px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-left transition-all cursor-pointer border shrink-0 whitespace-nowrap ${
-                      isActive
-                        ? 'border-[#14B8A6] bg-[#0E2B33] text-[#2DD4BF] shadow-[0_0_12px_rgba(20,184,166,0.18)]'
-                        : 'border-transparent hover:bg-[#101E2B] text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 min-w-0">
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="text-[10.5px] font-semibold truncate">{item.label}</span>
-                    </span>
-                    {typeof item.badge === 'number' && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-[#152838] text-slate-300 text-[9px] font-bold tabular-nums shrink-0">
-                        {item.badge}
+                  <div key={item.id} className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={item.testId}
+                      onClick={() => setActiveNav(item.id)}
+                      className={`flex-1 !min-w-0 h-8 md:h-[28px] px-2 rounded-lg flex items-center justify-between gap-1.5 text-left transition-all cursor-pointer border whitespace-nowrap ${
+                        isActive
+                          ? 'border-[#14B8A6] bg-[#0E2B33] text-[#2DD4BF] shadow-[0_0_12px_rgba(20,184,166,0.18)]'
+                          : 'border-transparent hover:bg-[#101E2B] text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-[10.5px] font-semibold truncate">{item.label}</span>
                       </span>
-                    )}
-                  </button>
+                      {typeof item.badge === 'number' && (
+                        <span className="px-1.5 py-0.2 rounded-full bg-[#152838] text-slate-300 text-[9px] font-bold tabular-nums shrink-0">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                    <OpHelp k={item.helpKey} />
+                  </div>
                 );
               })}
           </div>
@@ -1472,30 +1559,36 @@ export function OperatorDispatchPortalView({
 
         {/* Bottom Pinned Items: Ayarlar & Profil + Çıxış */}
         <div className="hidden md:block px-2.5 py-2 border-t border-[#162939] space-y-1 shrink-0">
-          <button
-            type="button"
-            data-testid="staff-tab-profile"
-            onClick={() => setActiveNav('profile')}
-            className={`w-full !min-w-0 h-8 px-2.5 rounded-lg flex items-center gap-2 text-[11px] font-semibold cursor-pointer border transition-colors ${
-              activeNav === 'profile'
-                ? 'border-[#14B8A6] bg-[#0E2B33] text-[#2DD4BF]'
-                : 'border-transparent hover:bg-[#101E2B] text-slate-300 hover:text-white'
-            }`}
-          >
-            <Settings className="w-3.5 h-3.5 shrink-0" />
-            <span>Ayarlar &amp; Profil</span>
-          </button>
-
-          {onSignOut && !isPreviewMode && (
+          <div className="flex items-center gap-1">
             <button
               type="button"
-              data-testid="staff-portal-signout-btn"
-              onClick={onSignOut}
-              className="w-full !min-w-0 h-8 px-2.5 rounded-lg flex items-center gap-2 text-[11px] font-semibold border border-transparent hover:border-[#EF4444]/50 hover:bg-[#2A121B]/70 text-slate-300 hover:text-rose-200 cursor-pointer transition-colors"
+              data-testid="staff-tab-profile"
+              onClick={() => setActiveNav('profile')}
+              className={`flex-1 !min-w-0 h-8 px-2 rounded-lg flex items-center gap-2 text-[10.5px] font-semibold cursor-pointer border transition-colors ${
+                activeNav === 'profile'
+                  ? 'border-[#14B8A6] bg-[#0E2B33] text-[#2DD4BF]'
+                  : 'border-transparent hover:bg-[#101E2B] text-slate-300 hover:text-white'
+              }`}
             >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>Çıxış</span>
+              <Settings className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Ayarlar &amp; Profil</span>
             </button>
+            <OpHelp k="nav_profile" />
+          </div>
+
+          {onSignOut && !isPreviewMode && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                data-testid="staff-portal-signout-btn"
+                onClick={onSignOut}
+                className="flex-1 !min-w-0 h-8 px-2 rounded-lg flex items-center gap-2 text-[10.5px] font-semibold border border-transparent hover:border-[#EF4444]/50 hover:bg-[#2A121B]/70 text-slate-300 hover:text-rose-200 cursor-pointer transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span>Çıxış</span>
+              </button>
+              <OpHelp k="nav_signout" />
+            </div>
           )}
         </div>
       </aside>
@@ -1527,16 +1620,19 @@ export function OperatorDispatchPortalView({
           </div>
 
           {/* Center: Global Search Bar */}
-          <div className="relative flex-1 min-w-[200px] max-w-[360px]">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              data-testid="operator-global-search"
-              value={globalSearch}
-              onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder="Müraciət, zəng, bilet və ya problem axtar..."
-              className="w-full h-8 pl-8 pr-3 rounded-full bg-[#08121B] border border-[#1E3A4E] focus:border-[#14B8A6] text-[11px] text-slate-100 placeholder:text-slate-500 outline-none"
-            />
+          <div className="relative flex-1 min-w-[200px] max-w-[350px] flex items-center gap-1">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                data-testid="operator-global-search"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Müraciət, zəng, bilet və ya problem axtar..."
+                className="w-full h-8 pl-8 pr-3 rounded-full bg-[#08121B] border border-[#1E3A4E] focus:border-[#14B8A6] text-[11px] text-slate-100 placeholder:text-slate-500 outline-none"
+              />
+            </div>
+            <OpHelp k="header_search" />
           </div>
 
           {/* Right: Clock/Shift + Urgent Pill + Yenilə + SIP Status Pill */}
@@ -1546,50 +1642,59 @@ export function OperatorDispatchPortalView({
               <p className="text-[9px] text-slate-400">Növbə: {shiftLabel}</p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setOnlyUrgentDispatch(true);
-                setActiveNav('dispatch');
-              }}
-              className="!min-w-0 h-8 px-2.5 rounded-full bg-[#2A1519] hover:bg-[#3A1C21] border border-[#EF4444]/60 text-[#FCA5A5] text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer tabular-nums"
-            >
-              <AlertTriangle className="w-3 h-3 text-[#EF4444]" />
-              <span>Təcili: {urgentTotalCount}</span>
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyUrgentDispatch(true);
+                  setActiveNav('dispatch');
+                }}
+                className="!min-w-0 h-8 px-2.5 rounded-full bg-[#2A1519] hover:bg-[#3A1C21] border border-[#EF4444]/60 text-[#FCA5A5] text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer tabular-nums"
+              >
+                <AlertTriangle className="w-3 h-3 text-[#EF4444]" />
+                <span>Təcili: {urgentTotalCount}</span>
+              </button>
+              <OpHelp k="header_urgent" className="absolute -top-1.5 -right-1.5 z-10" />
+            </div>
 
-            <button
-              type="button"
-              data-testid="staff-portal-refresh-btn"
-              onClick={handleRefreshAll}
-              className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#101E2B] hover:bg-[#172C3D] border border-[#1E3A4E] text-slate-200 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>Yenilə</span>
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="staff-portal-refresh-btn"
+                onClick={handleRefreshAll}
+                className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#101E2B] hover:bg-[#172C3D] border border-[#1E3A4E] text-slate-200 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Yenilə</span>
+              </button>
+              <OpHelp k="header_refresh" className="absolute -top-1.5 -right-1.5 z-10" />
+            </div>
 
-            <button
-              type="button"
-              data-testid="operator-sip-status-pill"
-              onClick={() => {
-                setSipOnline((prev) => !prev);
-                onShowToast(
-                  sipOnline ? 'SIP səsli zəng fasiləyə qoyuldu' : 'SIP səsli zəng aktivləşdirildi'
-                );
-              }}
-              className={`!min-w-0 h-8 px-2.5 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                sipOnline
-                  ? 'bg-[#0B2E26] border-[#10B981]/60 text-[#34D399]'
-                  : 'bg-[#2A200E] border-[#F59E0B]/60 text-amber-300'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  sipOnline ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="operator-sip-status-pill"
+                onClick={() => {
+                  setSipOnline((prev) => !prev);
+                  onShowToast(
+                    sipOnline ? 'SIP səsli zəng fasiləyə qoyuldu' : 'SIP səsli zəng aktivləşdirildi'
+                  );
+                }}
+                className={`!min-w-0 h-8 px-2.5 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  sipOnline
+                    ? 'bg-[#0B2E26] border-[#10B981]/60 text-[#34D399]'
+                    : 'bg-[#2A200E] border-[#F59E0B]/60 text-amber-300'
                 }`}
-              />
-              <span>Səsli Zəng: {sipOnline ? 'Aktiv' : 'Fasilə'}</span>
-            </button>
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    sipOnline ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+                  }`}
+                />
+                <span>Səsli Zəng: {sipOnline ? 'Aktiv' : 'Fasilə'}</span>
+              </button>
+              <OpHelp k="header_sip_status" className="absolute -top-1.5 -right-1.5 z-10" />
+            </div>
 
             {onSignOut && !isPreviewMode && (
               <button
@@ -1624,106 +1729,118 @@ export function OperatorDispatchPortalView({
           {/* ZONE 3: KPI METRIC STRIP (4 equal cards) */}
           {perms.viewOverviewKpis && (
             <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-              <button
-                type="button"
-                data-testid="operator-kpi-calls"
-                onClick={() => setActiveNav('sip_calls')}
-                className="rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#14B8A6]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold text-slate-300 truncate">
-                    Gələn Zənglər (SIP)
-                  </span>
-                  <span className="w-7 h-7 rounded-lg bg-[#0E2B33] border border-[#14B8A6]/40 text-[#2DD4BF] inline-flex items-center justify-center shrink-0">
-                    <Phone className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <p className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#2DD4BF] leading-none mt-1">
-                  {sipCalls.length}
-                </p>
-                <p className="text-[9.5px] text-slate-400 mt-1 truncate">
-                  Növbədə: {sipQueueCount} · Cavab: {sipAnswerRate}%
-                </p>
-              </button>
+              <div className="relative">
+                <OpHelp k="kpi_calls" className="absolute -top-1.5 -right-1.5 z-10" />
+                <button
+                  type="button"
+                  data-testid="operator-kpi-calls"
+                  onClick={() => setActiveNav('sip_calls')}
+                  className="w-full h-full rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#14B8A6]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-semibold text-slate-300 truncate">
+                      Gələn Zənglər (SIP)
+                    </span>
+                    <span className="w-7 h-7 rounded-lg bg-[#0E2B33] border border-[#14B8A6]/40 text-[#2DD4BF] inline-flex items-center justify-center shrink-0">
+                      <Phone className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <p className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#2DD4BF] leading-none mt-1">
+                    {sipCalls.length}
+                  </p>
+                  <p className="text-[9.5px] text-slate-400 mt-1 truncate">
+                    Növbədə: {sipQueueCount} · Cavab: {sipAnswerRate}%
+                  </p>
+                </button>
+              </div>
 
-              <button
-                type="button"
-                data-testid="operator-kpi-tickets"
-                onClick={() => setActiveNav('tickets')}
-                className="rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#F59E0B]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold text-slate-300 truncate">
-                    Gözləyən Müraciətlər
-                  </span>
-                  <span className="w-7 h-7 rounded-lg bg-[#2A200E] border border-[#F59E0B]/40 text-[#F59E0B] inline-flex items-center justify-center shrink-0">
-                    <Bell className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#F59E0B] leading-none">
-                    {pendingTickets.length}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#2A1519] border border-[#EF4444]/60 text-[#FCA5A5] text-[9px] font-bold tabular-nums">
-                    Təcili: {urgentTotalCount}
-                  </span>
-                </div>
-                <p className="text-[9.5px] text-slate-400 mt-1 truncate">
-                  Təcili: {urgentTotalCount} · Orta cavab: {avgResponseMin} dəq
-                </p>
-              </button>
+              <div className="relative">
+                <OpHelp k="kpi_tickets" className="absolute -top-1.5 -right-1.5 z-10" />
+                <button
+                  type="button"
+                  data-testid="operator-kpi-tickets"
+                  onClick={() => setActiveNav('tickets')}
+                  className="w-full h-full rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#F59E0B]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-semibold text-slate-300 truncate">
+                      Gözləyən Müraciətlər
+                    </span>
+                    <span className="w-7 h-7 rounded-lg bg-[#2A200E] border border-[#F59E0B]/40 text-[#F59E0B] inline-flex items-center justify-center shrink-0">
+                      <Bell className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#F59E0B] leading-none">
+                      {pendingTickets.length}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#2A1519] border border-[#EF4444]/60 text-[#FCA5A5] text-[9px] font-bold tabular-nums">
+                      Təcili: {urgentTotalCount}
+                    </span>
+                  </div>
+                  <p className="text-[9.5px] text-slate-400 mt-1 truncate">
+                    Təcili: {urgentTotalCount} · Orta cavab: {avgResponseMin} dəq
+                  </p>
+                </button>
+              </div>
 
-              <button
-                type="button"
-                data-testid="operator-kpi-orders"
-                onClick={() => setActiveNav('disputed_orders')}
-                className="rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#14B8A6]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold text-slate-300 truncate">
-                    İcra Olunan Problemlər
-                  </span>
-                  <span className="w-7 h-7 rounded-lg bg-[#0E2B33] border border-[#14B8A6]/40 text-[#2DD4BF] inline-flex items-center justify-center shrink-0">
-                    <Clock className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <p className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#2DD4BF] leading-none mt-1">
-                  {inProgressIssuesCount}
-                </p>
-                <p className="text-[9.5px] text-slate-400 mt-1 truncate">
-                  Aktiv həll edilən mübahisələr
-                </p>
-              </button>
+              <div className="relative">
+                <OpHelp k="kpi_orders" className="absolute -top-1.5 -right-1.5 z-10" />
+                <button
+                  type="button"
+                  data-testid="operator-kpi-orders"
+                  onClick={() => setActiveNav('disputed_orders')}
+                  className="w-full h-full rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#14B8A6]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-semibold text-slate-300 truncate">
+                      İcra Olunan Problemlər
+                    </span>
+                    <span className="w-7 h-7 rounded-lg bg-[#0E2B33] border border-[#14B8A6]/40 text-[#2DD4BF] inline-flex items-center justify-center shrink-0">
+                      <Clock className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <p className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#2DD4BF] leading-none mt-1">
+                    {inProgressIssuesCount}
+                  </p>
+                  <p className="text-[9.5px] text-slate-400 mt-1 truncate">
+                    Aktiv həll edilən mübahisələr
+                  </p>
+                </button>
+              </div>
 
-              <button
-                type="button"
-                data-testid="operator-kpi-completed"
-                onClick={() => {
-                  setTicketStatusFilter('resolved');
-                  setActiveNav('tickets');
-                }}
-                className="rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#10B981]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold text-slate-300 truncate">
-                    Həll Olunmuş (Bugün)
-                  </span>
-                  <span className="w-7 h-7 rounded-lg bg-[#0B2E26] border border-[#10B981]/40 text-[#10B981] inline-flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#10B981] leading-none">
-                    {completedCount}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#0B2E26] border border-[#10B981]/50 text-[#34D399] text-[9px] font-bold tabular-nums">
-                    {satisfactionPct}% məmnuniyyət
-                  </span>
-                </div>
-                <p className="text-[9.5px] text-slate-400 mt-1 truncate">
-                  {satisfactionPct}% Müsbət rəy · Tamamlanan
-                </p>
-              </button>
+              <div className="relative">
+                <OpHelp k="kpi_completed" className="absolute -top-1.5 -right-1.5 z-10" />
+                <button
+                  type="button"
+                  data-testid="operator-kpi-completed"
+                  onClick={() => {
+                    setTicketStatusFilter('resolved');
+                    setActiveNav('tickets');
+                  }}
+                  className="w-full h-full rounded-2xl bg-[#101E2B] border border-[#1B3548] hover:border-[#10B981]/70 px-3.5 py-2.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-semibold text-slate-300 truncate">
+                      Həll Olunmuş (Bugün)
+                    </span>
+                    <span className="w-7 h-7 rounded-lg bg-[#0B2E26] border border-[#10B981]/40 text-[#10B981] inline-flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-[26px] font-extrabold tracking-tight tabular-nums text-[#10B981] leading-none">
+                      {completedCount}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#0B2E26] border border-[#10B981]/50 text-[#34D399] text-[9px] font-bold tabular-nums">
+                      {satisfactionPct}% məmnuniyyət
+                    </span>
+                  </div>
+                  <p className="text-[9.5px] text-slate-400 mt-1 truncate">
+                    {satisfactionPct}% Müsbət rəy · Tamamlanan
+                  </p>
+                </button>
+              </div>
             </section>
           )}
 
@@ -1739,43 +1856,51 @@ export function OperatorDispatchPortalView({
                   {/* LEFT CARD: Canlı Dəstək & Problem Növbəsi */}
                   <div className="rounded-2xl bg-[#101E2B] border border-[#1B3548] flex flex-col overflow-hidden min-w-0 min-h-0">
                     <div className="px-3.5 py-2 border-b border-[#172C3D] bg-[#0E1A26] flex items-center justify-between gap-2 shrink-0">
-                      <h2 className="text-[12.5px] font-extrabold text-white truncate inline-flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
-                        <span>Canlı Dəstək &amp; Problem Növbəsi</span>
-                      </h2>
-                      <button
-                        type="button"
-                        data-testid="operator-new-ticket-btn"
-                        onClick={() => setActiveModal('new_ticket')}
-                        className="!min-w-0 h-6 px-2 rounded-lg bg-[#0E2B33] hover:bg-[#14404C] border border-[#14B8A6]/60 text-[#2DD4BF] text-[9.5px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-3 h-3" /> Yeni
-                      </button>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h2 className="text-[12.5px] font-extrabold text-white truncate inline-flex items-center gap-1.5">
+                          <MessageSquare className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                          <span>Canlı Dəstək &amp; Problem Növbəsi</span>
+                        </h2>
+                        <OpHelp k="section_queue" />
+                      </div>
+                      <div className="inline-flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-testid="operator-new-ticket-btn"
+                          onClick={() => setActiveModal('new_ticket')}
+                          className="!min-w-0 h-6 px-2 rounded-lg bg-[#0E2B33] hover:bg-[#14404C] border border-[#14B8A6]/60 text-[#2DD4BF] text-[9.5px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3 h-3" /> Yeni
+                        </button>
+                        <OpHelp k="btn_new_ticket" />
+                      </div>
                     </div>
 
-                    {/* 5 Filter Tabs */}
-                    <div className="px-2.5 py-1.5 border-b border-[#172C3D] flex items-center gap-1 overflow-x-auto wl-hide-scrollbar shrink-0">
+                    {/* 5 Filter Tabs (wrapped cleanly so all 5 + ? badges stay 100% visible) */}
+                    <div className="px-2.5 py-1.5 border-b border-[#172C3D] flex flex-wrap items-center gap-x-1.5 gap-y-1 shrink-0">
                       {(
                         [
-                          { id: 'all', label: `Hamısı (${tickets.length})` },
-                          { id: 'calls', label: `Zənglər (${callTickets.length})` },
-                          { id: 'chats', label: `Yazışmalar (${chatTickets.length})` },
-                          { id: 'workers', label: `Usta Sorğuları (${workerTickets.length})` },
-                          { id: 'billing', label: `Qaimə/Ödəniş (${billingTickets.length})` },
-                        ] as Array<{ id: QueueFilterTab; label: string }>
+                          { id: 'all', label: `Hamısı (${tickets.length})`, helpKey: 'filter_all' },
+                          { id: 'calls', label: `Zənglər (${callTickets.length})`, helpKey: 'filter_calls' },
+                          { id: 'chats', label: `Yazışmalar (${chatTickets.length})`, helpKey: 'filter_chats' },
+                          { id: 'workers', label: `Usta Sorğuları (${workerTickets.length})`, helpKey: 'filter_workers' },
+                          { id: 'billing', label: `Qaimə/Ödəniş (${billingTickets.length})`, helpKey: 'filter_billing' },
+                        ] as Array<{ id: QueueFilterTab; label: string; helpKey: OperatorHelpKey }>
                       ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setQueueFilter(tab.id)}
-                          className={`!min-w-0 h-6 px-2 rounded-full text-[9.5px] font-bold cursor-pointer whitespace-nowrap shrink-0 border transition-colors ${
-                            queueFilter === tab.id
-                              ? 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]'
-                              : 'bg-transparent border-[#1B3548] text-slate-400 hover:text-slate-200'
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
+                        <div key={tab.id} className="inline-flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setQueueFilter(tab.id)}
+                            className={`!min-w-0 h-5 px-2 rounded-full text-[9px] font-bold cursor-pointer whitespace-nowrap shrink-0 border transition-colors ${
+                              queueFilter === tab.id
+                                ? 'bg-[#0E2B33] border-[#14B8A6] text-[#2DD4BF]'
+                                : 'bg-transparent border-[#1B3548] text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                          <OpHelp k={tab.helpKey} />
+                        </div>
                       ))}
                     </div>
 
@@ -1800,16 +1925,19 @@ export function OperatorDispatchPortalView({
                 </div>
               )}
 
-              {/* ZONE 5: BOTTOM MANAGEMENT & COORDINATION STRIP (3 sub-columns) */}
+              {/* ZONE 5: REORGANIZED MANAGEMENT HIERARCHY & COORDINATION HUB (3 SYMMETRICAL PANELS) */}
               <section
                 data-testid="operator-quick-actions-dock"
-                className="rounded-2xl bg-[#101E2B] border border-[#1B3548] px-3.5 py-2.5 space-y-2 shrink-0"
+                className="rounded-2xl bg-[#101E2B] border border-[#1B3548] px-3 py-2.5 space-y-2 shrink-0"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[12px] font-extrabold text-white inline-flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5 text-[#14B8A6]" />
-                    <span>İdarə Heyəti Kooperasiyası &amp; Dispetçer Koordinasiyası</span>
-                  </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                  <div className="inline-flex items-center gap-1.5 min-w-0">
+                    <ShieldAlert className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" />
+                    <h2 className="text-[12px] font-extrabold text-white truncate">
+                      İdarə Heyəti Kooperasiyası &amp; Dispetçer Koordinasiyası
+                    </h2>
+                    <OpHelp k="section_coordination" />
+                  </div>
                   {latestUrgentBanner ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-[#2A1519] border border-[#EF4444]/60 text-[#FCA5A5] text-[9.5px] font-bold inline-flex items-center gap-1 max-w-full truncate">
                       <AlertTriangle className="w-3 h-3 text-[#EF4444] shrink-0" />
@@ -1822,32 +1950,64 @@ export function OperatorDispatchPortalView({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1.35fr)] gap-3 pt-0.5">
-                  {/* Sub-column 1: Team Presence */}
-                  <div className="space-y-1 min-w-0">
-                    <p className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
-                      Növbədəki Operatorlar &amp; Rəhbərlik
-                    </p>
-                    <div className="flex items-center gap-1.5 overflow-x-auto wl-hide-scrollbar">
-                      {shiftTeamMembers.map((member) => (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 items-stretch">
+                  {/* SUB-PANEL 1: İdarə Strukturu & Növbə Heyəti */}
+                  <div className="rounded-xl bg-[#0C1723] border border-[#193042] p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                    <div className="inline-flex items-center gap-1.5 min-w-0">
+                      <span className="text-[9.5px] font-extrabold text-[#2DD4BF] uppercase tracking-wider truncate">
+                        İdarə Strukturu &amp; Növbə Heyəti
+                      </span>
+                      <span className="px-1.5 py-0.2 rounded-full bg-[#0B2E26] border border-[#10B981]/45 text-[#34D399] text-[8.5px] font-bold tabular-nums shrink-0">
+                        {shiftActiveCount} aktiv
+                      </span>
+                      <OpHelp k="coord_hierarchy" />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {hierarchyLeaders.map((leader) => (
                         <button
-                          key={member.id}
+                          key={leader.id}
                           type="button"
                           onClick={() => setActiveModal('dispatchers_list')}
-                          className="!min-w-0 px-2 py-1 rounded-xl bg-[#0D1A26] hover:bg-[#13293A] border border-[#1B3548] flex items-center gap-1.5 cursor-pointer shrink-0"
+                          className="!min-w-0 h-8 px-2 rounded-lg bg-[#112030] hover:bg-[#172B40] border border-[#1E3B52] flex items-center gap-1.5 text-left cursor-pointer"
                         >
-                          <span className="relative w-6 h-6 rounded-full bg-[#153143] text-[#5EEAD4] text-[9px] font-black flex items-center justify-center shrink-0">
-                            {formatInitials(member.name)}
+                          <span className="relative w-5 h-5 rounded-full bg-[#2A200E] border border-[#F59E0B]/60 text-[#FCD34D] text-[8px] font-black flex items-center justify-center shrink-0">
+                            {leader.initials}
                             <span
-                              className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#0D1A26] ${member.color}`}
+                              className={`absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full border border-[#112030] ${leader.color}`}
                             />
                           </span>
-                          <span className="text-left leading-tight">
-                            <span className="block text-[9.5px] font-bold text-slate-100 whitespace-nowrap">
-                              {member.name.split(' ')[0]}
+                          <span className="min-w-0 leading-tight">
+                            <span className="block text-[9.5px] font-bold text-white truncate">
+                              {leader.name}
                             </span>
-                            <span className="block text-[8.5px] text-slate-400 whitespace-nowrap">
-                              {member.status}
+                            <span className="block text-[8px] text-amber-300/80 truncate">
+                              {leader.role} · {leader.status}
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                      {hierarchyOperators.map((op) => (
+                        <button
+                          key={op.id}
+                          type="button"
+                          onClick={() => setActiveModal('dispatchers_list')}
+                          className={`!min-w-0 h-8 px-2 rounded-lg bg-[#101E2B] hover:bg-[#16293B] border border-[#1B3548] flex items-center gap-1.5 text-left cursor-pointer ${
+                            hierarchyOperators.length === 1 ? 'col-span-2' : ''
+                          }`}
+                        >
+                          <span className="relative w-5 h-5 rounded-full bg-[#0E2B33] border border-[#14B8A6]/60 text-[#5EEAD4] text-[8px] font-black flex items-center justify-center shrink-0">
+                            {op.initials}
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full border border-[#101E2B] ${op.color}`}
+                            />
+                          </span>
+                          <span className="min-w-0 leading-tight">
+                            <span className="block text-[9.5px] font-bold text-slate-100 truncate">
+                              {op.name}
+                            </span>
+                            <span className="block text-[8px] text-[#5EEAD4]/80 truncate">
+                              {op.role} · {op.status}
                             </span>
                           </span>
                         </button>
@@ -1855,100 +2015,145 @@ export function OperatorDispatchPortalView({
                     </div>
                   </div>
 
-                  {/* Sub-column 2: Escalation Actions */}
-                  <div className="space-y-1 min-w-0">
-                    <p className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
-                      İdarə Heyətinə Eskalasiya (Təcili Problemlər)
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-testid="operator-escalate-shift-lead"
-                        onClick={() => handleEscalate('shift_lead')}
-                        className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#2A200E] hover:bg-[#382B13] border border-[#F59E0B]/60 text-[#FCD34D] text-[10px] font-bold cursor-pointer whitespace-nowrap"
-                      >
-                        Növbə Rəhbərinə Göndər
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="operator-escalate-coo"
-                        onClick={() => handleEscalate('coo_ops')}
-                        className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#2A1519] hover:bg-[#3B1E23] border border-[#EF4444]/60 text-[#FCA5A5] text-[10px] font-bold cursor-pointer whitespace-nowrap"
-                      >
-                        COO / Əməliyyat Rəhbərinə Eskalasiya
-                      </button>
-                      {perms.viewSystemTelemetryErrors && (
+                  {/* SUB-PANEL 2: İdarə Heyətinə Eskalasiya */}
+                  <div className="rounded-xl bg-[#0C1723] border border-[#193042] p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                    <div className="inline-flex items-center gap-1.5 min-w-0">
+                      <span className="text-[9.5px] font-extrabold text-[#FCD34D] uppercase tracking-wider truncate">
+                        İdarə Heyətinə Eskalasiya
+                      </span>
+                      <OpHelp k="coord_escalation" />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div className="relative">
                         <button
                           type="button"
-                          data-testid="staff-tab-telemetry"
-                          onClick={() => setActiveNav('telemetry')}
-                          className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#0E2B33] hover:bg-[#14404C] border border-[#14B8A6]/60 text-[#2DD4BF] text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                          data-testid="operator-escalate-shift-lead"
+                          onClick={() => handleEscalate('shift_lead')}
+                          className="w-full !min-w-0 h-8 px-2 rounded-lg bg-[#2A200E] hover:bg-[#382B13] border border-[#F59E0B]/60 text-[#FCD34D] text-[9.5px] font-bold cursor-pointer whitespace-nowrap truncate"
                         >
-                          Texniki Dəstəyə Bildir
+                          Növbə Rəhbərinə
                         </button>
+                        <OpHelp k="btn_escalate_shift" className="absolute -top-1.5 -right-1.5 z-10" />
+                      </div>
+
+                      <div className="relative">
+                        <button
+                          type="button"
+                          data-testid="operator-escalate-coo"
+                          onClick={() => handleEscalate('coo_ops')}
+                          className="w-full !min-w-0 h-8 px-2 rounded-lg bg-[#2A1519] hover:bg-[#3B1E23] border border-[#EF4444]/60 text-[#FCA5A5] text-[9.5px] font-bold cursor-pointer whitespace-nowrap truncate"
+                        >
+                          COO / Rəhbərliyə
+                        </button>
+                        <OpHelp k="btn_escalate_coo" className="absolute -top-1.5 -right-1.5 z-10" />
+                      </div>
+
+                      {perms.viewSystemTelemetryErrors && (
+                        <div className="relative col-span-2">
+                          <button
+                            type="button"
+                            data-testid="staff-tab-telemetry"
+                            onClick={() => setActiveNav('telemetry')}
+                            className="w-full !min-w-0 h-8 px-2.5 rounded-lg bg-[#0E2B33] hover:bg-[#14404C] border border-[#14B8A6]/60 text-[#2DD4BF] text-[10px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          >
+                            <Activity className="w-3.5 h-3.5 shrink-0" />
+                            <span>Texniki Dəstəyə Bildir</span>
+                          </button>
+                          <OpHelp k="btn_escalate_tech" className="absolute -top-1.5 -right-1.5 z-10" />
+                        </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Sub-column 3: Quick Operator Actions */}
-                  <div className="space-y-1 min-w-0">
-                    <p className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
-                      Sürətli Operator Əməliyyatları
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-testid="operator-action-dispatch"
-                        onClick={() => {
-                          setDispatchOrderId(orders[0]?.id ?? '');
-                          setActiveModal('dispatch_modal');
-                        }}
-                        className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                      >
-                        <Send className="w-3 h-3 text-[#2DD4BF]" />
-                        <span>Sifariş Yönləndir</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="operator-action-assign-worker"
-                        onClick={() => {
-                          setAssignJobId(openJobs[0]?.id ?? '');
-                          setAssignWorkerUid(registeredWorkers[0]?.uid ?? '');
-                          setActiveModal('assign_worker');
-                        }}
-                        className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                      >
-                        <UserPlus className="w-3 h-3 text-[#10B981]" />
-                        <span>Usta Təyin Et</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="operator-action-check-receipt"
-                        onClick={() => setActiveNav('receipt_issues')}
-                        className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[10px] font-bold cursor-pointer whitespace-nowrap"
-                      >
-                        Qaiməni Yoxla
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="operator-action-urgent"
-                        onClick={() => {
-                          setOnlyUrgentDispatch(true);
-                          setActiveNav('dispatch');
-                        }}
-                        className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#2A1519] hover:bg-[#3A1C21] border border-[#EF4444]/60 text-[#FCA5A5] text-[10px] font-bold cursor-pointer whitespace-nowrap tabular-nums"
-                      >
-                        Təcili Çağırışlar ({urgentTotalCount})
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="operator-action-dispatchers"
-                        onClick={() => setActiveModal('dispatchers_list')}
-                        className="!min-w-0 h-8 px-2.5 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                      >
-                        <Users className="w-3 h-3 text-[#F59E0B]" />
-                        <span>Dispetçer Qrupu</span>
-                      </button>
+                  {/* SUB-PANEL 3: Sürətli Dispetçer Əməliyyatları */}
+                  <div className="rounded-xl bg-[#0C1723] border border-[#193042] p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                    <div className="inline-flex items-center gap-1.5 min-w-0">
+                      <span className="text-[9.5px] font-extrabold text-slate-200 uppercase tracking-wider truncate">
+                        Sürətli Dispetçer Əməliyyatları
+                      </span>
+                      <OpHelp k="coord_quick_actions" />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <div className="relative">
+                          <button
+                            type="button"
+                            data-testid="operator-action-dispatch"
+                            onClick={() => {
+                              setDispatchOrderId(orders[0]?.id ?? '');
+                              setActiveModal('dispatch_modal');
+                            }}
+                            className="w-full !min-w-0 h-8 px-1.5 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[9px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap truncate"
+                          >
+                            <Send className="w-3 h-3 text-[#2DD4BF] shrink-0" />
+                            <span className="truncate">Sifariş</span>
+                          </button>
+                          <OpHelp k="btn_dispatch_order" className="absolute -top-1.5 -right-1.5 z-10" />
+                        </div>
+
+                        <div className="relative">
+                          <button
+                            type="button"
+                            data-testid="operator-action-assign-worker"
+                            onClick={() => {
+                              setAssignJobId(openJobs[0]?.id ?? '');
+                              setAssignWorkerUid(registeredWorkers[0]?.uid ?? '');
+                              setActiveModal('assign_worker');
+                            }}
+                            className="w-full !min-w-0 h-8 px-1.5 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[9px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap truncate"
+                          >
+                            <UserPlus className="w-3 h-3 text-[#10B981] shrink-0" />
+                            <span className="truncate">Usta Təyin Et</span>
+                          </button>
+                          <OpHelp k="btn_assign_worker" className="absolute -top-1.5 -right-1.5 z-10" />
+                        </div>
+
+                        <div className="relative">
+                          <button
+                            type="button"
+                            data-testid="operator-action-check-receipt"
+                            onClick={() => setActiveNav('receipt_issues')}
+                            className="w-full !min-w-0 h-8 px-1.5 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[9px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap truncate"
+                          >
+                            <FileWarning className="w-3 h-3 text-[#F59E0B] shrink-0" />
+                            <span className="truncate">Qaimə</span>
+                          </button>
+                          <OpHelp k="btn_check_receipt" className="absolute -top-1.5 -right-1.5 z-10" />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div className="relative">
+                          <button
+                            type="button"
+                            data-testid="operator-action-urgent"
+                            onClick={() => {
+                              setOnlyUrgentDispatch(true);
+                              setActiveNav('dispatch');
+                            }}
+                            className="w-full !min-w-0 h-8 px-2 rounded-lg bg-[#2A1519] hover:bg-[#3A1C21] border border-[#EF4444]/60 text-[#FCA5A5] text-[9.5px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap tabular-nums"
+                          >
+                            <AlertTriangle className="w-3 h-3 text-[#EF4444] shrink-0" />
+                            <span className="truncate">Təcili ({urgentTotalCount})</span>
+                          </button>
+                          <OpHelp k="btn_urgent_calls" className="absolute -top-1.5 -right-1.5 z-10" />
+                        </div>
+
+                        <div className="relative">
+                          <button
+                            type="button"
+                            data-testid="operator-action-dispatchers"
+                            onClick={() => setActiveModal('dispatchers_list')}
+                            className="w-full !min-w-0 h-8 px-2 rounded-lg bg-[#142536] hover:bg-[#1C364E] border border-[#24465E] text-slate-100 text-[9.5px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                          >
+                            <Users className="w-3 h-3 text-[#F59E0B] shrink-0" />
+                            <span className="truncate">Dispetçer Qrupu</span>
+                          </button>
+                          <OpHelp k="btn_dispatchers_group" className="absolute -top-1.5 -right-1.5 z-10" />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1992,7 +2197,8 @@ export function OperatorDispatchPortalView({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <PhoneCall className="w-4 h-4 text-[#14B8A6]" />
-                  Zənglər &amp; SIP Telefon Mərkəzi ({sipCalls.length} zəng)
+                  <span>Zənglər &amp; SIP Telefon Mərkəzi ({sipCalls.length} zəng)</span>
+                  <OpHelp k="sub_sip_calls" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2092,8 +2298,11 @@ export function OperatorDispatchPortalView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <Truck className="w-4 h-4 text-[#14B8A6]" />
-                  Sifarişlər &amp; Dispetçer Nəzarəti ({filteredDispatchJobs.length} elan ·{' '}
-                  {filteredCallouts.length} çağırış · {orders.length} sifariş)
+                  <span>
+                    Sifarişlər &amp; Dispetçer Nəzarəti ({filteredDispatchJobs.length} elan ·{' '}
+                    {filteredCallouts.length} çağırış · {orders.length} sifariş)
+                  </span>
+                  <OpHelp k="sub_dispatch" />
                 </h2>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -2256,7 +2465,8 @@ export function OperatorDispatchPortalView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <Ticket className="w-4 h-4 text-[#F59E0B]" />
-                  Müraciətlər &amp; Biletlər ({queueFilteredTickets.length})
+                  <span>Müraciətlər &amp; Biletlər ({queueFilteredTickets.length})</span>
+                  <OpHelp k="sub_tickets" />
                 </h2>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -2328,7 +2538,10 @@ export function OperatorDispatchPortalView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <Wrench className="w-4 h-4 text-[#2DD4BF]" />
-                  Usta Problemləri ({workerTickets.length} müraciət · {registeredWorkers.length} usta)
+                  <span>
+                    Usta Problemləri ({workerTickets.length} müraciət · {registeredWorkers.length} usta)
+                  </span>
+                  <OpHelp k="sub_worker_issues" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2395,7 +2608,10 @@ export function OperatorDispatchPortalView({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <Headphones className="w-4 h-4 text-[#14B8A6]" />
-                  Müştəri Sorğuları ({customerTickets.length} müraciət · {suggestions.length} təklif)
+                  <span>
+                    Müştəri Sorğuları ({customerTickets.length} müraciət · {suggestions.length} təklif)
+                  </span>
+                  <OpHelp k="sub_customer_queries" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2427,7 +2643,8 @@ export function OperatorDispatchPortalView({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <FileWarning className="w-4 h-4 text-[#F59E0B]" />
-                  Sorunlu Qaimələr &amp; Ödəniş Sorğuları ({missingReceipts.length})
+                  <span>Sorunlu Qaimələr &amp; Ödəniş Sorğuları ({missingReceipts.length})</span>
+                  <OpHelp k="sub_receipt_issues" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2483,7 +2700,8 @@ export function OperatorDispatchPortalView({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <Scale className="w-4 h-4 text-[#F59E0B]" />
-                  Mübahisəli Sifarişlər &amp; Qərar Qeydiyyatı ({disputes.length})
+                  <span>Mübahisəli Sifarişlər &amp; Qərar Qeydiyyatı ({disputes.length})</span>
+                  <OpHelp k="sub_disputed_orders" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2571,7 +2789,8 @@ export function OperatorDispatchPortalView({
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[#14B8A6]" />
-                  Canlı Xəritə (Dispetçer Radarı)
+                  <span>Canlı Xəritə (Dispetçer Radarı)</span>
+                  <OpHelp k="sub_live_map" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2585,7 +2804,8 @@ export function OperatorDispatchPortalView({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <CheckSquare className="w-4 h-4 text-[#14B8A6]" />
-                  Gündəlik Tapşırıqlar ({openTasksCount} açıq)
+                  <span>Gündəlik Tapşırıqlar ({openTasksCount} açıq)</span>
+                  <OpHelp k="sub_daily_tasks" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2687,7 +2907,8 @@ export function OperatorDispatchPortalView({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-[#14B8A6]" />
-                  Şablonlar &amp; Sürətli Cavablar ({templates.length})
+                  <span>Şablonlar &amp; Sürətli Cavablar ({templates.length})</span>
+                  <OpHelp k="sub_templates" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
@@ -2791,7 +3012,10 @@ export function OperatorDispatchPortalView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-[#2DD4BF] inline-flex items-center gap-2">
                   <Activity className="w-4 h-4" />
-                  Texniki Dəstək &amp; Sistem Telemetriyası (Ping: {telemetry.pingMs} ms)
+                  <span>
+                    Texniki Dəstək &amp; Sistem Telemetriyası (Ping: {telemetry.pingMs} ms)
+                  </span>
+                  <OpHelp k="sub_telemetry" />
                 </h2>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -2925,7 +3149,8 @@ export function OperatorDispatchPortalView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-[#2DD4BF] inline-flex items-center gap-2">
                   <Sliders className="w-4 h-4" />
-                  Ayarlar, Profil &amp; Səlahiyyətlərim ({countEnabledPerms}/20)
+                  <span>Ayarlar, Profil &amp; Səlahiyyətlərim ({countEnabledPerms}/20)</span>
+                  <OpHelp k="sub_profile" />
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>

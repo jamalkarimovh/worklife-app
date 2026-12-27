@@ -111,8 +111,11 @@ describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)'
     expect(screen.getByTestId('operator-chat-sip-call-btn')).toBeInTheDocument();
     expect(screen.getByTestId('operator-chat-dispatch-btn')).toBeInTheDocument();
 
-    // Zone 5: Bottom Management & Coordination Strip (3 sub-columns)
+    // Zone 5: Reorganized 3-Panel Management Hierarchy & Coordination Hub
     expect(screen.getByTestId('operator-quick-actions-dock')).toBeInTheDocument();
+    expect(screen.getByText('İdarə Strukturu & Növbə Heyəti')).toBeInTheDocument();
+    expect(screen.getByText('İdarə Heyətinə Eskalasiya')).toBeInTheDocument();
+    expect(screen.getByText('Sürətli Dispetçer Əməliyyatları')).toBeInTheDocument();
     expect(screen.getByTestId('operator-escalate-shift-lead')).toBeInTheDocument();
     expect(screen.getByTestId('operator-escalate-coo')).toBeInTheDocument();
     expect(screen.getByTestId('staff-tab-telemetry')).toBeInTheDocument();
@@ -121,6 +124,24 @@ describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)'
     expect(screen.getByTestId('operator-action-check-receipt')).toBeInTheDocument();
     expect(screen.getByTestId('operator-action-urgent')).toBeInTheDocument();
     expect(screen.getByTestId('operator-action-dispatchers')).toBeInTheDocument();
+
+    // Amber ? help icons present across ALL 5 zones
+    expect(screen.getByTestId('operator-help-nav_panel')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-kpi_calls')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-section_queue')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-btn_sip_call')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-section_coordination')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-btn_escalate_shift')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-btn_dispatch_order')).toBeInTheDocument();
+
+    // Clicking ? opens compact Azerbaijani info popup without triggering sibling escalation
+    fireEvent.click(screen.getByTestId('operator-help-btn_escalate_shift'));
+    const helpModal = screen.getByTestId('operator-help-btn_escalate_shift-modal');
+    expect(helpModal).toHaveTextContent(/Nə iş görür/i);
+    expect(helpModal).toHaveTextContent(/İstifadə nümunəsi/i);
+    expect(loadOperatorEscalations()).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('operator-help-btn_escalate_shift-close-btn'));
+    expect(screen.queryByTestId('operator-help-btn_escalate_shift-modal')).not.toBeInTheDocument();
   });
 
   it('syncs live chat, SIP calls, escalations, daily tasks, templates, worker assignment, radar map & telemetry', () => {
