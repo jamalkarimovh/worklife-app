@@ -1,3 +1,4 @@
+import { sha256Hex } from './auditLedger.ts';
 import type { Coordinates, SubscriptionTierId } from './countryConfig.ts';
 import { storageGet, storageSet } from './storage.ts';
 export {
@@ -251,4 +252,32 @@ export function deterministicShortHash(input: string): string {
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(36);
+}
+
+/**
+ * Returns true if the stored credential is already a scoped SHA-256 digest.
+ */
+export function isHashedSecret(value: string | undefined): boolean {
+  return typeof value === 'string' && value.startsWith('sha256$') && value.length === 71;
+}
+
+/**
+ * Computes a deterministic, scope-salted SHA-256 digest for internal account credentials
+ * so plaintext passwords never need to live in client bundles or localStorage.
+ */
+export function hashScopedSecret(scope: string, secret: string): string {
+  const normalizedScope = scope.trim().toLowerCase();
+  const normalizedSecret = secret.trim();
+  return `sha256$${sha256Hex(`wl_sec_v1:${normalizedScope}:${normalizedSecret}`)}`;
+}
+
+/**
+ * Verifies a candidate secret against either a scoped SHA-256 digest or a legacy plaintext entry.
+ */
+export function verifyScopedSecret(scope: string, candidate: string, stored: string): boolean {
+  if (!stored) return false;
+  if (isHashedSecret(stored)) {
+    return hashScopedSecret(scope, candidate) === stored;
+  }
+  return candidate.trim() === stored.trim();
 }

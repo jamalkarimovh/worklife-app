@@ -430,7 +430,7 @@ export function SuperAdminManageAdminsView({
                   {sa.displayName} · <span className="font-mono text-amber-300">{sa.login}</span>
                 </p>
                 <p className="text-[10px] font-mono text-slate-400">
-                  Parol: {sa.password} · Status:{' '}
+                  Parol: •••••• (SHA-256) · Status:{' '}
                   <span
                     className={
                       sa.status === 'active'

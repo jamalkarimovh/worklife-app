@@ -657,6 +657,17 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
   });
 
   router.post('/', (req: Request, res: Response) => {
+    const expectedWriteToken = (process.env.WORKLIFE_SYNC_WRITE_TOKEN || '').trim();
+    if (expectedWriteToken) {
+      const suppliedToken = (req.header('X-WorkLife-Sync-Token') || '').trim();
+      if (!suppliedToken || suppliedToken !== expectedWriteToken) {
+        res.status(401).json({
+          error: 'UNAUTHORIZED_SYNC_WRITE',
+          message: 'Valid X-WorkLife-Sync-Token header is required.',
+        });
+        return;
+      }
+    }
     const startMs = performance.now();
     totalWrites += 1;
     const incoming = req.body?.keys;

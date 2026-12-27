@@ -71,7 +71,7 @@ export function AdminRoleAuthorizationPanel({
     initialSelected?.roleId ?? 'operator_dispatch_tech'
   );
   const [draftLogin, setDraftLogin] = useState(initialSelected?.login ?? '');
-  const [draftPassword, setDraftPassword] = useState(initialSelected?.password ?? '');
+  const [draftPassword, setDraftPassword] = useState('');
   const [draftShift, setDraftShift] = useState(initialSelected?.shiftLabel ?? '09:00–18:00');
   const [draftStatus, setDraftStatus] = useState<'active' | 'suspended'>(
     initialSelected?.status ?? 'active'
@@ -93,7 +93,7 @@ export function AdminRoleAuthorizationPanel({
     setDraftName(acct.fullName);
     setDraftRoleId(acct.roleId);
     setDraftLogin(acct.login);
-    setDraftPassword(acct.password);
+    setDraftPassword('');
     setDraftShift(acct.shiftLabel || STAFF_ROLE_TEMPLATES[acct.roleId].defaultShift);
     setDraftStatus(acct.status);
     setDraftPerms({ ...acct.permissions });
@@ -174,7 +174,7 @@ export function AdminRoleAuthorizationPanel({
     fullName: draftName || activeTemplate.defaultFullName,
     roleId: draftRoleId,
     login: draftLogin || activeTemplate.defaultLogin,
-    password: draftPassword || activeTemplate.defaultPassword,
+    password: draftPassword || activeTemplate.defaultPasswordHash,
     status: draftStatus,
     permissions: draftPerms,
     moduleOrder: draftModuleOrder,

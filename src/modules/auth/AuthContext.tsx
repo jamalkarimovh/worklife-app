@@ -14,6 +14,7 @@ import {
   maskPhoneNumber,
   recordAuditEvent,
   sanitizeText,
+  verifyScopedSecret,
   type IsolatedPrivateInfo,
   type PublicUserAccount,
 } from '../../core/security.ts';
@@ -604,7 +605,11 @@ export function AuthProvider({
         rawEmailInput
       );
 
-      // Dedicated Management Credentials: *admin* / admin1, *superadmin* / superadmin1, SubAdmins, and 8 Staff Roles
+      // Dedicated Management Credentials (verified via scoped SHA-256 digests — no plaintext secrets in bundle)
+      const MGMT_SECRET_DIGESTS: Record<string, string> = {
+        '*admin*': 'sha256$06a38d80a01163b98ad2c58730dc864befd9f531de0f9995a91b2ddfb0ac0a47',
+        '*superadmin*': 'sha256$19ece7ac2c418bac3eceb25eacfb23a86197b894eb0cf27fc2801c66e9180955',
+      };
       const matchedSubAdmin = loadAdminConfig().subAdmins.find(
         (sa) => sa.login === cleanIdentifier
       );
@@ -622,20 +627,19 @@ export function AuthProvider({
             error: `Bu admin hesabı ban edilib (${matchedSubAdmin.banDurationLabel || 'Məhdud'}): ${matchedSubAdmin.banReason || 'Super Admin qərarı'}`,
           };
         }
-        if ((password ?? '').trim() !== matchedSubAdmin.password) {
+        if (!verifyScopedSecret(matchedSubAdmin.login, password ?? '', matchedSubAdmin.password)) {
           return { ok: false, error: 'İdarə heyəti loqini və ya parol yanlışdır.' };
         }
         touchSubAdminLastLogin(matchedSubAdmin.id);
       } else if (cleanIdentifier === '*admin*' || cleanIdentifier === '*superadmin*') {
-        const expectedPwd = cleanIdentifier === '*superadmin*' ? 'superadmin1' : 'admin1';
-        if ((password ?? '').trim() !== expectedPwd) {
+        if (!verifyScopedSecret(cleanIdentifier, password ?? '', MGMT_SECRET_DIGESTS[cleanIdentifier])) {
           return { ok: false, error: 'İdarə heyəti loqini və ya parol yanlışdır.' };
         }
       } else if (matchedStaff) {
         if (matchedStaff.status === 'suspended') {
           return { ok: false, error: 'Bu vəzifə hesabı İdarə Heyəti tərəfindən dayandırılıb.' };
         }
-        if ((password ?? '').trim() !== matchedStaff.password) {
+        if (!verifyScopedSecret(matchedStaff.login, password ?? '', matchedStaff.password)) {
           return { ok: false, error: 'Vəzifə loqini və ya parol yanlışdır.' };
         }
         touchStaffLastLogin(matchedStaff.id);

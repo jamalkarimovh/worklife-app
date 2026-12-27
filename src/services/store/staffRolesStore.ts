@@ -1,4 +1,9 @@
-import { recordAuditEvent, sanitizeText } from '../../core/security.ts';
+import {
+  hashScopedSecret,
+  isHashedSecret,
+  recordAuditEvent,
+  sanitizeText,
+} from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import { loadAdminConfig, sendExecutiveLetter } from './adminStore.ts';
 import { notifyStateChange } from './eventBus.ts';
@@ -202,7 +207,7 @@ export interface StaffRoleTemplate {
   mergedFrom?: string;
   summary: string;
   defaultLogin: string;
-  defaultPassword: string;
+  defaultPasswordHash: string;
   defaultFullName: string;
   defaultShift: string;
   defaultPerms: Array<keyof StaffPermissionsMap>;
@@ -220,7 +225,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'Canlı çatlara cavab verir, sahədəki kuryer-usta marşrutlarını yönləndirir, server ms sürətini və texniki baxım rejimini izləyir.',
     defaultLogin: '*operator1*',
-    defaultPassword: 'oper123',
+    defaultPasswordHash: 'sha256$3255d432bf9763eacfbaf15c4b02ca3256e52ccfd2511df7a121b914545489dd',
     defaultFullName: 'Rəşad Əməliyyat (Operator)',
     defaultShift: '09:00–18:00',
     defaultPerms: [
@@ -244,7 +249,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'Usta, kuryer və şirkətlərin sənəd/VÖEN verifikasiyasını aparır ("Təsdiqli ✓"), yeni market və obyektləri qoşur.',
     defaultLogin: '*partner1*',
-    defaultPassword: 'part123',
+    defaultPasswordHash: 'sha256$59b087e5e7efa7c09ce8699506b850f997309aff85ae18ef4e981089fb863b64',
     defaultFullName: 'Aygün Tərəfdaşlıq (KYC)',
     defaultShift: '09:00–18:00',
     defaultPerms: [
@@ -265,7 +270,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'Şəhər/peşə statistikasını analiz edir, hədəfli kampaniya bildirişləri göndərir və PDF analitik hesabatlar ixrac edir.',
     defaultLogin: '*marketinq1*',
-    defaultPassword: 'mkt123',
+    defaultPasswordHash: 'sha256$290ef2fe67e596cb578d7a75345c1eaa724a9e4e43c2bd16b3d3a9a4b003e5d0',
     defaultFullName: 'Nərmin Marketinq',
     defaultShift: '10:00–19:00',
     defaultPerms: [
@@ -285,7 +290,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'Şöbə əməkdaşlarının iş qrafikini, növbələrini, KPI icra göstəricilərini və yeni kadr sənədləşməsini izləyir.',
     defaultLogin: '*hr1*',
-    defaultPassword: 'hr123',
+    defaultPasswordHash: 'sha256$70ae40d84721a746a0fb721d9c23227790b47d37e9f3bf21a099e32ed2e5b11b',
     defaultFullName: 'Günel HR Menecer',
     defaultShift: '09:00–18:00',
     defaultPerms: [
@@ -305,7 +310,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'Bütün şöbələrin yekun performansını, ümumi maliyyə dövriyyəsini, risk xətalarını və audit qeydlərini oxuyur.',
     defaultLogin: '*direktor*',
-    defaultPassword: 'dir123',
+    defaultPasswordHash: 'sha256$a077609f22f9aae97300cddc7c0eba036e484c2346d51bc16b5d892cc3880a55',
     defaultFullName: 'Kamran Direktor',
     defaultShift: 'Tam Nəzarət',
     defaultPerms: [
@@ -329,7 +334,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'Bank köçürmələrini, cüzdan dövriyyəsini, göndərilmiş və çatışmayan qaimə/çekləri nəzarətdə saxlayır.',
     defaultLogin: '*maliyye1*',
-    defaultPassword: 'fin123',
+    defaultPasswordHash: 'sha256$2daae4600a1b66fcdadfbac6912cad2daa9aae36d1edf8fbd519d31de3864c1e',
     defaultFullName: 'Elçin Maliyyə',
     defaultShift: '09:00–18:00',
     defaultPerms: [
@@ -350,7 +355,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'Elan və rəylərdəki pozuntuları təmizləyir, qayda pozan istifadəçilərə xəbərdarlıq və müvəqqəti blok tətbiq edir.',
     defaultLogin: '*moderator1*',
-    defaultPassword: 'mod123',
+    defaultPasswordHash: 'sha256$3b9cd1f2398783c004bcb2bc4c13409ecaa2ed9dd394abcb0cae14fc445f7854',
     defaultFullName: 'Tural Moderator',
     defaultShift: '12:00–21:00',
     defaultPerms: [
@@ -370,7 +375,7 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     summary:
       'İş sahibi–usta–kuryer mübahisələrini, ləğv edilmiş işləri və aşağı reytinqli şikayətləri hüquqi qərarla bağlayır.',
     defaultLogin: '*huquq1*',
-    defaultPassword: 'law123',
+    defaultPasswordHash: 'sha256$bde06ce7143d736bb674bd6430852666982203f60ae3ad6be360d1b8a9df923c',
     defaultFullName: 'Fəridə Hüquq',
     defaultShift: '09:00–18:00',
     defaultPerms: [
@@ -484,7 +489,7 @@ function createSeedStaffAccounts(): StaffMemberAccount[] {
       fullName: tpl.defaultFullName,
       roleId,
       login: tpl.defaultLogin,
-      password: tpl.defaultPassword,
+      password: tpl.defaultPasswordHash,
       status: 'active',
       permissions: getDefaultPermissionsForRole(roleId),
       moduleOrder: getDefaultModuleOrderForRole(roleId),
@@ -508,12 +513,14 @@ function normalizeStaffAccount(raw: Partial<StaffMemberAccount>): StaffMemberAcc
     ? raw.moduleOrder.filter((id) => allModIds.includes(id))
     : getDefaultModuleOrderForRole(roleId);
   const dedupOrder = Array.from(new Set([...rawOrder, ...allModIds]));
-  return {
+    const normalizedLogin = sanitizeText(raw.login || STAFF_ROLE_TEMPLATES[roleId].defaultLogin, 60).toLowerCase();
+    const rawPwd = String(raw.password || STAFF_ROLE_TEMPLATES[roleId].defaultPasswordHash);
+    return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `stf_${roleId}`,
     fullName: sanitizeText(raw.fullName || STAFF_ROLE_TEMPLATES[roleId].defaultFullName, 80),
     roleId,
-    login: sanitizeText(raw.login || STAFF_ROLE_TEMPLATES[roleId].defaultLogin, 60).toLowerCase(),
-    password: String(raw.password || STAFF_ROLE_TEMPLATES[roleId].defaultPassword),
+    login: normalizedLogin,
+    password: isHashedSecret(rawPwd) ? rawPwd : hashScopedSecret(normalizedLogin, rawPwd),
     status: raw.status === 'suspended' ? 'suspended' : 'active',
     permissions: {
       ...defPerms,
@@ -572,7 +579,14 @@ export function upsertStaffAccount(
   const cleanName = sanitizeText(input.fullName, 80);
   const cleanLogin = sanitizeText(input.login, 60).toLowerCase();
   const cleanPwd = input.password.trim();
-  if (!cleanName || !cleanLogin || cleanPwd.length < 4) {
+  const current = loadStaffAccounts();
+  const existing = input.id ? current.find((s) => s.id === input.id) : undefined;
+  const resolvedPassword = cleanPwd
+    ? isHashedSecret(cleanPwd)
+      ? cleanPwd
+      : hashScopedSecret(cleanLogin, cleanPwd)
+    : existing?.password ?? '';
+  if (!cleanName || !cleanLogin || (!existing && cleanPwd.length < 4) || !resolvedPassword) {
     return { ok: false, error: 'Ad, loqin və ən azı 4 simvollu parol daxil edin.' };
   }
 
@@ -587,19 +601,17 @@ export function upsertStaffAccount(
     return { ok: false, error: 'Bu loqin Admin / Super Admin tərəfindən istifadə olunur.' };
   }
 
-  const current = loadStaffAccounts();
   const duplicate = current.find((s) => s.login === cleanLogin && s.id !== input.id);
   if (duplicate) {
     return { ok: false, error: `Bu loqin artıq "${duplicate.fullName}" üçün istifadə olunur.` };
   }
 
-  const existing = input.id ? current.find((s) => s.id === input.id) : undefined;
   const record = normalizeStaffAccount({
     id: existing?.id || `stf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     fullName: cleanName,
     roleId: input.roleId,
     login: cleanLogin,
-    password: cleanPwd,
+    password: resolvedPassword,
     status: input.status ?? existing?.status ?? 'active',
     permissions: input.permissions,
     moduleOrder: input.moduleOrder ?? existing?.moduleOrder ?? getDefaultModuleOrderForRole(input.roleId),

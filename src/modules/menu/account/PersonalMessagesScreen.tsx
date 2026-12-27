@@ -76,11 +76,14 @@ export function PersonalMessagesScreen({ onBack, onShowToast }: PersonalMessages
   const activeThread =
     threads.find((th) => th.id === selectedThreadId) ?? threads[0] ?? null;
 
+  const activeThreadId = activeThread?.id ?? null;
+  const activeThreadMsgCount = activeThread?.messages.length ?? 0;
+
   useEffect(() => {
-    if (activeThread && account?.uid && !showNewComposer) {
-      markPersonalThreadRead(activeThread.id, account.uid);
+    if (activeThreadId && account?.uid && !showNewComposer) {
+      markPersonalThreadRead(activeThreadId, account.uid);
     }
-  }, [activeThread?.id, activeThread?.messages.length, account?.uid, showNewComposer]);
+  }, [activeThreadId, activeThreadMsgCount, account?.uid, showNewComposer]);
 
   const userMatches = useMemo(() => {
     if (!showNewComposer) return [];

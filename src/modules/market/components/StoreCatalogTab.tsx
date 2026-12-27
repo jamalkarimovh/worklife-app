@@ -101,9 +101,10 @@ export function StoreCatalogTab({
 
   const auth = useOptionalAuth();
   const currentUid = auth?.account?.uid ?? '';
+  const ordersRevision = orders.length;
   const personalThreads = useMemo(
-    () => (currentUid ? loadPersonalMessageThreadsForUser(currentUid) : []),
-    [currentUid, orders]
+    () => (currentUid && ordersRevision >= 0 ? loadPersonalMessageThreadsForUser(currentUid) : []),
+    [currentUid, ordersRevision]
   );
 
   const dismissStoreCard = (storeId: string) => {

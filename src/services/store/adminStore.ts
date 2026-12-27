@@ -1,4 +1,9 @@
-import { recordAuditEvent, sanitizeText } from '../../core/security.ts';
+import {
+  hashScopedSecret,
+  isHashedSecret,
+  recordAuditEvent,
+  sanitizeText,
+} from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import {
   CHAT_THREADS_KEY,
@@ -663,7 +668,7 @@ export function createSubAdminAccount(params: {
   const created: SubAdminAccount = {
     id: `subadm_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
     login: cleanLogin,
-    password: cleanPassword,
+    password: isHashedSecret(cleanPassword) ? cleanPassword : hashScopedSecret(cleanLogin, cleanPassword),
     displayName: cleanName,
     status: 'active',
     permissions: {

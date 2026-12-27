@@ -16,7 +16,7 @@ import {
 } from '../src/core/azTaxEngine.ts';
 import { COUNTRIES, DEFAULT_FEATURE_FLAGS } from '../src/core/countryConfig.ts';
 import { getActivePolicy } from '../src/core/policyEngine.ts';
-import { escapeHtml } from '../src/core/security.ts';
+import { escapeHtml, maskPhoneNumber, recordAuditEvent } from '../src/core/security.ts';
 import { createAiRouter } from './routes/aiRoutes.ts';
 import { createBigEyeRouter } from './routes/bigeyeRoutes.ts';
 import { createRoutingRouter } from './routes/routingRoutes.ts';
@@ -35,12 +35,68 @@ export interface ApiAppOptions {
   syncStatePersistPath?: string | null;
 }
 
+const DEFAULT_ALLOWED_ORIGINS = new Set<string>([
+  'https://worklife-app.onrender.com',
+  'https://worklife.az',
+  'https://www.worklife.az',
+  'https://localhost',
+  'capacitor://localhost',
+]);
+
+function isAllowedCorsOrigin(origin: string): boolean {
+  if (DEFAULT_ALLOWED_ORIGINS.has(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  const extra = (process.env.WORKLIFE_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return extra.includes(origin);
+}
+
+const MAX_RATE_BUCKETS = 2000;
+const MAX_PROCESSED_SYNC_KEYS = 10_000;
+const MAX_DELETION_REQUESTS = 500;
+
 export function createApiApp(options: ApiAppOptions = {}) {
   const app = express();
   const maxRequests = options.rateLimitMaxRequests ?? 120;
   const windowMs = options.rateLimitWindowMs ?? 60_000;
   const buckets = new Map<string, RateBucket>();
+  const routeBuckets = new Map<string, RateBucket>();
+  const telemetryBuckets = new Map<string, RateBucket>();
   const processedSyncKeys = new Set<string>();
+  const accountDeletionRequests: Array<{ id: string; maskedPhone: string; createdAtIso: string }> = [];
+
+  const pruneRateMap = (map: Map<string, RateBucket>, now: number) => {
+    if (map.size <= MAX_RATE_BUCKETS) return;
+    for (const [k, v] of map) {
+      if (v.resetAtMs <= now) map.delete(k);
+    }
+    while (map.size > MAX_RATE_BUCKETS * 2) {
+      const oldest = map.keys().next().value;
+      if (oldest === undefined) break;
+      map.delete(oldest);
+    }
+  };
+
+  const checkBucket = (
+    map: Map<string, RateBucket>,
+    key: string,
+    limit: number,
+    now: number
+  ): { allowed: boolean; remaining: number } => {
+    pruneRateMap(map, now);
+    let bucket = map.get(key);
+    if (!bucket || bucket.resetAtMs <= now) {
+      bucket = { count: 0, resetAtMs: now + windowMs };
+      map.set(key, bucket);
+    }
+    bucket.count += 1;
+    return {
+      allowed: bucket.count <= limit,
+      remaining: Math.max(0, limit - bucket.count),
+    };
+  };
 
   interface ApiMetricSample {
     id: string;
@@ -61,11 +117,29 @@ export function createApiApp(options: ApiAppOptions = {}) {
 
   app.disable('x-powered-by');
 
-  // CORS for Capacitor Android APK (https://localhost / capacitor://localhost) and web clients
+  // Origin-allowlisted CORS for Capacitor Android APK and WorkLife web origins
   app.use('/api', (req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (originHeader) {
+      if (!isAllowedCorsOrigin(originHeader)) {
+        if (req.method === 'OPTIONS') {
+          res.status(403).end();
+          return;
+        }
+        next();
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Origin', originHeader);
+      res.setHeader('Vary', 'Origin');
+    } else {
+      // No Origin header (native APK / same-origin / direct API client)
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, X-WorkLife-Sync-Token, X-BigEye-Service-Token, X-BigEye-Role, X-BigEye-Actor, X-AI-Supervisor-Token'
+    );
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -77,16 +151,24 @@ export function createApiApp(options: ApiAppOptions = {}) {
   app.use('/api/v1/state', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '64kb' }));
 
-  // Hardened security headers
+  // Hardened security headers including CSP and HSTS (production)
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-XSS-Protection', '0');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self)');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://mt1.google.com https://tile.openstreetmap.org https://server.arcgisonline.com https:; connect-src 'self' https://worklife-app.onrender.com https://router.project-osrm.org https://routing.openstreetmap.de https://nominatim.openstreetmap.org; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    );
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
-  // Sliding-window rate limiter on /api/* (SSE stream & live telemetry excluded)
+  // Bounded sliding-window rate limiter on /api/* (dedicated limits for route & telemetry)
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     const startMs = performance.now();
     const contentLengthHeader = Number(req.headers['content-length'] || 0);
@@ -114,22 +196,26 @@ export function createApiApp(options: ApiAppOptions = {}) {
       }
     });
 
-    if (req.path === '/v1/state/stream' || req.path === '/v1/telemetry' || req.path === '/v1/route') {
+    if (req.path === '/v1/state/stream') {
       next();
       return;
     }
     const key = req.ip || 'unknown';
     const now = Date.now();
-    let bucket = buckets.get(key);
-    if (!bucket || bucket.resetAtMs <= now) {
-      bucket = { count: 0, resetAtMs: now + windowMs };
-      buckets.set(key, bucket);
-    }
-    bucket.count += 1;
-    res.setHeader('X-RateLimit-Limit', String(maxRequests));
-    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - bucket.count)));
+    const targetMap =
+      req.path === '/v1/route'
+        ? routeBuckets
+        : req.path === '/v1/telemetry'
+          ? telemetryBuckets
+          : buckets;
+    const limit =
+      req.path === '/v1/route' ? 90 : req.path === '/v1/telemetry' ? 180 : maxRequests;
 
-    if (bucket.count > maxRequests) {
+    const { allowed, remaining } = checkBucket(targetMap, key, limit, now);
+    res.setHeader('X-RateLimit-Limit', String(limit));
+    res.setHeader('X-RateLimit-Remaining', String(remaining));
+
+    if (!allowed) {
       res.status(429).json({
         error: 'RATE_LIMIT_EXCEEDED',
         message: 'Too many requests, please retry shortly.',
@@ -254,6 +340,10 @@ export function createApiApp(options: ApiAppOptions = {}) {
       if (processedSyncKeys.has(key)) {
         deduplicated += 1;
       } else {
+        if (processedSyncKeys.size >= MAX_PROCESSED_SYNC_KEYS) {
+          const oldestKey = processedSyncKeys.values().next().value;
+          if (oldestKey !== undefined) processedSyncKeys.delete(oldestKey);
+        }
         processedSyncKeys.add(key);
         accepted += 1;
       }
@@ -290,14 +380,42 @@ export function createApiApp(options: ApiAppOptions = {}) {
     });
   });
 
-  app.get('/account-deletion', (req, res) => {
-    const submitted = typeof req.query.phone === 'string' ? escapeHtml(req.query.phone) : '';
+  const renderAccountDeletionPage = (rawPhone: string, res: Response) => {
+    const safeDisplay = escapeHtml(rawPhone);
+    if (rawPhone.trim()) {
+      const masked = maskPhoneNumber(rawPhone.trim());
+      const reqId = `del_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      accountDeletionRequests.unshift({
+        id: reqId,
+        maskedPhone: masked,
+        createdAtIso: new Date().toISOString(),
+      });
+      if (accountDeletionRequests.length > MAX_DELETION_REQUESTS) {
+        accountDeletionRequests.length = MAX_DELETION_REQUESTS;
+      }
+      recordAuditEvent({
+        actorUid: 'web_deletion_form',
+        action: 'ACCOUNT_DELETED',
+        targetId: reqId,
+        summary: `Veb hesab silmə sorğusu qeydə alındı: ${masked}`,
+      });
+    }
     res
       .status(200)
       .type('html')
       .send(
-        `<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WorkLife — Hesab Silmə</title></head><body style="font-family:sans-serif;max-width:560px;margin:2rem auto;padding:1rem;"><h1>WorkLife Hesab və Məlumat Silinməsi</h1><p>Tətbiq daxilində: <strong>Hesab → Gizlilik → Hesabı sil</strong>. Veb müraciət üçün telefon nömrənizi təsdiqləyin.</p>${submitted ? `<p style="color:#047857;font-weight:bold;">Sorğu qeydə alındı: ${submitted}</p>` : ''}<form method="GET" action="/account-deletion"><label>Telefon (+994): <input name="phone" required /></label> <button type="submit">Silmə sorğusu göndər</button></form></body></html>`
+        `<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WorkLife — Hesab Silmə</title></head><body style="font-family:sans-serif;max-width:560px;margin:2rem auto;padding:1rem;"><h1>WorkLife Hesab və Məlumat Silinməsi</h1><p>Tətbiq daxilində: <strong>Hesab → Gizlilik → Hesabı sil</strong>. Veb müraciət üçün telefon nömrənizi təsdiqləyin.</p>${safeDisplay ? `<p style="color:#047857;font-weight:bold;">Sorğu qeydə alındı: ${safeDisplay}</p>` : ''}<form method="POST" action="/account-deletion"><label>Telefon (+994): <input name="phone" required /></label> <button type="submit">Silmə sorğusu göndər</button></form></body></html>`
       );
+  };
+
+  app.get('/account-deletion', (req, res) => {
+    const submitted = typeof req.query.phone === 'string' ? req.query.phone : '';
+    renderAccountDeletionPage(submitted, res);
+  });
+
+  app.post('/account-deletion', express.urlencoded({ extended: false }), (req, res) => {
+    const submitted = typeof req.body?.phone === 'string' ? req.body.phone : '';
+    renderAccountDeletionPage(submitted, res);
   });
 
   // Reverse geocoding endpoint returning exact city/district/street address without raw coordinates

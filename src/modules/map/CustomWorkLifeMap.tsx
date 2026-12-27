@@ -1375,7 +1375,7 @@ export function CustomWorkLifeMap({
       })
       .sort((a, b) => a.roadKm - b.roadKm)
       .slice(0, 5);
-  }, [currentUid, isWorker, registeredMarketStores, userPos, workerApprovedMarketJobs]);
+  }, [isWorker, registeredMarketStores, userPos, workerApprovedMarketJobs]);
 
   const handleChangeMapViewMode = useCallback(
     (mode: 'google' | 'waze') => {
