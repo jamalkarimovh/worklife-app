@@ -203,10 +203,10 @@ export function acceptOperatorTicket(params: {
   const current = readPersistedTickets();
   const nowIso = new Date().toISOString();
   const timeLabel = nowTimeLabel();
-  const ackText = `${params.operatorName} müraciətinizi qəbul etdi. Dərhal yoxlayırıq.`;
+  const ackText = 'Müraciətiniz qəbul edildi, dərhal dispetçerlə əlaqə saxlayıb yoxlayırıq.';
 
   if (params.ticketId === 'tkt_live_support') {
-    appendSupportMessage('agent', `[${params.operatorName}] ${ackText}`);
+    appendSupportMessage('agent', ackText);
     const prev = current.find((t) => t.id === 'tkt_live_support');
     const updatedLive: OperatorSupportTicket = {
       ...(prev ?? buildLiveSupportTicket()),
@@ -269,7 +269,7 @@ export function replyToOperatorTicket(params: {
   const timeLabel = nowTimeLabel();
 
   if (params.ticketId === 'tkt_live_support') {
-    appendSupportMessage('agent', `[${params.operatorName}] ${cleanText}`);
+    appendSupportMessage('agent', cleanText);
     const prev = current.find((t) => t.id === 'tkt_live_support');
     const updatedLive: OperatorSupportTicket = {
       ...(prev ?? buildLiveSupportTicket()),
