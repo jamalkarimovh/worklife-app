@@ -71,7 +71,44 @@ export type OperatorHelpKey =
   | 'sub_daily_tasks'
   | 'sub_templates'
   | 'sub_telemetry'
-  | 'sub_profile';
+  | 'sub_profile'
+  // Scroll Controls
+  | 'btn_panel_scroll_up'
+  | 'btn_panel_scroll_down'
+  | 'btn_queue_scroll'
+  | 'btn_chat_scroll'
+  // Live Call & Composer Extras
+  | 'btn_call_mute'
+  | 'btn_call_end'
+  | 'btn_attach_template'
+  // Sub-Module Action Buttons
+  | 'btn_sip_dial'
+  | 'btn_dispatch_urgent_toggle'
+  | 'btn_callout_complete'
+  | 'btn_callout_delete'
+  | 'btn_escalation_resolve'
+  | 'btn_receipt_reissue'
+  | 'btn_dispute_save'
+  | 'btn_task_add'
+  | 'btn_task_toggle'
+  | 'btn_task_delete'
+  | 'btn_template_add'
+  | 'btn_template_insert'
+  | 'btn_template_delete'
+  | 'btn_tech_report_error'
+  | 'btn_tech_clear_errors'
+  | 'btn_tech_maint_toggle'
+  | 'btn_tech_error_resolve'
+  | 'btn_map_pin_close'
+  | 'btn_hierarchy_card'
+  // Modals & Modal Submit Buttons
+  | 'modal_new_ticket'
+  | 'btn_modal_create_ticket'
+  | 'modal_dispatch'
+  | 'btn_modal_dispatch_submit'
+  | 'modal_assign_worker'
+  | 'btn_modal_assign_submit'
+  | 'modal_dispatchers';
 
 const A = '#F59E0B';
 
@@ -582,6 +619,245 @@ export const OPERATOR_HELP_CATALOG: Record<OperatorHelpKey, AdminHelpModalConten
     badge: 'Alt Bölmə',
     accentHex: A,
     whatItDoes: 'Hesab məlumatlarını və RBAC üzrə açıq/bağlı olan bütün 20 vəzifə icazəsini göstərir.',
-    usageExample: 'Hər icazənin sağındakı sual işarəsini basaraq onun ətraflı təsvirini oxuya bilərsiniz.',
+    usageExample: 'Hər icazənin sol üstündəki ? işarəsini basaraq onun ətraflı təsvirini oxuya bilərsiniz.',
+  },
+
+  // SCROLL CONTROLS
+  btn_panel_scroll_up: {
+    title: 'Paneli Yuxarı Sürüşdür',
+    badge: 'Sürüşmə İdarəetməsi',
+    accentHex: A,
+    whatItDoes: 'Operator Panelinin əsas iş sahəsini yuxarıya — KPI kartları və başlıq hissəsinə doğru sürüşdürür.',
+    usageExample: 'Aşağıdakı koordinasiya blokundan tez yuxarı qayıtmaq üçün klikləyin (siçan təkəri də işləyir).',
+  },
+  btn_panel_scroll_down: {
+    title: 'Paneli Aşağı Sürüşdür',
+    badge: 'Sürüşmə İdarəetməsi',
+    accentHex: A,
+    whatItDoes: 'Operator Panelinin əsas iş sahəsini aşağıya — İdarə Heyəti və Dispetçer blokuna doğru sürüşdürür.',
+    usageExample: 'Müraciət sayı artdıqda aşağıdakı bölmələrə sürətli keçmək üçün klikləyin.',
+  },
+  btn_queue_scroll: {
+    title: 'Növbə Siyahısını Sürüşdür',
+    badge: 'Sürüşmə İdarəetməsi',
+    accentHex: A,
+    whatItDoes: 'Canlı Dəstək & Problem Növbəsi kartlarını yuxarı/aşağı və ya sağa/sola hərəkət etdirir.',
+    usageExample: 'Çoxsaylı müraciət olduqda ox düymələri və ya siçan təkəri ilə rahat baxın.',
+  },
+  btn_chat_scroll: {
+    title: 'Yazışma Sahəsini Sürüşdür',
+    badge: 'Sürüşmə İdarəetməsi',
+    accentHex: A,
+    whatItDoes: 'Aktiv Dəstək & Rabitə Pəncərəsindəki mesaj tarixçəsini yuxarı/aşağı və ya sağa/sola sürüşdürür.',
+    usageExample: 'Uzun söhbətlərdə köhnə mesajlara qayıtmaq üçün ox düymələri və ya siçan təkərini işlədin.',
+  },
+
+  // LIVE CALL & COMPOSER EXTRAS
+  btn_call_mute: {
+    title: 'Mikrofonu Səssiz Et / Aç',
+    badge: 'SIP Zəng',
+    accentHex: A,
+    whatItDoes: 'Aktiv səsli zəng zamanı mikrofonunuzu müvəqqəti söndürür və ya yenidən açır.',
+    usageExample: 'Dispetçerlə dəqiqləşdirmə apararkən qarşı tərəf eşitməsin deyə səssizə alın.',
+  },
+  btn_call_end: {
+    title: 'SIP Zəngi Bitir',
+    badge: 'SIP Zəng',
+    accentHex: A,
+    whatItDoes: 'Aktiv səsli SIP zəngi sonlandırır və zəng müddətini avtomatik tarixçəyə yazır.',
+    usageExample: 'Danışıq bitdikdən sonra basın; biletə sistem qeydi əlavə olunacaq.',
+  },
+  btn_attach_template: {
+    title: 'Şablon Əlavə Et',
+    badge: 'Çat Aləti',
+    accentHex: A,
+    whatItDoes: 'Hazır cavab şablonları zolağını açır və seçdiyiniz mətni yazı sahəsinə yerləşdirir.',
+    usageExample: 'Standart cavabı bir kliklə mesaja əlavə etmək üçün basın.',
+  },
+
+  // SUB-MODULE ACTION BUTTONS
+  btn_sip_dial: {
+    title: 'SIP Zəng Başlat',
+    badge: 'SIP Telefon',
+    accentHex: A,
+    whatItDoes: 'Daxil edilmiş ad və nömrə üzrə brauzerdən canlı SIP zəng başladır.',
+    usageExample: 'Nömrəni yazıb düyməni basın; aktiv zəng yuxarıda taymerlə görünəcək.',
+  },
+  btn_dispatch_urgent_toggle: {
+    title: 'Təcili Filtr Keçidi',
+    badge: 'Dispetçer',
+    accentHex: A,
+    whatItDoes: 'İş elanları siyahısını yalnız “Təcili” olanlar və ya hamısı arasında dəyişir.',
+    usageExample: 'Kritik çağırışları tez ayırmaq üçün aktivləşdirin.',
+  },
+  btn_callout_complete: {
+    title: 'Çağırışı Tamamla',
+    badge: 'Kuryer',
+    accentHex: A,
+    whatItDoes: 'Aktiv kuryer çağırışını saxlayır və tamamlanmış statusuna keçirir.',
+    usageExample: 'Kuryer bağlamanı təhvil verdikdən sonra klikləyin.',
+  },
+  btn_callout_delete: {
+    title: 'Çağırışı Sil',
+    badge: 'Kuryer',
+    accentHex: A,
+    whatItDoes: 'Səhv və ya ləğv olunmuş kuryer çağırışını siyahıdan silir.',
+    usageExample: 'Təkrarlanan və ya ləğv edilən çağırışı təmizləmək üçün istifadə edin.',
+  },
+  btn_escalation_resolve: {
+    title: 'Eskalasiyanı Həll Et',
+    badge: 'Nəzarət',
+    accentHex: A,
+    whatItDoes: 'Rəhbərliyə ötürülmüş aktiv eskalasiyanı həll edilmiş kimi bağlayır.',
+    usageExample: 'Növbə Rəhbəri və ya COO məsələni həll etdikdən sonra basın.',
+  },
+  btn_receipt_reissue: {
+    title: 'Qaiməni Yenidən Yarat',
+    badge: 'Qaimə',
+    accentHex: A,
+    whatItDoes: 'Çatışmayan və ya xətalı qaimə sənədini yenidən generasiya edib hesaba göndərir.',
+    usageExample: 'İstifadəçi qaiməni almadığını bildirdikdə bərpa etmək üçün klikləyin.',
+  },
+  btn_dispute_save: {
+    title: 'Mübahisə Qərarını Saxla',
+    badge: 'Arbitraj',
+    accentHex: A,
+    whatItDoes: 'Mübahisəli sifariş üzrə verilən rəsmi qərarı daimi qeydiyyata alır.',
+    usageExample: 'Hədəf №-sini, qərar növünü və qısa əsaslandırmanı yazıb saxlayın.',
+  },
+  btn_task_add: {
+    title: 'Tapşırıq Əlavə Et',
+    badge: 'Növbə',
+    accentHex: A,
+    whatItDoes: 'Gündəlik operator tapşırıqları siyahısına yeni bənd əlavə edir.',
+    usageExample: 'Növbə ərzində unutmaq istəmədiyiniz vacib yoxlamanı qeyd edin.',
+  },
+  btn_task_toggle: {
+    title: 'Tapşırığı Tamamla / Aç',
+    badge: 'Növbə',
+    accentHex: A,
+    whatItDoes: 'Tapşırığı icra edilmiş kimi işarələyir və ya yenidən açıq vəziyyətə qaytarır.',
+    usageExample: 'İşi bitirdikdən sonra üzərinə klikləyib işarələyin.',
+  },
+  btn_task_delete: {
+    title: 'Tapşırığı Sil',
+    badge: 'Növbə',
+    accentHex: A,
+    whatItDoes: 'Seçilmiş tapşırığı siyahıdan birdəfəlik silir.',
+    usageExample: 'Artıq lazım olmayan qeydi silmək üçün basın.',
+  },
+  btn_template_add: {
+    title: 'Yeni Şablon Yarat',
+    badge: 'Şablonlar',
+    accentHex: A,
+    whatItDoes: 'Yeni hazır cavab şablonunu başlıq, kateqoriya və mətnlə yaddaşda saxlayır.',
+    usageExample: 'Tez-tez yazdığınız cavabı bir dəfə yaradaraq bütün növbədə istifadə edin.',
+  },
+  btn_template_insert: {
+    title: 'Şablonu Çata Əlavə Et',
+    badge: 'Şablonlar',
+    accentHex: A,
+    whatItDoes: 'Şablon mətnini birbaşa Baş Panelin çat yazı sahəsinə köçürür.',
+    usageExample: 'Mətni seçib göndərməzdən əvvəl istədiyiniz kimi düzəliş edə bilərsiniz.',
+  },
+  btn_template_delete: {
+    title: 'Şablonu Sil',
+    badge: 'Şablonlar',
+    accentHex: A,
+    whatItDoes: 'İstifadə olunmayan hazır cavab şablonunu siyahıdan silir.',
+    usageExample: 'Köhnəlmiş cavab şablonunu çıxarmaq üçün basın.',
+  },
+  btn_tech_report_error: {
+    title: 'Texniki Xəta Bildir',
+    badge: 'Telemetriya',
+    accentHex: A,
+    whatItDoes: 'Texniki Dəstək eskalasiyası yaradır və problemi sistem xəta jurnalına yazır.',
+    usageExample: 'Xəritə, çat və ya sinxronizasiya problemi olduqda dərhal bildirin.',
+  },
+  btn_tech_clear_errors: {
+    title: 'Həll Edilmiş Xətaları Təmizlə',
+    badge: 'Telemetriya',
+    accentHex: A,
+    whatItDoes: 'Artıq həll olunmuş xəta qeydlərini siyahıdan təmizləyir.',
+    usageExample: 'Jurnalı səliqəli saxlamaq üçün həll edilmiş qeydləri təmizləyin.',
+  },
+  btn_tech_maint_toggle: {
+    title: 'Texniki Baxım Rejimi Keçidi',
+    badge: 'Telemetriya',
+    accentHex: A,
+    whatItDoes: 'İstifadəçilər üçün texniki baxım elan bannerini aktivləşdirir və ya söndürür.',
+    usageExample: 'Planlı yenilənmə zamanı xəbərdarlıq göstərmək üçün aktiv edin.',
+  },
+  btn_tech_error_resolve: {
+    title: 'Xətanı Həll Edilmiş Et',
+    badge: 'Telemetriya',
+    accentHex: A,
+    whatItDoes: 'Açıq sistem xətasını həll edilmiş kimi işarələyir.',
+    usageExample: 'Problem aradan qalxdıqdan sonra bu düymə ilə bağlayın.',
+  },
+  btn_map_pin_close: {
+    title: 'Xəritə Məlumatını Bağla',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'Seçilmiş radar nöqtəsinin alt məlumat kartını bağlayır.',
+    usageExample: 'Xəritəyə tam baxmaq üçün kartı gizlədin.',
+  },
+  btn_hierarchy_card: {
+    title: 'Növbə Heyəti Kartı',
+    badge: 'İdarə Strukturu',
+    accentHex: A,
+    whatItDoes: 'Rəhbərlik və ya operator heyəti üzvünün canlı statusunu göstərir.',
+    usageExample: 'Kliklədikdə bütün dispetçer və operatorların tam siyahısı açılır.',
+  },
+
+  // MODALS & MODAL SUBMIT BUTTONS
+  modal_new_ticket: {
+    title: 'Yeni Müraciət Pəncərəsi',
+    badge: 'Modal',
+    accentHex: A,
+    whatItDoes: 'İstifadəçi, usta, market və ya kuryerdən gələn yeni müraciəti sistemdə rəsmi bilet kimi açır.',
+    usageExample: 'Ad, rol, kateqoriya, kanal və mövzunu doldurub “Müraciəti Yarat” düyməsini basın.',
+  },
+  btn_modal_create_ticket: {
+    title: 'Müraciəti Yarat',
+    badge: 'Modal Düyməsi',
+    accentHex: A,
+    whatItDoes: 'Daxil etdiyiniz məlumatlarla yeni dəstək biletini yaradır və canlı növbəyə əlavə edir.',
+    usageExample: 'Yaradıldıqdan sonra bilet avtomatik sağ çat pəncərəsində açılır.',
+  },
+  modal_dispatch: {
+    title: 'Sifariş Yönləndirmə Pəncərəsi',
+    badge: 'Modal',
+    accentHex: A,
+    whatItDoes: 'Seçilmiş market material sifarişinin statusunu dəyişib növbəti mərhələyə yönləndirir.',
+    usageExample: 'Sifarişi və yeni statusu seçib təsdiqləyin.',
+  },
+  btn_modal_dispatch_submit: {
+    title: 'Sifarişi Yenilə & Yönləndir',
+    badge: 'Modal Düyməsi',
+    accentHex: A,
+    whatItDoes: 'Seçilmiş sifarişin yeni statusunu bütün cihazlarda dərhal sinxronlaşdırır.',
+    usageExample: 'Aktiv biletə yönləndirmə haqqında sistem qeydi də yazılır.',
+  },
+  modal_assign_worker: {
+    title: 'Usta Təyinatı Pəncərəsi',
+    badge: 'Modal',
+    accentHex: A,
+    whatItDoes: 'Açıq iş elanına qeydiyyatlı ustanı birbaşa təyin etmək üçün açılır.',
+    usageExample: 'Üst siyahıdan elanı, alt siyahıdan isə ustanı seçin.',
+  },
+  btn_modal_assign_submit: {
+    title: 'Ustanı Təyin Et & Sinxronlaşdır',
+    badge: 'Modal Düyməsi',
+    accentHex: A,
+    whatItDoes: 'Ustanı elana təsdiqləyir və həm işsahibi, həm usta ekranına dərhal göndərir.',
+    usageExample: 'Təcili hallarda elanı gözlətmədən icraya ötürün.',
+  },
+  modal_dispatchers: {
+    title: 'Bütün Dispetçerlər & Operatorlar',
+    badge: 'Modal',
+    accentHex: A,
+    whatItDoes: 'Sistemdə qeydiyyatlı olan bütün operator və dəstək heyətini növbə saatları ilə göstərir.',
+    usageExample: 'Aktiv həmkarların icra sayını və statusunu buradan izləyin.',
   },
 };

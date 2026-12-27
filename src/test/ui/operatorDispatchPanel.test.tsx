@@ -125,17 +125,39 @@ describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)'
     expect(screen.getByTestId('operator-action-urgent')).toBeInTheDocument();
     expect(screen.getByTestId('operator-action-dispatchers')).toBeInTheDocument();
 
-    // Amber ? help icons present across ALL 5 zones
+    // Standalone borderless white ? help icons present across ALL 5 zones
+    const shiftHelpBtn = screen.getByTestId('operator-help-btn_escalate_shift');
+    expect(shiftHelpBtn.className).toContain('border-0');
+    expect(shiftHelpBtn.className).toContain('bg-transparent');
     expect(screen.getByTestId('operator-help-nav_panel')).toBeInTheDocument();
     expect(screen.getByTestId('operator-help-kpi_calls')).toBeInTheDocument();
     expect(screen.getByTestId('operator-help-section_queue')).toBeInTheDocument();
     expect(screen.getByTestId('operator-help-btn_sip_call')).toBeInTheDocument();
     expect(screen.getByTestId('operator-help-section_coordination')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-help-btn_escalate_shift')).toBeInTheDocument();
     expect(screen.getByTestId('operator-help-btn_dispatch_order')).toBeInTheDocument();
 
+    // Scroll controls exist for Main Panel (▲/▼), Left Queue (▲/▼/◄/►), and Right Chat (▲/▼/◄/►)
+    expect(screen.getByTestId('operator-panel-scroll-up')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-panel-scroll-down')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-queue-scroll-up')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-queue-scroll-down')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-queue-scroll-left')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-queue-scroll-right')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-chat-scroll-up')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-chat-scroll-down')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-chat-scroll-left')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-chat-scroll-right')).toBeInTheDocument();
+
+    // Triggering scroll buttons works cleanly without errors
+    fireEvent.click(screen.getByTestId('operator-panel-scroll-down'));
+    fireEvent.click(screen.getByTestId('operator-panel-scroll-up'));
+    fireEvent.click(screen.getByTestId('operator-queue-scroll-down'));
+    fireEvent.click(screen.getByTestId('operator-queue-scroll-right'));
+    fireEvent.click(screen.getByTestId('operator-chat-scroll-down'));
+    fireEvent.click(screen.getByTestId('operator-chat-scroll-right'));
+
     // Clicking ? opens compact Azerbaijani info popup without triggering sibling escalation
-    fireEvent.click(screen.getByTestId('operator-help-btn_escalate_shift'));
+    fireEvent.click(shiftHelpBtn);
     const helpModal = screen.getByTestId('operator-help-btn_escalate_shift-modal');
     expect(helpModal).toHaveTextContent(/Nə iş görür/i);
     expect(helpModal).toHaveTextContent(/İstifadə nümunəsi/i);
@@ -227,9 +249,11 @@ describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)'
     expect(loadOperatorEscalations()).toHaveLength(2);
     expect(loadExecutiveLetters().length).toBeGreaterThanOrEqual(2);
 
-    // 6. Assign worker to open job from quick actions dock
+    // 6. Assign worker to open job from quick actions dock (and verify top-left ? inside modal!)
     fireEvent.click(screen.getByTestId('operator-action-assign-worker'));
     expect(screen.getByTestId('operator-modal-assign-worker')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-modal_assign_worker')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-btn_modal_assign_submit')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('operator-assign-submit-btn'));
     const updatedJob = loadJobs()[0];
     expect(updatedJob.status).toBe('assigned');
@@ -242,8 +266,10 @@ describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)'
     // Close dispatchers modal via Escape backdrop click or close button
     fireEvent.click(screen.getByTestId('operator-modal-dispatchers'));
 
-    // 8. Daily Tasks CRUD
+    // 8. Daily Tasks CRUD (and verify top-left ? inside sub-module!)
     fireEvent.click(screen.getByTestId('operator-nav-daily_tasks'));
+    expect(screen.getByTestId('operator-help-sub_daily_tasks')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-help-btn_task_add')).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('operator-task-input'), {
       target: { value: 'Növbə sonu hesabatını yoxla' },
     });

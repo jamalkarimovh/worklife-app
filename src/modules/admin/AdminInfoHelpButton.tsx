@@ -18,7 +18,7 @@ interface AdminInfoHelpButtonProps {
   content: AdminHelpModalContent;
   testId?: string;
   size?: 'micro' | 'xs' | 'sm';
-  tone?: 'sky' | 'amber';
+  tone?: 'sky' | 'amber' | 'white';
   label?: string;
   className?: string;
 }
@@ -46,21 +46,26 @@ export function AdminInfoHelpButton({
   }, [open]);
 
   const isAmber = tone === 'amber';
-  const accent = content.accentHex || (isAmber ? '#F59E0B' : '#38BDF8');
-  const dimClass =
-    size === 'micro'
+  const isWhite = tone === 'white';
+  const isCompactModal = isAmber || isWhite;
+  const accent = content.accentHex || (isAmber ? '#F59E0B' : isWhite ? '#14B8A6' : '#38BDF8');
+  const dimClass = isWhite
+    ? 'w-[12px] h-[12px]'
+    : size === 'micro'
       ? 'w-[14px] h-[14px]'
       : size === 'xs'
         ? 'w-[18px] h-[18px]'
         : 'w-5 h-5';
   const iconClass = size === 'xs' ? 'w-3 h-3' : 'w-3.5 h-3.5';
-  const toneClass = isAmber
-    ? 'border-[#F59E0B]/85 bg-[#2A1C07]/95 hover:bg-[#F59E0B] text-[#FBBF24] hover:text-slate-950 shadow-[0_0_6px_rgba(245,158,11,0.28)]'
-    : 'border-sky-400/60 bg-slate-900/90 hover:bg-sky-500/25 text-sky-300 hover:text-white';
-  const modalBoxClass = isAmber
+  const toneClass = isWhite
+    ? 'border-0 bg-transparent p-0 text-white/95 hover:text-amber-200 hover:scale-125 shadow-none transition-transform'
+    : isAmber
+      ? 'border-[#F59E0B]/85 bg-[#2A1C07]/95 hover:bg-[#F59E0B] text-[#FBBF24] hover:text-slate-950 shadow-[0_0_6px_rgba(245,158,11,0.28)]'
+      : 'border-sky-400/60 bg-slate-900/90 hover:bg-sky-500/25 text-sky-300 hover:text-white';
+  const modalBoxClass = isCompactModal
     ? 'w-full max-w-sm rounded-2xl bg-[#101E2B] border-2 text-slate-100 shadow-2xl overflow-hidden'
     : 'w-full max-w-md rounded-2xl bg-[#0B1220] border-2 text-slate-100 shadow-2xl overflow-hidden';
-  const modalHeaderClass = isAmber
+  const modalHeaderClass = isCompactModal
     ? 'flex items-start justify-between gap-2 px-3.5 py-2.5 border-b border-[#1B3548] bg-[#0B1520]'
     : 'flex items-start justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-[#0E1729]';
 
@@ -170,10 +175,18 @@ export function AdminInfoHelpButton({
           e.preventDefault();
           setOpen(true);
         }}
-        className={`!min-w-0 !min-h-0 ${dimClass} rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 leading-none ${toneClass} ${className}`}
+        className={`!min-w-0 !min-h-0 ${dimClass} ${
+          isWhite ? 'rounded-none' : 'rounded-full border'
+        } inline-flex items-center justify-center cursor-pointer shrink-0 leading-none ${toneClass} ${className}`}
       >
-        {size === 'micro' ? (
-          <span className="text-[9px] font-black leading-none select-none">?</span>
+        {isWhite || size === 'micro' ? (
+          <span
+            className={`font-black leading-none select-none ${
+              isWhite ? 'text-[10px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]' : 'text-[9px]'
+            }`}
+          >
+            ?
+          </span>
         ) : (
           <HelpCircle className={iconClass} />
         )}
