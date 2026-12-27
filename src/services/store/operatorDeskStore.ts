@@ -820,3 +820,89 @@ export function deleteOperatorTemplate(templateId: string): OperatorQuickTemplat
   saveOperatorTemplates(next.length > 0 ? next : DEFAULT_OPERATOR_TEMPLATES);
   return loadOperatorTemplates();
 }
+
+// =========================================================================
+// OPERATOR PANEL PREFERENCES & 4 THEMES (worklife_operator_prefs_v1)
+// =========================================================================
+
+export const OPERATOR_PREFS_KEY = 'worklife_operator_prefs_v1';
+
+export type OperatorThemeId = 'deep-teal' | 'emerald-forest' | 'royal-violet' | 'daylight-slate';
+export type OperatorDensity = 'compact' | 'comfortable';
+
+export interface OperatorPanelPrefs {
+  themeId: OperatorThemeId;
+  density: OperatorDensity;
+  soundAlerts: boolean;
+  desktopNotifications: boolean;
+  sipAutoAnswer: boolean;
+  sipMicHighSensitivity: boolean;
+  autoAcceptQueue: boolean;
+  shiftNote: string;
+}
+
+export const DEFAULT_OPERATOR_PREFS: OperatorPanelPrefs = {
+  themeId: 'deep-teal',
+  density: 'compact',
+  soundAlerts: true,
+  desktopNotifications: true,
+  sipAutoAnswer: false,
+  sipMicHighSensitivity: true,
+  autoAcceptQueue: false,
+  shiftNote: '',
+};
+
+const VALID_THEMES = new Set<OperatorThemeId>([
+  'deep-teal',
+  'emerald-forest',
+  'royal-violet',
+  'daylight-slate',
+]);
+
+export function loadOperatorPrefs(): OperatorPanelPrefs {
+  const raw = storageGet<Partial<OperatorPanelPrefs> | null>(OPERATOR_PREFS_KEY, null);
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_OPERATOR_PREFS };
+  const themeId: OperatorThemeId =
+    raw.themeId && VALID_THEMES.has(raw.themeId) ? raw.themeId : DEFAULT_OPERATOR_PREFS.themeId;
+  const density: OperatorDensity = raw.density === 'comfortable' ? 'comfortable' : 'compact';
+  return {
+    themeId,
+    density,
+    soundAlerts: typeof raw.soundAlerts === 'boolean' ? raw.soundAlerts : true,
+    desktopNotifications:
+      typeof raw.desktopNotifications === 'boolean' ? raw.desktopNotifications : true,
+    sipAutoAnswer: typeof raw.sipAutoAnswer === 'boolean' ? raw.sipAutoAnswer : false,
+    sipMicHighSensitivity:
+      typeof raw.sipMicHighSensitivity === 'boolean' ? raw.sipMicHighSensitivity : true,
+    autoAcceptQueue: typeof raw.autoAcceptQueue === 'boolean' ? raw.autoAcceptQueue : false,
+    shiftNote: typeof raw.shiftNote === 'string' ? sanitizeText(raw.shiftNote, 240) : '',
+  };
+}
+
+export function saveOperatorPrefs(partial: Partial<OperatorPanelPrefs>): OperatorPanelPrefs {
+  const current = loadOperatorPrefs();
+  const next: OperatorPanelPrefs = {
+    ...current,
+    ...partial,
+    themeId:
+      partial.themeId && VALID_THEMES.has(partial.themeId) ? partial.themeId : current.themeId,
+    density:
+      partial.density === 'comfortable' || partial.density === 'compact'
+        ? partial.density
+        : current.density,
+    shiftNote:
+      typeof partial.shiftNote === 'string'
+        ? sanitizeText(partial.shiftNote, 240)
+        : current.shiftNote,
+  };
+  storageSet(OPERATOR_PREFS_KEY, next);
+  notifyStateChange();
+  return next;
+}
+
+export function resetOperatorPrefs(): OperatorPanelPrefs {
+  const next = { ...DEFAULT_OPERATOR_PREFS };
+  storageSet(OPERATOR_PREFS_KEY, next);
+  notifyStateChange();
+  return next;
+}

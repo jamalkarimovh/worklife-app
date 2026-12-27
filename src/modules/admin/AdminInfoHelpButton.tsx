@@ -176,7 +176,7 @@ export function AdminInfoHelpButton({
           setOpen(true);
         }}
         className={`!min-w-0 !min-h-0 ${dimClass} ${
-          isWhite ? 'rounded-none' : 'rounded-full border'
+          isWhite ? 'rounded-none wl-op-help-glyph' : 'rounded-full border'
         } inline-flex items-center justify-center cursor-pointer shrink-0 leading-none ${toneClass} ${className}`}
       >
         {isWhite || size === 'micro' ? (

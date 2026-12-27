@@ -108,7 +108,24 @@ export type OperatorHelpKey =
   | 'btn_modal_dispatch_submit'
   | 'modal_assign_worker'
   | 'btn_modal_assign_submit'
-  | 'modal_dispatchers';
+  | 'modal_dispatchers'
+  // Settings & Themes + Real Leaflet Map Controls
+  | 'settings_themes'
+  | 'settings_profile_shift'
+  | 'settings_workflow'
+  | 'settings_security'
+  | 'settings_permissions'
+  | 'btn_settings_save_shift'
+  | 'btn_settings_test_alert'
+  | 'btn_settings_reset'
+  | 'btn_map_zoom_in'
+  | 'btn_map_zoom_out'
+  | 'btn_map_recenter'
+  | 'btn_map_style'
+  | 'btn_map_filter_jobs'
+  | 'btn_map_filter_couriers'
+  | 'btn_map_filter_markets'
+  | 'btn_map_city_jump';
 
 const A = '#F59E0B';
 
@@ -859,5 +876,124 @@ export const OPERATOR_HELP_CATALOG: Record<OperatorHelpKey, AdminHelpModalConten
     accentHex: A,
     whatItDoes: 'Sistemdə qeydiyyatlı olan bütün operator və dəstək heyətini növbə saatları ilə göstərir.',
     usageExample: 'Aktiv həmkarların icra sayını və statusunu buradan izləyin.',
+  },
+
+  // SETTINGS & THEMES + REAL LEAFLET MAP CONTROLS
+  settings_themes: {
+    title: '4 Fərqli Rəng & Dizayn Teması',
+    badge: 'Görünüş',
+    accentHex: A,
+    whatItDoes:
+      'Operator Panelinin rəng palitrasını, kart səthlərini, kənar xətlərini, künclərin yuvarlaqlığını və sürüşmə çubuqlarını canlı dəyişir.',
+    usageExample: 'Dərin Dəniz, Zümrüd Nordik, Kral Obsidyan və ya İlıq Gündüz mövzularından birini seçin — seçim yadda saxlanılır.',
+  },
+  settings_profile_shift: {
+    title: 'Profil & Növbə Tənzimləmələri',
+    badge: 'Hesab',
+    accentHex: A,
+    whatItDoes:
+      'Operatorun hesab məlumatlarını, icra sayını, iş növbəsi saatlarını və növbə daxili qeydini redaktə edib yadda saxlamağa imkan verir.',
+    usageExample: 'Növbə vaxtı dəyişdikdə (məs: 10:00–19:00) yeni saatı yazıb “Yadda Saxla” düyməsini basın.',
+  },
+  settings_workflow: {
+    title: 'SIP Telefon, Bildiriş & İş Axını Ayarları',
+    badge: 'Ayarlar',
+    accentHex: A,
+    whatItDoes:
+      'Səsli bildirişlər, masaüstü xəbərdarlıqlar, SIP avtomatik cavab, mikrofon həssaslığı və növbənin avto-qəbul rejimini tənzimləyir.',
+    usageExample: 'Zənglərin səsli siqnalını yoxlamaq üçün “Test Bildirişi Göndər” düyməsini basın.',
+  },
+  settings_security: {
+    title: 'Təhlükəsizlik & Sessiya İdarəetməsi',
+    badge: 'Təhlükəsizlik',
+    accentHex: A,
+    whatItDoes:
+      'Bulud sinxronizasiyasını yeniləmək, bütün operator görünüş ayarlarını standarta qaytarmaq və sessiyadan təhlükəsiz çıxmaq üçündür.',
+    usageExample: 'Növbəni bitirərkən əvvəlcə sinxronlaşdırın, sonra “Təhlükəsiz Çıxış” edin.',
+  },
+  settings_permissions: {
+    title: 'Vəzifə Səlahiyyətlərim (RBAC)',
+    badge: 'İcazələr',
+    accentHex: A,
+    whatItDoes:
+      'Admin və ya Super Admin tərəfindən bu operator hesabına verilmiş 20 icazənin hansının açıq və ya bağlı olduğunu göstərir.',
+    usageExample: 'Əlavə bölmə lazım olduqda Super Adminə müraciət edib müvafiq icazəni açdırın.',
+  },
+  btn_settings_save_shift: {
+    title: 'Növbə & Qeydi Yadda Saxla',
+    badge: 'Düymə',
+    accentHex: A,
+    whatItDoes: 'Daxil etdiyiniz növbə saatlarını və şəxsi növbə qeydini dərhal yaddaşda saxlayır.',
+    usageExample: 'Yenilədikdən sonra üst başlıq və profil kartında yeni növbə dərhal görünəcək.',
+  },
+  btn_settings_test_alert: {
+    title: 'Test Bildirişi Göndər',
+    badge: 'Düymə',
+    accentHex: A,
+    whatItDoes: 'Bildiriş və səs ayarlarınızın düzgün işlədiyini yoxlamaq üçün nümunə xəbərdarlıq göstərir.',
+    usageExample: 'Növbəyə başlamazdan əvvəl səs və bildiriş kanalını yoxlayın.',
+  },
+  btn_settings_reset: {
+    title: 'Ayarları Sıfırla',
+    badge: 'Düymə',
+    accentHex: A,
+    whatItDoes: 'Tema, sıxlıq, bildiriş və SIP ayarlarını standart ilkin vəziyyətə qaytarır.',
+    usageExample: 'Görünüşü təmiz başlamaq istədikdə klikləyin.',
+  },
+  btn_map_zoom_in: {
+    title: 'Xəritəni Yaxınlaşdır (+)',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'Küçələri, ünvanları və yaxın nöqtələri daha ətraflı görmək üçün xəritəni böyüdür.',
+    usageExample: 'Təcili elanın yerləşdiyi binanı dəqiq görmək üçün basın.',
+  },
+  btn_map_zoom_out: {
+    title: 'Xəritəni Uzaqlaşdır (-)',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'Daha geniş ərazi və regionları görmək üçün xəritəni kiçildir.',
+    usageExample: 'Bakıdan digər şəhərlərə ümumi baxış üçün istifadə edin.',
+  },
+  btn_map_recenter: {
+    title: 'Xəritəni Mərkəzləşdir',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'Xəritə görünüşünü aktiv nöqtələrə və ya Bakı mərkəzinə qaytarır.',
+    usageExample: 'Xəritəni uzaqlaşdırıb itirdikdə dərhal mərkəzə dönün.',
+  },
+  btn_map_style: {
+    title: 'Xəritə Üslubu (Tünd / Gündüz)',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'İnteraktiv xəritənin küçə təbəqəsini tünd gecə və ya açıq gündüz görünüşünə keçirir.',
+    usageExample: 'Gündüz ofis işığında “Gündüz Xəritə” daha aydın oxunur.',
+  },
+  btn_map_filter_jobs: {
+    title: 'Elanlar Təbəqəsi',
+    badge: 'Xəritə Filtri',
+    accentHex: A,
+    whatItDoes: 'Xəritədə açıq və təcili iş elanlarının nişanlarını göstərir və ya gizlədir.',
+    usageExample: 'Yalnız kuryerləri izləmək üçün bu filtri söndürün.',
+  },
+  btn_map_filter_couriers: {
+    title: 'Kuryerlər Təbəqəsi',
+    badge: 'Xəritə Filtri',
+    accentHex: A,
+    whatItDoes: 'Xəritədə aktiv kuryer çağırışlarının yerini göstərir və ya gizlədir.',
+    usageExample: 'Hansı kuryerin hansı marketə yaxın olduğunu yoxlamaq üçün açıq saxlayın.',
+  },
+  btn_map_filter_markets: {
+    title: 'Marketlər Təbəqəsi',
+    badge: 'Xəritə Filtri',
+    accentHex: A,
+    whatItDoes: 'Xəritədə tikinti marketlərinin daimi nöqtələrini göstərir və ya gizlədir.',
+    usageExample: 'Material sifarişi üçün ən yaxın marketi tapın.',
+  },
+  btn_map_city_jump: {
+    title: 'Şəhərə Sürətli Keçid',
+    badge: 'Xəritə',
+    accentHex: A,
+    whatItDoes: 'Xəritəni seçilmiş Azərbaycan şəhərinə bir kliklə yönəldir.',
+    usageExample: 'Regionlardan (Gəncə, Sumqayıt, Şuşa, Naxçıvan) gələn çağırışları dərhal açın.',
   },
 };

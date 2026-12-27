@@ -972,3 +972,263 @@
   z-index: 60 !important;
   animation: wlLiftedPulse 0.9s ease-in-out infinite !important;
 }
+
+/* =========================================================================
+   OPERATOR & DİSPETÇER PANEL — 4 DISTINCT THEMES + AUTO EDGE SCROLLBARS
+   ========================================================================= */
+
+.wl-operator-panel .wl-desktop-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(20, 184, 166, 0.55) rgba(8, 18, 27, 0.45);
+}
+
+.wl-operator-panel .wl-desktop-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.wl-operator-panel .wl-desktop-scroll::-webkit-scrollbar-track {
+  background: rgba(8, 18, 27, 0.45);
+  border-radius: 9999px;
+}
+
+.wl-operator-panel .wl-desktop-scroll::-webkit-scrollbar-thumb {
+  background: rgba(20, 184, 166, 0.55);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.wl-operator-panel .wl-desktop-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(45, 212, 191, 0.85);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* Theme 2: Emerald Forest (Pine Green / Sharp 8px Architectural Corners) */
+.wl-operator-panel[data-op-theme="emerald-forest"] {
+  background-color: #06130F !important;
+  color: #ECFDF5 !important;
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] aside,
+.wl-operator-panel[data-op-theme="emerald-forest"] header {
+  background-color: #081A14 !important;
+  border-color: #164435 !important;
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] [class*="bg-[#0A131C]"] {
+  background-color: #06130F !important;
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] [class*="bg-[#101E2B]"],
+.wl-operator-panel[data-op-theme="emerald-forest"] [class*="bg-[#0E1A26]"],
+.wl-operator-panel[data-op-theme="emerald-forest"] [class*="bg-[#0D1A26]"],
+.wl-operator-panel[data-op-theme="emerald-forest"] [class*="bg-[#0C1723]"] {
+  background-color: #0D221B !important;
+  border-color: #1D5543 !important;
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] [class*="bg-[#08121B]"],
+.wl-operator-panel[data-op-theme="emerald-forest"] [class*="bg-[#0B1622]"] {
+  background-color: #071712 !important;
+  border-color: #1A4D3D !important;
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] .rounded-2xl {
+  border-radius: 8px !important;
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] .rounded-xl {
+  border-radius: 6px !important;
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] .wl-desktop-scroll {
+  scrollbar-color: rgba(16, 185, 129, 0.65) rgba(6, 19, 15, 0.65);
+}
+
+.wl-operator-panel[data-op-theme="emerald-forest"] .wl-desktop-scroll::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.65);
+}
+
+/* Theme 3: Royal Violet (Obsidian Plum / Soft 22px Executive Corners) */
+.wl-operator-panel[data-op-theme="royal-violet"] {
+  background-color: #120E1D !important;
+  color: #F5F3FF !important;
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] aside,
+.wl-operator-panel[data-op-theme="royal-violet"] header {
+  background-color: #171226 !important;
+  border-color: #3E2F63 !important;
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] [class*="bg-[#0A131C]"] {
+  background-color: #120E1D !important;
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] [class*="bg-[#101E2B]"],
+.wl-operator-panel[data-op-theme="royal-violet"] [class*="bg-[#0E1A26]"],
+.wl-operator-panel[data-op-theme="royal-violet"] [class*="bg-[#0D1A26]"],
+.wl-operator-panel[data-op-theme="royal-violet"] [class*="bg-[#0C1723]"] {
+  background-color: #1C162E !important;
+  border-color: #4C387A !important;
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] [class*="bg-[#08121B]"],
+.wl-operator-panel[data-op-theme="royal-violet"] [class*="bg-[#0B1622]"] {
+  background-color: #140F22 !important;
+  border-color: #3B2B61 !important;
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] .rounded-2xl {
+  border-radius: 22px !important;
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] .rounded-xl {
+  border-radius: 16px !important;
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] .wl-desktop-scroll {
+  scrollbar-color: rgba(168, 85, 247, 0.65) rgba(18, 14, 29, 0.65);
+}
+
+.wl-operator-panel[data-op-theme="royal-violet"] .wl-desktop-scroll::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.65);
+}
+
+/* Theme 4: Daylight Slate (Crisp High-Contrast Light Office Theme) */
+.wl-operator-panel[data-op-theme="daylight-slate"] {
+  background-color: #E9EFF6 !important;
+  color: #0F172A !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] aside,
+.wl-operator-panel[data-op-theme="daylight-slate"] header {
+  background-color: #F5F8FC !important;
+  border-color: #CBD5E1 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0A131C]"] {
+  background-color: #E9EFF6 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#101E2B]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0E1A26]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0D1A26]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0C1723]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#112030]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#142536]"] {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#08121B]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0B1622]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0A141F]"] {
+  background-color: #F1F5F9 !important;
+  border-color: #CBD5E1 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0E2B33]"] {
+  background-color: #CCFBF1 !important;
+  border-color: #0D9488 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#0B2E26]"] {
+  background-color: #D1FAE5 !important;
+  border-color: #059669 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#2A200E]"] {
+  background-color: #FEF3C7 !important;
+  border-color: #D97706 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#2A1519]"] {
+  background-color: #FFE4E6 !important;
+  border-color: #E11D48 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="border-[#172C3D]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="border-[#162939]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="border-[#1B3548]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="border-[#1E3A4E]"] {
+  border-color: #CBD5E1 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] .text-white,
+.wl-operator-panel[data-op-theme="daylight-slate"] .text-slate-100,
+.wl-operator-panel[data-op-theme="daylight-slate"] .text-slate-200 {
+  color: #0F172A !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] .text-slate-300,
+.wl-operator-panel[data-op-theme="daylight-slate"] .text-slate-400,
+.wl-operator-panel[data-op-theme="daylight-slate"] .text-slate-500 {
+  color: #475569 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#152838]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#162939]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-[#1A3548]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-slate-700"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="bg-slate-800"] {
+  background-color: #E2E8F0 !important;
+  border-color: #CBD5E1 !important;
+  color: #1E293B !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="from-[#164E63]"] {
+  color: #FFFFFF !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="text-[#2DD4BF]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="text-[#5EEAD4]"] {
+  color: #0F766E !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="text-[#34D399]"] {
+  color: #047857 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="text-[#FCD34D]"],
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="text-[#F59E0B]"] {
+  color: #B45309 !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] [class*="text-[#FCA5A5]"] {
+  color: #BE123C !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] input,
+.wl-operator-panel[data-op-theme="daylight-slate"] textarea,
+.wl-operator-panel[data-op-theme="daylight-slate"] select {
+  color: #0F172A !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] .wl-op-help-glyph {
+  color: #334155 !important;
+  text-shadow: none !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] .wl-op-help-glyph span {
+  filter: none !important;
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] .wl-desktop-scroll {
+  scrollbar-color: rgba(100, 116, 139, 0.55) rgba(226, 232, 240, 0.7);
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] .wl-desktop-scroll::-webkit-scrollbar-track {
+  background: rgba(226, 232, 240, 0.7);
+}
+
+.wl-operator-panel[data-op-theme="daylight-slate"] .wl-desktop-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.55);
+}
+
+/* Comfortable Density Mode */
+.wl-operator-panel[data-op-density="comfortable"] [data-testid^="operator-ticket-card-"] {
+  padding: 14px !important;
+}

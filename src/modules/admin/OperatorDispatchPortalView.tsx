@@ -72,6 +72,7 @@ import {
   loadOperatorCalls,
   loadOperatorDailyTasks,
   loadOperatorEscalations,
+  loadOperatorPrefs,
   loadOperatorTemplates,
   loadOperatorTickets,
   loadStaffAccounts,
@@ -83,20 +84,25 @@ import {
   reopenOperatorTicket,
   replyToOperatorTicket,
   reserveJobByWorker,
+  resetOperatorPrefs,
   resolveOperatorEscalation,
   resolveOperatorTicket,
   resolveSystemError,
+  saveOperatorPrefs,
   STAFF_PERMISSION_META,
   STAFF_ROLE_TEMPLATES,
   startOperatorCall,
   subscribeWorkLifeState,
   toggleMaintenanceBanner,
   toggleOperatorDailyTask,
+  upsertStaffAccount,
   type DisputeResolutionRecord,
   type MaterialOrder,
   type OperatorEscalationTarget,
+  type OperatorPanelPrefs,
   type OperatorSipCall,
   type OperatorSupportTicket,
+  type OperatorThemeId,
   type OperatorTicketCategory,
   type OperatorTicketRole,
   type OperatorTicketStatus,
@@ -112,8 +118,41 @@ import {
 } from './adminLabels.ts';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
 import { OPERATOR_HELP_CATALOG, type OperatorHelpKey } from './operatorHelpCatalog.ts';
+import { OperatorLiveLeafletMap } from './OperatorLiveLeafletMap.tsx';
 import { STAFF_PERMISSION_HELP_META } from './staffHelpCatalog.ts';
 import { StaffPermissionIcon } from './StaffRoleIcons.tsx';
+
+const OPERATOR_THEMES: Array<{
+  id: OperatorThemeId;
+  name: string;
+  desc: string;
+  swatches: [string, string, string];
+}> = [
+  {
+    id: 'deep-teal',
+    name: 'Dərin Dəniz',
+    desc: 'Klassik tünd göy & firuzəyi iş sahəsi',
+    swatches: ['#0A131C', '#101E2B', '#14B8A6'],
+  },
+  {
+    id: 'emerald-forest',
+    name: 'Zümrüd Nordik',
+    desc: 'Tünd şam yaşılı & iti 8px künclər',
+    swatches: ['#06130F', '#0D221B', '#10B981'],
+  },
+  {
+    id: 'royal-violet',
+    name: 'Kral Obsidyan',
+    desc: 'Mürəkkəb bənövşəyi & yumşaq 22px künclər',
+    swatches: ['#120E1D', '#1C162E', '#A855F7'],
+  },
+  {
+    id: 'daylight-slate',
+    name: 'İlıq Gündüz',
+    desc: 'Aydın ofis işığı & yüksək oxunarlıq',
+    swatches: ['#E9EFF6', '#FFFFFF', '#0D9488'],
+  },
+];
 
 function OpHelp({
   k,
@@ -132,78 +171,6 @@ function OpHelp({
       tone="white"
       className={inline ? className : `absolute top-0 left-0.5 z-10 ${className}`}
     />
-  );
-}
-
-function scrollEl(el: HTMLElement | null, dx: number, dy: number): void {
-  if (!el) return;
-  if (typeof el.scrollBy === 'function') {
-    el.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
-  } else {
-    el.scrollLeft += dx;
-    el.scrollTop += dy;
-  }
-}
-
-function MiniScrollPad({
-  targetRef,
-  prefix,
-  helpKey,
-  showHorizontal = true,
-}: {
-  targetRef: React.RefObject<HTMLDivElement | null>;
-  prefix: 'queue' | 'chat';
-  helpKey: OperatorHelpKey;
-  showHorizontal?: boolean;
-}) {
-  return (
-    <div className="relative inline-flex items-center gap-0.5 pl-2.5 pr-1 py-0.5 rounded-lg bg-[#08121B] border border-[#1B3548] shrink-0">
-      <OpHelp k={helpKey} className="-top-0.5 left-0.5" />
-      <button
-        type="button"
-        data-testid={`operator-${prefix}-scroll-up`}
-        title="Yuxarı sürüşdür"
-        aria-label="Yuxarı sürüşdür"
-        onClick={() => scrollEl(targetRef.current, 0, -180)}
-        className="!min-w-0 !min-h-0 w-4 h-4 rounded bg-[#101E2B] hover:bg-[#1A3548] text-slate-200 hover:text-white text-[8px] font-black inline-flex items-center justify-center cursor-pointer leading-none"
-      >
-        ▲
-      </button>
-      <button
-        type="button"
-        data-testid={`operator-${prefix}-scroll-down`}
-        title="Aşağı sürüşdür"
-        aria-label="Aşağı sürüşdür"
-        onClick={() => scrollEl(targetRef.current, 0, 180)}
-        className="!min-w-0 !min-h-0 w-4 h-4 rounded bg-[#101E2B] hover:bg-[#1A3548] text-slate-200 hover:text-white text-[8px] font-black inline-flex items-center justify-center cursor-pointer leading-none"
-      >
-        ▼
-      </button>
-      {showHorizontal && (
-        <>
-          <button
-            type="button"
-            data-testid={`operator-${prefix}-scroll-left`}
-            title="Sola sürüşdür"
-            aria-label="Sola sürüşdür"
-            onClick={() => scrollEl(targetRef.current, -140, 0)}
-            className="!min-w-0 !min-h-0 w-4 h-4 rounded bg-[#101E2B] hover:bg-[#1A3548] text-slate-200 hover:text-white text-[8px] font-black inline-flex items-center justify-center cursor-pointer leading-none"
-          >
-            ◄
-          </button>
-          <button
-            type="button"
-            data-testid={`operator-${prefix}-scroll-right`}
-            title="Sağa sürüşdür"
-            aria-label="Sağa sürüşdür"
-            onClick={() => scrollEl(targetRef.current, 140, 0)}
-            className="!min-w-0 !min-h-0 w-4 h-4 rounded bg-[#101E2B] hover:bg-[#1A3548] text-slate-200 hover:text-white text-[8px] font-black inline-flex items-center justify-center cursor-pointer leading-none"
-          >
-            ►
-          </button>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -315,7 +282,11 @@ export function OperatorDispatchPortalView({
   const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | OperatorTicketStatus>('all');
   const [onlyUrgentDispatch, setOnlyUrgentDispatch] = useState(false);
   const [workerQuery, setWorkerQuery] = useState('');
-  const [selectedMapPinId, setSelectedMapPinId] = useState<string | null>(null);
+  const [opPrefs, setOpPrefs] = useState<OperatorPanelPrefs>(() => loadOperatorPrefs());
+  const [shiftDraft, setShiftDraft] = useState(
+    () => staffAccount.shiftLabel || STAFF_ROLE_TEMPLATES[staffAccount.roleId].defaultShift || '09:00 - 18:00'
+  );
+  const [shiftNoteDraft, setShiftNoteDraft] = useState(() => loadOperatorPrefs().shiftNote);
   const [activeModal, setActiveModal] = useState<OperatorModalId>(null);
   const [maintDraft, setMaintDraft] = useState(
     () => loadAdminConfig().systemSettings.maintenanceBanner || 'Sistemdə texniki yoxlama aparılır.'
@@ -360,10 +331,13 @@ export function OperatorDispatchPortalView({
   const [disputeSummary, setDisputeSummary] = useState('');
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
-  const workspaceScrollRef = useRef<HTMLDivElement | null>(null);
-  const queueScrollRef = useRef<HTMLDivElement | null>(null);
-  const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const bump = () => setRefreshTick((v) => v + 1);
+
+  const updatePrefs = (partial: Partial<OperatorPanelPrefs>, toastMsg?: string) => {
+    const saved = saveOperatorPrefs(partial);
+    setOpPrefs(saved);
+    if (toastMsg) onShowToast(toastMsg);
+  };
 
   useEffect(() => {
     return subscribeWorkLifeState(() => setRefreshTick((v) => v + 1));
@@ -520,86 +494,7 @@ export function OperatorDispatchPortalView({
 
   const countEnabledPerms = STAFF_PERMISSION_META.filter((p) => perms[p.key]).length;
   const openTasksCount = dailyTasks.filter((t) => !t.done).length;
-
-  // Deterministic anti-overlap Bakı/Azərbaycan live radar pins
-  const rawPins: Array<{
-    id: string;
-    kind: 'job' | 'store' | 'callout';
-    label: string;
-    sub: string;
-    lat: number;
-    lng: number;
-    color: string;
-  }> = [];
-  for (const j of openJobs.slice(0, 12)) {
-    rawPins.push({
-      id: `job_${j.id}`,
-      kind: 'job',
-      label: `#${j.jobNumber} · ${j.title}`,
-      sub: `${j.employerName} · ${j.urgent ? 'Təcili' : 'Açıq'}`,
-      lat: j.exactCoords.lat,
-      lng: j.exactCoords.lng,
-      color: j.urgent ? '#EF4444' : '#F59E0B',
-    });
-  }
-  for (const c of callouts.slice(0, 10)) {
-    rawPins.push({
-      id: `cal_${c.id}`,
-      kind: 'callout',
-      label: `Kuryer: ${c.courierName}`,
-      sub: `${c.courierPlate} · ${formatCalloutStatusAz(c.status)}`,
-      lat: c.courierCoords.lat,
-      lng: c.courierCoords.lng,
-      color: '#14B8A6',
-    });
-  }
-  for (const s of stores.slice(0, 8)) {
-    rawPins.push({
-      id: `str_${s.id}`,
-      kind: 'store',
-      label: s.name,
-      sub: s.address,
-      lat: s.coords.lat,
-      lng: s.coords.lng,
-      color: '#10B981',
-    });
-  }
-
-  const mapBounds = (() => {
-    if (rawPins.length === 0) {
-      return { minLat: 40.32, maxLat: 40.48, minLng: 49.76, maxLng: 50.0 };
-    }
-    const lats = rawPins.map((p) => p.lat);
-    const lngs = rawPins.map((p) => p.lng);
-    const padLat = Math.max(0.02, (Math.max(...lats) - Math.min(...lats)) * 0.22);
-    const padLng = Math.max(0.03, (Math.max(...lngs) - Math.min(...lngs)) * 0.22);
-    return {
-      minLat: Math.min(...lats) - padLat,
-      maxLat: Math.max(...lats) + padLat,
-      minLng: Math.min(...lngs) - padLng,
-      maxLng: Math.max(...lngs) + padLng,
-    };
-  })();
-
-  const placedCoords: Array<{ x: number; y: number }> = [];
-  const mapPins = rawPins.map((pin) => {
-    const baseX =
-      12 + ((pin.lng - mapBounds.minLng) / (mapBounds.maxLng - mapBounds.minLng || 1)) * 76;
-    const baseY =
-      84 - ((pin.lat - mapBounds.minLat) / (mapBounds.maxLat - mapBounds.minLat || 1)) * 68;
-    let x = Math.min(88, Math.max(12, baseX));
-    let y = Math.min(86, Math.max(14, baseY));
-    for (let step = 0; step < 10; step++) {
-      const collides = placedCoords.some((c) => Math.abs(c.x - x) < 16 && Math.abs(c.y - y) < 14);
-      if (!collides) break;
-      const angle = (step + 1) * 1.15;
-      const r = 10 + step * 5;
-      x = Math.min(88, Math.max(12, baseX + Math.cos(angle) * r));
-      y = Math.min(86, Math.max(14, baseY + Math.sin(angle) * (r * 0.72)));
-    }
-    placedCoords.push({ x, y });
-    return { ...pin, xPct: x, yPct: y };
-  });
+  const liveMapPinCount = openJobs.length + assignedJobs.length + callouts.length + stores.length;
 
   // Dynamic 2-tier management & shift team hierarchy from real staff/operator stores
   const directorAccount = allStaffAccounts.find((s) => s.roleId === 'director');
@@ -989,7 +884,7 @@ export function OperatorDispatchPortalView({
       id: 'live_map',
       label: 'Canlı Xəritə (Dispetçer)',
       icon: MapPin,
-      badge: mapPins.length || undefined,
+      badge: liveMapPinCount || undefined,
       testId: 'operator-nav-live_map',
       helpKey: 'nav_live_map',
       visible: true,
@@ -1155,8 +1050,6 @@ export function OperatorDispatchPortalView({
         </div>
 
         <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
-          <MiniScrollPad targetRef={chatScrollRef} prefix="chat" helpKey="btn_chat_scroll" />
-
           <div className="relative shrink-0">
             <button
               type="button"
@@ -1275,11 +1168,10 @@ export function OperatorDispatchPortalView({
         </div>
       )}
 
-      {/* Pure Chat Message Thread (mouse wheel + vertical & horizontal scrolling) */}
+      {/* Pure Chat Message Thread (mouse wheel + automatic edge scrollbars) */}
       <div
-        ref={chatScrollRef}
         data-testid="operator-chat-scroll-area"
-        className="flex-1 overflow-y-auto overflow-x-auto p-3.5 min-h-[260px] wl-desktop-scroll bg-[#0B1622]/70"
+        className="flex-1 overflow-auto p-3.5 min-h-[260px] wl-desktop-scroll bg-[#0B1622]/70"
       >
         <div className="space-y-2.5 min-w-[420px]">
           {!activeTicket ? (
@@ -1440,93 +1332,13 @@ export function OperatorDispatchPortalView({
     </div>
   );
 
-  // Reusable radar map block
-  const renderLiveRadarMap = () => (
-    <div
-      data-testid="operator-live-radar-map"
-      className="rounded-2xl bg-[#0B1722] border border-[#14B8A6]/40 p-3.5 space-y-2.5 flex-1 flex flex-col min-h-[300px]"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="font-extrabold text-[#2DD4BF] inline-flex items-center gap-1.5">
-          <MapPin className="w-4 h-4" /> Bakı / Azərbaycan Canlı Dispetçer Radarı ({mapPins.length} nöqtə)
-        </span>
-        <div className="flex flex-wrap gap-3 text-slate-300 text-[10px]">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#F59E0B]" /> Açıq Elan
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#EF4444]" /> Təcili Elan
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#14B8A6]" /> Kuryer
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#10B981]" /> Market
-          </span>
-        </div>
-      </div>
-
-      <div className="relative flex-1 min-h-[260px] rounded-xl bg-[radial-gradient(circle_at_center,rgba(20,184,166,0.16),rgba(10,19,28,0.96))] border border-[#1B3548] overflow-hidden">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(20,184,166,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(20,184,166,0.08)_1px,transparent_1px)] bg-[size:32px_32px]" />
-        {mapPins.map((pin) => (
-          <button
-            key={pin.id}
-            type="button"
-            onClick={() => setSelectedMapPinId(pin.id)}
-            style={{
-              left: `${pin.xPct}%`,
-              top: `${pin.yPct}%`,
-              borderColor: pin.color,
-            }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 !min-w-0 !min-h-0 px-2 py-0.5 rounded-full bg-[#0E1B28]/95 border-2 text-[9.5px] font-bold text-white shadow-lg whitespace-nowrap cursor-pointer hover:scale-105 hover:z-20 transition"
-          >
-            <span
-              className="inline-block w-1.5 h-1.5 rounded-full mr-1"
-              style={{ backgroundColor: pin.color }}
-            />
-            {pin.label.slice(0, 18)}
-          </button>
-        ))}
-        {mapPins.length === 0 && (
-          <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-            Aktiv koordinatlı nöqtə hələ yoxdur.
-          </p>
-        )}
-      </div>
-
-      {selectedMapPinId &&
-        (() => {
-          const chosen = mapPins.find((p) => p.id === selectedMapPinId);
-          if (!chosen) return null;
-          return (
-            <div className="p-2.5 rounded-xl bg-[#101E2B] border border-[#14B8A6]/50 text-xs flex items-center justify-between gap-2">
-              <div>
-                <p className="font-bold text-white">{chosen.label}</p>
-                <p className="text-[10.5px] text-slate-300">
-                  {chosen.sub} · {chosen.lat.toFixed(4)}, {chosen.lng.toFixed(4)}
-                </p>
-              </div>
-              <div className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedMapPinId(null)}
-                  className="!min-w-0 !min-h-6 pl-3.5 pr-2.5 rounded-lg bg-[#162939] text-slate-200 text-[10px] font-bold cursor-pointer"
-                >
-                  Bağla
-                </button>
-                <OpHelp k="btn_map_pin_close" className="top-0.5 left-0.5" />
-              </div>
-            </div>
-          );
-        })()}
-    </div>
-  );
-
   return (
     <div
       data-testid="staff-role-portal"
       data-staff-role={staffAccount.roleId}
-      className="wl-admin-cockpit min-h-screen md:h-screen md:overflow-hidden w-full bg-[#0A131C] text-slate-100 flex flex-col md:flex-row font-sans"
+      data-op-theme={opPrefs.themeId}
+      data-op-density={opPrefs.density}
+      className="wl-admin-cockpit wl-operator-panel min-h-screen md:h-screen md:overflow-hidden w-full bg-[#0A131C] text-slate-100 flex flex-col md:flex-row font-sans"
     >
       {/* ZONE 1: LEFT SIDEBAR (~18% fixed width, full height) */}
       <aside
@@ -1736,44 +1548,11 @@ export function OperatorDispatchPortalView({
             />
           </div>
 
-          {/* Right: Clock/Shift + Panel Scroll ▲/▼ + Urgent Pill + Yenilə + SIP Status Pill */}
+          {/* Right: Clock/Shift + Urgent Pill + Yenilə + SIP Status Pill */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <div className="hidden xl:block text-right leading-tight pr-1">
               <p className="text-[10.5px] font-bold text-slate-200 tabular-nums">{clockLabel}</p>
               <p className="text-[9px] text-slate-400">Növbə: {shiftLabel}</p>
-            </div>
-
-            {/* Dedicated Main Operator Panel Vertical Scroll Controls (▲ / ▼) */}
-            <div
-              data-testid="operator-panel-scroll-controls"
-              className="inline-flex items-center gap-1 px-1 py-0.5 rounded-lg bg-[#08121B] border border-[#1B3548]"
-            >
-              <div className="relative">
-                <button
-                  type="button"
-                  data-testid="operator-panel-scroll-up"
-                  title="Paneli yuxarı sürüşdür"
-                  aria-label="Paneli yuxarı sürüşdür"
-                  onClick={() => scrollEl(workspaceScrollRef.current, 0, -280)}
-                  className="!min-w-0 !min-h-0 h-6 pl-3 pr-1.5 rounded bg-[#101E2B] hover:bg-[#1A3548] text-slate-200 hover:text-white text-[9px] font-black cursor-pointer"
-                >
-                  ▲
-                </button>
-                <OpHelp k="btn_panel_scroll_up" />
-              </div>
-              <div className="relative">
-                <button
-                  type="button"
-                  data-testid="operator-panel-scroll-down"
-                  title="Paneli aşağı sürüşdür"
-                  aria-label="Paneli aşağı sürüşdür"
-                  onClick={() => scrollEl(workspaceScrollRef.current, 0, 280)}
-                  className="!min-w-0 !min-h-0 h-6 pl-3 pr-1.5 rounded bg-[#101E2B] hover:bg-[#1A3548] text-slate-200 hover:text-white text-[9px] font-black cursor-pointer"
-                >
-                  ▼
-                </button>
-                <OpHelp k="btn_panel_scroll_down" />
-              </div>
             </div>
 
             <div className="relative shrink-0">
@@ -1858,11 +1637,10 @@ export function OperatorDispatchPortalView({
           </div>
         </header>
 
-        {/* WORKSPACE INNER BODY (scrollable vertically with mouse wheel + ▲/▼ buttons) */}
+        {/* WORKSPACE INNER BODY (automatic edge scrollbars when content overflows) */}
         <div
-          ref={workspaceScrollRef}
           data-testid="operator-workspace-scroll-area"
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden wl-desktop-scroll p-3 flex flex-col gap-3 pb-6"
+          className="flex-1 min-h-0 overflow-auto wl-desktop-scroll p-3 flex flex-col gap-3 pb-6"
         >
           {/* ZONE 3: KPI METRIC STRIP (4 equal cards) */}
           {perms.viewOverviewKpis && (
@@ -2000,11 +1778,6 @@ export function OperatorDispatchPortalView({
                         <span>Canlı Dəstək &amp; Problem Növbəsi</span>
                       </h2>
                       <div className="inline-flex items-center gap-1 shrink-0">
-                        <MiniScrollPad
-                          targetRef={queueScrollRef}
-                          prefix="queue"
-                          helpKey="btn_queue_scroll"
-                        />
                         <div className="relative shrink-0">
                           <button
                             type="button"
@@ -2047,11 +1820,10 @@ export function OperatorDispatchPortalView({
                       ))}
                     </div>
 
-                    {/* Stacked Ticket Cards (mouse wheel + vertical & horizontal scrolling) */}
+                    {/* Stacked Ticket Cards (mouse wheel + automatic edge scrollbars) */}
                     <div
-                      ref={queueScrollRef}
                       data-testid="operator-queue-scroll-area"
-                      className="p-2.5 overflow-y-auto overflow-x-auto flex-1 min-h-[260px] wl-desktop-scroll"
+                      className="p-2.5 overflow-auto flex-1 min-h-[260px] wl-desktop-scroll"
                     >
                       <div className="space-y-2 min-w-[360px]">
                         {queueFilteredTickets.length === 0 ? (
@@ -2324,11 +2096,6 @@ export function OperatorDispatchPortalView({
                     Canlı Çatlar ({queueFilteredTickets.length})
                   </h2>
                   <div className="flex items-center gap-1">
-                    <MiniScrollPad
-                      targetRef={queueScrollRef}
-                      prefix="queue"
-                      helpKey="btn_queue_scroll"
-                    />
                     <div className="relative shrink-0">
                       <button
                         type="button"
@@ -2342,10 +2109,7 @@ export function OperatorDispatchPortalView({
                     <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
                   </div>
                 </div>
-                <div
-                  ref={queueScrollRef}
-                  className="space-y-2 overflow-y-auto overflow-x-auto flex-1 wl-desktop-scroll"
-                >
+                <div className="space-y-2 overflow-auto flex-1 wl-desktop-scroll">
                   <div className="space-y-2 min-w-[330px]">
                     {queueFilteredTickets.map(renderTicketCard)}
                   </div>
@@ -2974,18 +2738,24 @@ export function OperatorDispatchPortalView({
             </section>
           )}
 
-          {/* SUB-VIEW: LIVE MAP RADAR */}
+          {/* SUB-VIEW: REAL INTERACTIVE LEAFLET MAP */}
           {activeNav === 'live_map' && (
-            <section className="relative rounded-2xl bg-[#101E2B] border border-[#1B3548] pl-5 pr-4 py-4 space-y-3 min-h-[460px] flex flex-col shrink-0">
+            <section className="relative rounded-2xl bg-[#101E2B] border border-[#1B3548] pl-5 pr-4 py-4 space-y-3 shrink-0">
               <OpHelp k="sub_live_map" className="top-1.5 left-1.5" />
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[#14B8A6]" />
-                  <span>Canlı Xəritə (Dispetçer Radarı)</span>
+                  <span>Canlı Xəritə (Dispetçer — İnteraktiv Küçə Xəritəsi)</span>
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
-              {renderLiveRadarMap()}
+              <OperatorLiveLeafletMap
+                jobs={jobs}
+                callouts={callouts}
+                stores={stores}
+                defaultDaylight={opPrefs.themeId === 'daylight-slate'}
+                onShowToast={onShowToast}
+              />
             </section>
           )}
 
@@ -3352,49 +3122,363 @@ export function OperatorDispatchPortalView({
             </section>
           )}
 
-          {/* SUB-VIEW: PROFILE & PERMISSIONS */}
+          {/* SUB-VIEW: FULL SETTINGS & PROFILE HUB + 4 DISTINCT THEMES */}
           {activeNav === 'profile' && (
             <section
               data-testid="staff-module-profile"
-              className="relative rounded-2xl bg-[#101E2B] border border-[#1B3548] pl-5 pr-4 py-4 space-y-3 shrink-0"
+              className="relative rounded-2xl bg-[#101E2B] border border-[#1B3548] pl-5 pr-4 py-4 space-y-4 shrink-0"
             >
               <OpHelp k="sub_profile" className="top-1.5 left-1.5" />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-[#2DD4BF] inline-flex items-center gap-2">
                   <Sliders className="w-4 h-4" />
-                  <span>Ayarlar, Profil &amp; Səlahiyyətlərim ({countEnabledPerms}/20)</span>
+                  <span>Ayarlar, Görünüş Temaları &amp; Profil</span>
                 </h2>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
-              <p className="text-xs text-slate-300">
-                <strong className="text-white">{staffAccount.fullName}</strong> · Loqin:{' '}
-                <span className="font-mono text-[#2DD4BF]">{staffAccount.login}</span> · Növbə:{' '}
-                {shiftLabel} · İcra sayı:{' '}
-                <strong className="text-[#34D399]">{staffAccount.handledCount}</strong>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {STAFF_PERMISSION_META.map((p) => {
-                  const enabled = perms[p.key];
-                  return (
-                    <div
-                      key={p.key}
-                      className={`relative pl-5 pr-2.5 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
-                        enabled
-                          ? 'bg-[#0B2E26] border-[#10B981]/50 text-emerald-100'
-                          : 'bg-[#0D1A26] border-[#1B3548] text-slate-500'
-                      }`}
-                    >
-                      <AdminInfoHelpButton
-                        size="micro"
-                        tone="white"
-                        className="absolute top-1 left-1 z-10"
-                        content={STAFF_PERMISSION_HELP_META[p.key]}
-                      />
-                      <StaffPermissionIcon permKey={p.key} className="w-3.5 h-3.5 shrink-0" />
-                      <span className="font-bold truncate">{p.label}</span>
+
+              {/* BLOCK 1: 4 Distinct Color & Design Themes + Density */}
+              <div className="relative rounded-xl bg-[#0D1A26] border border-[#1B3548] pl-5 pr-3.5 py-3.5 space-y-3">
+                <OpHelp k="settings_themes" className="top-1.5 left-1.5" />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-extrabold text-white">
+                      Görünüş &amp; 4 Fərqli Dizayn Teması
+                    </h3>
+                    <p className="text-[10.5px] text-slate-400">
+                      Seçilmiş tema bütün Operator Panelində dərhal tətbiq olunur və yadda saxlanılır.
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1 rounded-lg bg-[#08121B] border border-[#1E3A4E] p-1">
+                    {(['compact', 'comfortable'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        data-testid={`operator-density-${mode}`}
+                        onClick={() =>
+                          updatePrefs(
+                            { density: mode },
+                            mode === 'compact' ? 'Yığcam görünüş aktivdir' : 'Rahat görünüş aktivdir'
+                          )
+                        }
+                        className={`!min-w-0 h-6 px-2.5 rounded-md text-[10px] font-bold cursor-pointer ${
+                          opPrefs.density === mode
+                            ? 'bg-[#0E2B33] border border-[#14B8A6] text-[#2DD4BF]'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {mode === 'compact' ? 'Yığcam' : 'Rahat'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {OPERATOR_THEMES.map((themeItem) => {
+                    const active = opPrefs.themeId === themeItem.id;
+                    return (
+                      <button
+                        key={themeItem.id}
+                        type="button"
+                        data-testid={`operator-theme-${themeItem.id}`}
+                        onClick={() =>
+                          updatePrefs(
+                            { themeId: themeItem.id },
+                            `Tema dəyişdirildi: ${themeItem.name}`
+                          )
+                        }
+                        className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer space-y-2 ${
+                          active
+                            ? 'border-[#14B8A6] bg-[#0E2B33]/60'
+                            : 'border-[#1B3548] bg-[#08121B]/60 hover:border-[#2C5573]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          {themeItem.swatches.map((hex) => (
+                            <span
+                              key={hex}
+                              className="w-5 h-5 rounded-md border border-white/25 shrink-0"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                          {active && (
+                            <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#10B981] text-slate-950 text-[8.5px] font-black">
+                              Aktiv
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-[11.5px] font-extrabold text-white">{themeItem.name}</p>
+                          <p className="text-[9.5px] text-slate-400 leading-snug">
+                            {themeItem.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* BLOCK 2 & BLOCK 3: Profile/Shift + SIP/Notifications/Workflow */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                {/* BLOCK 2: Profile & Shift */}
+                <div className="relative rounded-xl bg-[#0D1A26] border border-[#1B3548] pl-5 pr-3.5 py-3.5 space-y-2.5">
+                  <OpHelp k="settings_profile_shift" className="top-1.5 left-1.5" />
+                  <h3 className="text-xs font-extrabold text-white">
+                    Profil &amp; Növbə Tənzimləmələri
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="p-2 rounded-lg bg-[#08121B] border border-[#1E3A4E]">
+                      <span className="text-slate-400 block text-[9.5px]">Vəzifə / Ad</span>
+                      <strong className="text-white truncate block">{staffAccount.fullName}</strong>
                     </div>
-                  );
-                })}
+                    <div className="p-2 rounded-lg bg-[#08121B] border border-[#1E3A4E]">
+                      <span className="text-slate-400 block text-[9.5px]">Loqin · İcra Sayı</span>
+                      <strong className="text-[#2DD4BF] font-mono">
+                        {staffAccount.login} · {staffAccount.handledCount}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-slate-300 block">
+                      İş növbəsi saatları
+                    </label>
+                    <input
+                      type="text"
+                      data-testid="operator-settings-shift-input"
+                      value={shiftDraft}
+                      onChange={(e) => setShiftDraft(e.target.value)}
+                      placeholder="09:00 - 18:00"
+                      className="w-full h-9 px-3 rounded-lg bg-[#08121B] border border-[#1E3A4E] text-xs text-white"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-slate-300 block">
+                      Növbə daxili şəxsi qeyd
+                    </label>
+                    <input
+                      type="text"
+                      data-testid="operator-settings-note-input"
+                      value={shiftNoteDraft}
+                      onChange={(e) => setShiftNoteDraft(e.target.value)}
+                      placeholder="Məs: Növbə təhvilində Xətai r. çağırışlarını yoxla..."
+                      className="w-full h-9 px-3 rounded-lg bg-[#08121B] border border-[#1E3A4E] text-xs text-white"
+                    />
+                  </div>
+                  <div className="relative inline-block">
+                    <button
+                      type="button"
+                      data-testid="operator-settings-save-shift-btn"
+                      onClick={() => {
+                        const trimmedShift = shiftDraft.trim() || shiftLabel;
+                        upsertStaffAccount(
+                          {
+                            ...staffAccount,
+                            password: '',
+                            shiftLabel: trimmedShift,
+                          },
+                          actorUid
+                        );
+                        updatePrefs(
+                          { shiftNote: shiftNoteDraft },
+                          'Profil və növbə ayarları yadda saxlanıldı'
+                        );
+                        bump();
+                      }}
+                      className="!min-w-0 h-8 pl-4 pr-3.5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-slate-950 text-xs font-black cursor-pointer"
+                    >
+                      Yadda Saxla
+                    </button>
+                    <OpHelp k="btn_settings_save_shift" className="top-0.5 left-1" />
+                  </div>
+                </div>
+
+                {/* BLOCK 3: SIP, Notifications & Workflow */}
+                <div className="relative rounded-xl bg-[#0D1A26] border border-[#1B3548] pl-5 pr-3.5 py-3.5 space-y-2.5">
+                  <OpHelp k="settings_workflow" className="top-1.5 left-1.5" />
+                  <h3 className="text-xs font-extrabold text-white">
+                    SIP Telefon, Bildiriş &amp; İş Axını Ayarları
+                  </h3>
+                  <div className="space-y-1.5">
+                    {(
+                      [
+                        {
+                          key: 'soundAlerts',
+                          label: 'Səsli bildiriş siqnalları',
+                          desc: 'Yeni müraciət və ya təcili zəng zamanı səs',
+                        },
+                        {
+                          key: 'desktopNotifications',
+                          label: 'Masaüstü xəbərdarlıqlar',
+                          desc: 'Eskalasiya və təcili çağırış bildirişləri',
+                        },
+                        {
+                          key: 'sipAutoAnswer',
+                          label: 'SIP avtomatik cavab',
+                          desc: 'Gələn səsli zəngləri 2 saniyəyə aç',
+                        },
+                        {
+                          key: 'sipMicHighSensitivity',
+                          label: 'SIP mikrofon yüksək həssaslıq',
+                          desc: 'Zəng zamanı səs aydınlığını gücləndir',
+                        },
+                        {
+                          key: 'autoAcceptQueue',
+                          label: 'Növbədən avto-qəbul',
+                          desc: 'Boş olduqda ilk açıq bileti avtomatik aç',
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const on = opPrefs[opt.key];
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          data-testid={`operator-pref-toggle-${opt.key}`}
+                          onClick={() => updatePrefs({ [opt.key]: !on })}
+                          className="w-full p-2 rounded-lg bg-[#08121B] border border-[#1E3A4E] hover:border-[#14B8A6]/60 flex items-center justify-between gap-2 text-left cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-white truncate">{opt.label}</p>
+                            <p className="text-[9.5px] text-slate-400 truncate">{opt.desc}</p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${
+                              on
+                                ? 'bg-[#10B981] text-slate-950'
+                                : 'bg-slate-700 text-slate-200'
+                            }`}
+                          >
+                            {on ? 'Açıq' : 'Bağlı'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSipOnline((prev) => !prev);
+                          onShowToast(
+                            sipOnline ? 'SIP xətti fasiləyə qoyuldu' : 'SIP xətti aktivləşdirildi'
+                          );
+                        }}
+                        className={`!min-w-0 h-8 pl-4 pr-3 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
+                          sipOnline
+                            ? 'bg-[#0B2E26] border-[#10B981] text-[#34D399]'
+                            : 'bg-[#2A200E] border-[#F59E0B] text-[#FCD34D]'
+                        }`}
+                      >
+                        SIP Xətti: {sipOnline ? 'Aktiv' : 'Fasilə'}
+                      </button>
+                      <OpHelp k="header_sip_status" className="top-0.5 left-1" />
+                    </div>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        data-testid="operator-settings-test-alert-btn"
+                        onClick={() =>
+                          onShowToast(
+                            opPrefs.soundAlerts
+                              ? 'Test bildirişi göndərildi (Səsli bildirişlər aktivdir)'
+                              : 'Test bildirişi göndərildi (Səs bağlıdır)'
+                          )
+                        }
+                        className="!min-w-0 h-8 pl-4 pr-3 rounded-lg bg-[#0E2B33] border border-[#14B8A6]/60 text-[#2DD4BF] text-[10.5px] font-bold cursor-pointer"
+                      >
+                        Test Bildirişi Göndər
+                      </button>
+                      <OpHelp k="btn_settings_test_alert" className="top-0.5 left-1" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* BLOCK 4: Security & Session */}
+              <div className="relative rounded-xl bg-[#0D1A26] border border-[#1B3548] pl-5 pr-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                <OpHelp k="settings_security" className="top-1.5 left-1.5" />
+                <div>
+                  <h3 className="text-xs font-extrabold text-white">
+                    Təhlükəsizlik &amp; Sessiya İdarəetməsi
+                  </h3>
+                  <p className="text-[10px] text-slate-400">
+                    Canlı bulud sinxronizasiyası, ayarların sıfırlanması və sessiyadan təhlükəsiz çıxış.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={handleRefreshAll}
+                      className="!min-w-0 h-8 pl-4 pr-3 rounded-lg bg-[#142536] border border-[#24465E] text-slate-100 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" /> Sinxronlaşdır
+                    </button>
+                    <OpHelp k="header_refresh" className="top-0.5 left-1" />
+                  </div>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="operator-settings-reset-btn"
+                      onClick={() => {
+                        const reset = resetOperatorPrefs();
+                        setOpPrefs(reset);
+                        setShiftNoteDraft(reset.shiftNote);
+                        onShowToast('Bütün operator ayarları ilkin vəziyyətə qaytarıldı');
+                      }}
+                      className="!min-w-0 h-8 pl-4 pr-3 rounded-lg bg-[#2A200E] border border-[#F59E0B]/70 text-[#FCD34D] text-[10.5px] font-bold cursor-pointer"
+                    >
+                      Ayarları Sıfırla
+                    </button>
+                    <OpHelp k="btn_settings_reset" className="top-0.5 left-1" />
+                  </div>
+                  {onSignOut && !isPreviewMode && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={onSignOut}
+                        className="!min-w-0 h-8 pl-4 pr-3 rounded-lg bg-[#2A1519] border border-[#EF4444]/70 text-[#FCA5A5] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <LogOut className="w-3 h-3" /> Təhlükəsiz Çıxış
+                      </button>
+                      <OpHelp k="nav_signout" className="top-0.5 left-1" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* BLOCK 5: RBAC Permissions Overview (20 items) */}
+              <div className="relative rounded-xl bg-[#0D1A26] border border-[#1B3548] pl-5 pr-3.5 py-3.5 space-y-2.5">
+                <OpHelp k="settings_permissions" className="top-1.5 left-1.5" />
+                <h3 className="text-xs font-extrabold text-[#2DD4BF]">
+                  Vəzifə Səlahiyyətlərim ({countEnabledPerms}/20)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {STAFF_PERMISSION_META.map((p) => {
+                    const enabled = perms[p.key];
+                    return (
+                      <div
+                        key={p.key}
+                        className={`relative pl-5 pr-2.5 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
+                          enabled
+                            ? 'bg-[#0B2E26] border-[#10B981]/50 text-emerald-100'
+                            : 'bg-[#08121B] border-[#1B3548] text-slate-500'
+                        }`}
+                      >
+                        <AdminInfoHelpButton
+                          size="micro"
+                          tone="white"
+                          className="absolute top-1 left-1 z-10"
+                          content={STAFF_PERMISSION_HELP_META[p.key]}
+                        />
+                        <StaffPermissionIcon permKey={p.key} className="w-3.5 h-3.5 shrink-0" />
+                        <span className="font-bold truncate">{p.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </section>
           )}

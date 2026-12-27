@@ -19,6 +19,7 @@ import {
   loadSupportMessages,
   upsertStaffAccount,
 } from '../../services/worklifeStore.ts';
+import { loadOperatorPrefs } from '../../services/store/operatorDeskStore.ts';
 
 function OperatorLoginHarness() {
   const { account, signInWithCredentials, signOut } = useAuth();
@@ -136,25 +137,28 @@ describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)'
     expect(screen.getByTestId('operator-help-section_coordination')).toBeInTheDocument();
     expect(screen.getByTestId('operator-help-btn_dispatch_order')).toBeInTheDocument();
 
-    // Scroll controls exist for Main Panel (▲/▼), Left Queue (▲/▼/◄/►), and Right Chat (▲/▼/◄/►)
-    expect(screen.getByTestId('operator-panel-scroll-up')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-panel-scroll-down')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-queue-scroll-up')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-queue-scroll-down')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-queue-scroll-left')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-queue-scroll-right')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-chat-scroll-up')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-chat-scroll-down')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-chat-scroll-left')).toBeInTheDocument();
-    expect(screen.getByTestId('operator-chat-scroll-right')).toBeInTheDocument();
+    // Arrow scroll buttons removed in favor of automatic native edge scrollbars
+    expect(screen.queryByTestId('operator-panel-scroll-up')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-panel-scroll-down')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-queue-scroll-up')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-queue-scroll-down')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-queue-scroll-left')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-queue-scroll-right')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-chat-scroll-up')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-chat-scroll-down')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-chat-scroll-left')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('operator-chat-scroll-right')).not.toBeInTheDocument();
 
-    // Triggering scroll buttons works cleanly without errors
-    fireEvent.click(screen.getByTestId('operator-panel-scroll-down'));
-    fireEvent.click(screen.getByTestId('operator-panel-scroll-up'));
-    fireEvent.click(screen.getByTestId('operator-queue-scroll-down'));
-    fireEvent.click(screen.getByTestId('operator-queue-scroll-right'));
-    fireEvent.click(screen.getByTestId('operator-chat-scroll-down'));
-    fireEvent.click(screen.getByTestId('operator-chat-scroll-right'));
+    // Auto-scroll containers exist with overflow-auto wl-desktop-scroll
+    expect(screen.getByTestId('operator-workspace-scroll-area').className).toContain(
+      'wl-desktop-scroll'
+    );
+    expect(screen.getByTestId('operator-queue-scroll-area').className).toContain(
+      'wl-desktop-scroll'
+    );
+    expect(screen.getByTestId('operator-chat-scroll-area').className).toContain(
+      'wl-desktop-scroll'
+    );
 
     // Clicking ? opens compact Azerbaijani info popup without triggering sibling escalation
     fireEvent.click(shiftHelpBtn);
@@ -287,11 +291,55 @@ describe('Dedicated 5-Zone Operator & Dispetçer Panel (*operator* / operator1)'
     fireEvent.click(screen.getByTestId('operator-template-add-btn'));
     expect(loadOperatorTemplates().some((t) => t.title === 'Gecikmə üzrxahlığı')).toBe(true);
 
-    // 10. Open Live Map Radar via sidebar
+    // 10. Open Live Map (Real interactive Leaflet map) via sidebar
     fireEvent.click(screen.getByTestId('operator-nav-live_map'));
     expect(screen.getByTestId('operator-live-radar-map')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-leaflet-canvas')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-map-filter-jobs')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-map-city-baku')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-map-zoom-in')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-map-style-toggle')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('operator-map-filter-jobs'));
+    fireEvent.click(screen.getByTestId('operator-map-city-baku'));
+    fireEvent.click(screen.getByTestId('operator-map-zoom-in'));
+    fireEvent.click(screen.getByTestId('operator-map-style-toggle'));
 
-    // 11. Return to panel & open Telemetry -> toggle maintenance mode
+    // 11. Open Ayarlar & Profil hub -> 4 themes, density, toggles, shift save & reset
+    fireEvent.click(screen.getByTestId('staff-tab-profile'));
+    expect(screen.getByTestId('staff-module-profile')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-theme-deep-teal')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-theme-emerald-forest')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-theme-royal-violet')).toBeInTheDocument();
+    expect(screen.getByTestId('operator-theme-daylight-slate')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('operator-theme-daylight-slate'));
+    expect(screen.getByTestId('staff-role-portal').getAttribute('data-op-theme')).toBe(
+      'daylight-slate'
+    );
+    expect(loadOperatorPrefs().themeId).toBe('daylight-slate');
+
+    fireEvent.click(screen.getByTestId('operator-theme-emerald-forest'));
+    expect(screen.getByTestId('staff-role-portal').getAttribute('data-op-theme')).toBe(
+      'emerald-forest'
+    );
+    expect(loadOperatorPrefs().themeId).toBe('emerald-forest');
+
+    fireEvent.click(screen.getByTestId('operator-pref-toggle-sipAutoAnswer'));
+    expect(loadOperatorPrefs().sipAutoAnswer).toBe(true);
+
+    fireEvent.change(screen.getByTestId('operator-settings-shift-input'), {
+      target: { value: '10:00 - 19:00' },
+    });
+    fireEvent.click(screen.getByTestId('operator-settings-save-shift-btn'));
+    expect(
+      loadStaffAccounts().find((s) => s.login === '*operator*')?.shiftLabel
+    ).toBe('10:00 - 19:00');
+
+    fireEvent.click(screen.getByTestId('operator-settings-reset-btn'));
+    expect(loadOperatorPrefs().themeId).toBe('deep-teal');
+    expect(loadOperatorPrefs().sipAutoAnswer).toBe(false);
+
+    // 12. Return to panel & open Telemetry -> toggle maintenance mode
     fireEvent.click(screen.getByTestId('operator-nav-panel'));
     fireEvent.click(screen.getByTestId('staff-tab-telemetry'));
     expect(screen.getByTestId('staff-module-telemetry')).toBeInTheDocument();
