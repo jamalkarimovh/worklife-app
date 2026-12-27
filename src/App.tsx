@@ -7,7 +7,7 @@ import { ThemeProvider } from './core/theme.tsx';
 import { DesktopAuthWrapper } from './components/desktop/DesktopAuthWrapper.tsx';
 import { DesktopSidebar } from './components/desktop/DesktopSidebar.tsx';
 import { DesktopTopHeader } from './components/desktop/DesktopTopHeader.tsx';
-import { WebLandingPage, type ActivePortalId } from './components/desktop/WebLandingPage.tsx';
+import { WebLandingPage } from './components/desktop/WebLandingPage.tsx';
 import { BottomNav, type MainTab } from './components/layout/BottomNav.tsx';
 import { TopBar } from './components/layout/TopBar.tsx';
 import { DualAndroidStage } from './components/ui/AndroidPhoneFrame.tsx';
@@ -15,7 +15,6 @@ import { SplashScreen } from './components/ui/SplashScreen.tsx';
 import { useViewportMode } from './hooks/useViewportMode.ts';
 import {
   DEMO_UNLOCKED_PORTALS,
-  DEMO_USER_EMAIL,
   isDemoUserIdentifier,
 } from './modules/auth/AuthContext.tsx';
 import { AuthProvider, AuthScreen, useAuth } from './modules/auth/AuthModule.tsx';
@@ -113,7 +112,6 @@ function WorkLifeWorkspace({
     email,
     setActivePortal,
     updateProfileInfo,
-    signInWithCredentials,
     signOut,
   } = useAuth();
   const { isMobileLayout, isDesktopWeb, isWebShell } = useViewportMode();
@@ -513,25 +511,6 @@ function WorkLifeWorkspace({
     return loadStaffAccounts().find((s) => s.id === account.staffAccountId) ?? null;
   }, [account?.staffAccountId, isStaffAccount, readVersion]);
 
-  const handleDesktopDemoSignIn = useCallback(
-    async (portal: ActivePortalId) => {
-      const res = await signInWithCredentials({
-        identifier: DEMO_USER_EMAIL,
-        fullName: 'Demo İstifadəçi',
-        phone: '+994 50 111 22 33',
-        portal,
-        ownedPortals: [...DEMO_UNLOCKED_PORTALS],
-      });
-      if (!res.ok) {
-        showToast(res.error || t('auth.invalidCredentials'));
-        return;
-      }
-      setMountedTabs((prev) => (prev.includes('map') ? prev : [...prev, 'map']));
-      setActiveTab('map');
-    },
-    [setActiveTab, showToast, signInWithCredentials, t]
-  );
-
   if (!account) {
     if (isWebShell) {
       return (
@@ -542,13 +521,11 @@ function WorkLifeWorkspace({
               <WebLandingPage
                 onOpenLogin={() => setDesktopAuthView('login')}
                 onOpenRegister={() => setDesktopAuthView('register')}
-                onDemoSignIn={handleDesktopDemoSignIn}
               />
             ) : (
               <DesktopAuthWrapper
                 initialRegisterMode={desktopAuthView === 'register'}
                 onBackToLanding={() => setDesktopAuthView('landing')}
-                onDemoSignIn={handleDesktopDemoSignIn}
               />
             )}
           </div>

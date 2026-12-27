@@ -95,7 +95,14 @@ describe('WorkLife Desktop Web Platform', () => {
   it('launches Desktop Sidebar, TopHeader, and Split-View map after Demo Sign-In with locked company portal', async () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('landing-demo-market'));
+    expect(screen.queryByTestId('landing-demo-employer')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('landing-demo-worker')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('landing-demo-market')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('landing-demo-delivery')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('landing-login-btn'));
+    expect(screen.queryByTestId('desktop-auth-demo-employer')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('auth-demo-login-btn'));
 
     await waitFor(() => {
       expect(screen.getByTestId('desktop-sidebar')).toBeInTheDocument();
@@ -103,6 +110,7 @@ describe('WorkLife Desktop Web Platform', () => {
     });
 
     await waitFor(() => {
+      fireEvent.click(screen.getByTestId('desktop-nav-map'));
       expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
     });
 
@@ -256,10 +264,14 @@ describe('WorkLife Desktop Web Platform', () => {
   it('shows map-free Operations view on desktop Əməliyyatlar tab and keeps Split-View on Xəritə tab', async () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('landing-demo-employer'));
+    fireEvent.click(screen.getByTestId('landing-login-btn'));
+    fireEvent.click(screen.getByTestId('auth-demo-login-btn'));
 
     await waitFor(() => {
       expect(screen.getByTestId('desktop-sidebar')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('desktop-nav-map'));
+    await waitFor(() => {
       expect(screen.getByTestId('desktop-map-split-view')).toBeInTheDocument();
     });
 
@@ -372,7 +384,8 @@ describe('WorkLife Desktop Web Platform', () => {
   it('keeps sidebar collapse icon (not phone) and renders locked Paket and Receipts in Account Hub', async () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('landing-demo-employer'));
+    fireEvent.click(screen.getByTestId('landing-login-btn'));
+    fireEvent.click(screen.getByTestId('auth-demo-login-btn'));
     await waitFor(() => {
       expect(screen.getByTestId('desktop-sidebar-toggle')).toBeInTheDocument();
     });

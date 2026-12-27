@@ -1,25 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  BriefcaseBusiness,
   Globe,
   Moon,
-  Store,
   Sun,
-  Truck,
-  Wrench,
 } from 'lucide-react';
 import type { LanguageCode } from '../../core/countryConfig.ts';
 import { useI18n } from '../../core/locales/i18n.tsx';
 import { useTheme } from '../../core/theme.tsx';
 import { AuthScreen } from '../../modules/auth/AuthModule.tsx';
 import { WorkLifeLogo69 } from '../ui/WorkLifeLogo69.tsx';
-import type { ActivePortalId } from './WebLandingPage.tsx';
 
 interface DesktopAuthWrapperProps {
   initialRegisterMode?: boolean;
   onBackToLanding: () => void;
-  onDemoSignIn: (portal: ActivePortalId) => Promise<void> | void;
 }
 
 const LANG_OPTIONS: Array<{ code: LanguageCode; label: string }> = [
@@ -32,7 +26,6 @@ const LANG_OPTIONS: Array<{ code: LanguageCode; label: string }> = [
 export function DesktopAuthWrapper({
   initialRegisterMode = false,
   onBackToLanding,
-  onDemoSignIn,
 }: DesktopAuthWrapperProps) {
   const { locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
@@ -313,45 +306,6 @@ export function DesktopAuthWrapper({
             onModeChange={setIsRegisterView}
           />
         </div>
-
-        {/* Compact Quick Demo Row below card for effortless desktop evaluation */}
-        {!isRegisterView && (
-          <div className="mt-3.5 w-full max-w-[500px] space-y-1.5 wl-fade-in-up wl-delay-1">
-            <p className="text-center text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              {locale === 'en'
-                ? 'Quick Demo Access'
-                : locale === 'ru'
-                  ? 'Быстрый демо-вход'
-                  : locale === 'tr'
-                    ? 'Hızlı Demo Giriş'
-                    : 'Sürətli Demo Giriş'}
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(
-                [
-                  { id: 'employer', label: 'İşsahibi', icon: BriefcaseBusiness },
-                  { id: 'worker', label: 'Usta', icon: Wrench },
-                  { id: 'market', label: 'Market', icon: Store },
-                  { id: 'delivery', label: 'Kuryer', icon: Truck },
-                ] as const
-              ).map((btn) => {
-                const Icon = btn.icon;
-                return (
-                  <button
-                    key={btn.id}
-                    type="button"
-                    data-testid={`desktop-auth-demo-${btn.id}`}
-                    onClick={() => void onDemoSignIn(btn.id)}
-                    className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-[#101A2B]/90 hover:border-teal-500/70 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <Icon className="w-3.5 h-3.5 text-[#0D9488] dark:text-[#2DD4BF] shrink-0" />
-                    <span>{btn.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </main>
     </div>
   );

@@ -44,7 +44,6 @@ export type ActivePortalId = Exclude<PortalId, 'company'>;
 interface WebLandingPageProps {
   onOpenLogin: () => void;
   onOpenRegister: () => void;
-  onDemoSignIn: (portal: ActivePortalId) => Promise<void> | void;
 }
 
 type RegionFilter = 'all' | 'baku_absheron' | 'karabakh' | 'nakhchivan' | 'regions';
@@ -91,11 +90,6 @@ const COPY: Record<
     heroSubtitle: string;
     ctaPrimary: string;
     ctaSecondary: string;
-    demoHeading: string;
-    demoEmployer: string;
-    demoWorker: string;
-    demoMarket: string;
-    demoDelivery: string;
     aboutBadge: string;
     aboutTitle: string;
     aboutSubtitle: string;
@@ -104,7 +98,6 @@ const COPY: Record<
     aboutHighlights: Array<{ title: string; desc: string }>;
     howTitle: string;
     howStepActiveLabel: string;
-    howTryDemoPrefix: string;
     flowTitle: string;
     flowSubtitle: string;
     flowSteps: Array<{ title: string; desc: string; detail: string; role: ActivePortalId }>;
@@ -151,11 +144,6 @@ const COPY: Record<
       'İşsahibi, usta, tikinti marketi və kuryerləri tək canlı xəritə, real avtomobil marşrutu (OSRM), PIN/QR təhvil və real-vaxt sinxronizasiya ilə birləşdirən etibarlı platforma.',
     ctaPrimary: 'Tətbiqə Daxil Ol',
     ctaSecondary: 'Pulsuz Qeydiyyat',
-    demoHeading: 'Bir kliklə sürətli Demo Giriş:',
-    demoEmployer: 'İşsahibi Demo',
-    demoWorker: 'Usta Demo',
-    demoMarket: 'Market Demo',
-    demoDelivery: 'Kuryer Demo',
     aboutBadge: 'Proqram Haqqında',
     aboutTitle: 'WorkLife Nədir və Necə İşləyir?',
     aboutSubtitle:
@@ -179,7 +167,6 @@ const COPY: Record<
     ],
     howTitle: 'Addım-Addım İş Prinsipi (4 Mərhələ)',
     howStepActiveLabel: 'Aktiv addım',
-    howTryDemoPrefix: 'Sınaq üçün aç:',
     flowTitle: 'Canlı Ekosistem Axını',
     flowSubtitle: 'Telefon (APK) və Kompüter (Veb) 100% real-vaxt sinxron',
     flowSteps: [
@@ -333,11 +320,6 @@ const COPY: Record<
       'İşveren, usta, yapı market ve kuryeleri tek canlı harita, gerçek sürüş rotası (OSRM), PIN/QR teslimat ve gerçek zamanlı senkronizasyonla birleştirir.',
     ctaPrimary: 'Platforma Giriş Yap',
     ctaSecondary: 'Ücretsiz Kayıt',
-    demoHeading: 'Tek tıkla hızlı Demo Giriş:',
-    demoEmployer: 'İşveren Demo',
-    demoWorker: 'Usta Demo',
-    demoMarket: 'Market Demo',
-    demoDelivery: 'Kurye Demo',
     aboutBadge: 'Program Hakkında',
     aboutTitle: 'WorkLife Nedir ve Nasıl Çalışır?',
     aboutSubtitle:
@@ -361,7 +343,6 @@ const COPY: Record<
     ],
     howTitle: 'Adım Adım Çalışma Prensibi (4 Aşama)',
     howStepActiveLabel: 'Aktif adım',
-    howTryDemoPrefix: 'Denemek için aç:',
     flowTitle: 'Canlı Ekosistem Akışı',
     flowSubtitle: 'Telefon (APK) ve Bilgisayar (Web) %100 gerçek zamanlı senkron',
     flowSteps: [
@@ -479,11 +460,6 @@ const COPY: Record<
       'Объединяет заказчиков, мастеров, строительные маркеты и курьеров на одной живой карте с маршрутами OSRM, передачей по PIN/QR и синхронизацией в реальном времени.',
     ctaPrimary: 'Войти в систему',
     ctaSecondary: 'Бесплатная регистрация',
-    demoHeading: 'Быстрый демо-вход в один клик:',
-    demoEmployer: 'Демо Заказчик',
-    demoWorker: 'Демо Мастер',
-    demoMarket: 'Демо Маркет',
-    demoDelivery: 'Демо Курьер',
     aboutBadge: 'О программе',
     aboutTitle: 'Что такое WorkLife и как это работает?',
     aboutSubtitle:
@@ -507,7 +483,6 @@ const COPY: Record<
     ],
     howTitle: 'Пошаговый принцип работы (4 этапа)',
     howStepActiveLabel: 'Активный этап',
-    howTryDemoPrefix: 'Открыть демо:',
     flowTitle: 'Живой поток экосистемы',
     flowSubtitle: 'Телефон (APK) и компьютер (Веб) синхронизированы на 100%',
     flowSteps: [
@@ -625,11 +600,6 @@ const COPY: Record<
       'Connects employers, craftsmen, hardware markets, and couriers with a live map, real driving routes (OSRM), PIN/QR handover, and real-time sync.',
     ctaPrimary: 'Open Platform',
     ctaSecondary: 'Free Registration',
-    demoHeading: 'One-click instant Demo Sign-In:',
-    demoEmployer: 'Employer Demo',
-    demoWorker: 'Worker Demo',
-    demoMarket: 'Market Demo',
-    demoDelivery: 'Courier Demo',
     aboutBadge: 'About the Platform',
     aboutTitle: 'What Is WorkLife & How Does It Work?',
     aboutSubtitle:
@@ -653,7 +623,6 @@ const COPY: Record<
     ],
     howTitle: 'Step-by-Step Workflow (4 Stages)',
     howStepActiveLabel: 'Active step',
-    howTryDemoPrefix: 'Try live demo:',
     flowTitle: 'Live Ecosystem Flow',
     flowSubtitle: 'Phone (APK) and Desktop (Web) synced in real time',
     flowSteps: [
@@ -866,7 +835,6 @@ const LANGS: LanguageCode[] = ['az', 'tr', 'ru', 'en'];
 export function WebLandingPage({
   onOpenLogin,
   onOpenRegister,
-  onDemoSignIn,
 }: WebLandingPageProps) {
   const { locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
@@ -874,7 +842,6 @@ export function WebLandingPage({
 
   const [regionFilter, setRegionFilter] = useState<RegionFilter>('all');
   const [regionQuery, setRegionQuery] = useState('');
-  const [busyDemo, setBusyDemo] = useState<ActivePortalId | null>(null);
   const [activeFlowStep, setActiveFlowStep] = useState(0);
   const [isFlowPaused, setIsFlowPaused] = useState(false);
 
@@ -901,15 +868,6 @@ export function WebLandingPage({
       );
     });
   }, [regionFilter, regionQuery]);
-
-  const handleDemo = async (portal: ActivePortalId) => {
-    setBusyDemo(portal);
-    try {
-      await onDemoSignIn(portal);
-    } finally {
-      setBusyDemo(null);
-    }
-  };
 
   return (
     <div
@@ -1143,38 +1101,6 @@ export function WebLandingPage({
                 {copy.ctaSecondary}
               </button>
             </div>
-
-            {/* Subtle Divider + 4-Across Demo Buttons */}
-            <div className="pt-6 border-t border-white/12 space-y-3 max-w-[630px] wl-fade-in-up wl-delay-3">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                {copy.demoHeading}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {(
-                  [
-                    { id: 'employer', label: copy.demoEmployer, icon: BriefcaseBusiness, cls: 'hover:border-sky-400/80 hover:bg-sky-500/15' },
-                    { id: 'worker', label: copy.demoWorker, icon: Wrench, cls: 'hover:border-[#2DD4BF]/80 hover:bg-[#0D9488]/20' },
-                    { id: 'market', label: copy.demoMarket, icon: Store, cls: 'hover:border-amber-400/80 hover:bg-[#D97706]/20' },
-                    { id: 'delivery', label: copy.demoDelivery, icon: Truck, cls: 'hover:border-cyan-400/80 hover:bg-cyan-500/15' },
-                  ] as const
-                ).map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-testid={`landing-demo-${item.id}`}
-                      disabled={busyDemo !== null}
-                      onClick={() => void handleDemo(item.id)}
-                      className={`px-3 h-11 rounded-xl bg-[#101C2F]/80 border border-slate-700/85 backdrop-blur-sm text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 ${item.cls}`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0 text-slate-300" />
-                      <span className="truncate">{busyDemo === item.id ? '...' : item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -1235,13 +1161,7 @@ export function WebLandingPage({
                     key={r}
                     className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-slate-100 dark:bg-[#152238] border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-200"
                   >
-                    {r === 'employer'
-                      ? copy.demoEmployer
-                      : r === 'worker'
-                        ? copy.demoWorker
-                        : r === 'market'
-                          ? copy.demoMarket
-                          : copy.demoDelivery}
+                    {copy.portalCards[r].title}
                   </span>
                 ))}
               </div>
@@ -1370,19 +1290,10 @@ export function WebLandingPage({
                   </div>
                   <button
                     type="button"
-                    onClick={() => void handleDemo(current.role)}
+                    onClick={onOpenLogin}
                     className="h-10 px-4 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                   >
-                    <span>
-                      {copy.howTryDemoPrefix}{' '}
-                      {current.role === 'employer'
-                        ? copy.demoEmployer
-                        : current.role === 'worker'
-                          ? copy.demoWorker
-                          : current.role === 'market'
-                            ? copy.demoMarket
-                            : copy.demoDelivery}
-                    </span>
+                    <span>{copy.loginBtn}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1485,19 +1396,6 @@ export function WebLandingPage({
                     ))}
                   </ul>
                 </div>
-
-                {!isLocked && (
-                  <div className="relative z-10 flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleDemo(meta.id as ActivePortalId)}
-                      className={`h-9 px-4 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors hover:brightness-110 ${meta.badgeBg}`}
-                    >
-                      <span>Demo</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
               </div>
             );
           })}
