@@ -50,6 +50,12 @@ describe('WorkLife Desktop Web Platform', () => {
     expect(screen.getByTestId('landing-portal-worker')).toBeInTheDocument();
     expect(screen.getByTestId('landing-portal-market')).toBeInTheDocument();
     expect(screen.getByTestId('landing-portal-delivery')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-hero-animated-network')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-about-section')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-how-step-0')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-how-step-3')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('landing-how-step-2'));
+    expect(screen.getByTestId('landing-how-active-detail')).toHaveTextContent(/Market/i);
 
     const companyCard = screen.getByTestId('landing-portal-company');
     expect(companyCard).toHaveAttribute('aria-disabled', 'true');
@@ -76,6 +82,7 @@ describe('WorkLife Desktop Web Platform', () => {
     const wrapper = screen.getByTestId('desktop-auth-wrapper');
     expect(wrapper).toBeInTheDocument();
     expect(wrapper.querySelector('aside')).toBeNull();
+    expect(screen.getByTestId('desktop-auth-animated-backdrop')).toBeInTheDocument();
     expect(screen.getByTestId('auth-screen-root')).toBeInTheDocument();
     expect(screen.getByTestId('register-platform-grid').children).toHaveLength(5);
     expect(screen.getByTestId('second-role-none')).toHaveTextContent('Yalnız İşsahibi');
@@ -382,6 +389,16 @@ describe('WorkLife Desktop Web Platform', () => {
     expect(toggleBtn.querySelector('.lucide-panel-left-open')).not.toBeNull();
 
     // Account Hub shows locked Paket (Future) and locked Receipts, and Düzəliş et opens edit mode directly
+    fireEvent.click(screen.getByTestId('desktop-nav-menu'));
+    await waitFor(() => {
+      expect(screen.getByTestId('menu-art-published')).toBeInTheDocument();
+      expect(screen.getByTestId('menu-art-in_progress')).toBeInTheDocument();
+      expect(screen.getByTestId('menu-art-reviews')).toBeInTheDocument();
+      expect(screen.getByTestId('menu-art-history')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('desktop-nav-profile')).toBeInTheDocument();
+    expect(screen.queryByTestId('desktop-sidebar-signout')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('desktop-nav-profile'));
     await waitFor(() => {
       expect(screen.getByTestId('desktop-account-hero-card')).toBeInTheDocument();
@@ -393,6 +410,16 @@ describe('WorkLife Desktop Web Platform', () => {
     await waitFor(() => {
       expect(screen.getByTestId('profile-info-card')).toBeInTheDocument();
       expect(screen.getByTestId('personal-details-save-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('profile-signout-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('profile-delete-account-btn')).toBeInTheDocument();
+    });
+
+    // Switch portal to Worker and verify 30-photo portfolio gallery renders inside Profile
+    fireEvent.click(screen.getByTestId('desktop-portal-switcher'));
+    fireEvent.click(screen.getByTestId('desktop-portal-option-worker'));
+    await waitFor(() => {
+      expect(screen.getByTestId('worker-portfolio-gallery')).toBeInTheDocument();
+      expect(screen.getByTestId('worker-portfolio-count')).toHaveTextContent('0/30');
     });
   });
 });

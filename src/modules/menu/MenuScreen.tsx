@@ -2317,7 +2317,7 @@ export function MenuScreen({
               onClick={() => onChangeSubView('published_jobs')}
               className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-emerald-50/90 dark:bg-[#0F1E25] dark:bg-gradient-to-br dark:from-emerald-950/55 dark:via-[#0F2024] dark:to-[#0F1926] border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
                 <MenuBlueprintArt kind="published" />
               </div>
               <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2360,7 +2360,7 @@ export function MenuScreen({
               }}
               className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
                 <MenuBlueprintArt kind="in_progress" />
               </div>
               <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2406,7 +2406,7 @@ export function MenuScreen({
               onClick={() => onChangeSubView('published_jobs')}
               className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-emerald-50/90 dark:bg-[#0F1E25] dark:bg-gradient-to-br dark:from-emerald-950/55 dark:via-[#0F2024] dark:to-[#0F1926] border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
                 <MenuBlueprintArt kind="published" />
               </div>
               <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2441,7 +2441,7 @@ export function MenuScreen({
               }}
               className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
                 <MenuBlueprintArt kind="in_progress" />
               </div>
               <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2479,7 +2479,7 @@ export function MenuScreen({
             }}
             className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
           >
-            <div className="hidden md:block absolute right-10 bottom-0 z-0">
+            <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
               <MenuBlueprintArt kind="in_progress" />
             </div>
             <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2793,7 +2793,7 @@ export function MenuScreen({
               onClick={() => onChangeSubView('personal_couriers')}
               className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-sky-50/90 dark:bg-[#0F1B2B] dark:bg-gradient-to-br dark:from-sky-950/50 dark:via-[#0F1B2B] dark:to-[#101827] border border-sky-300/90 dark:border-sky-500/45 hover:border-sky-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
                 <MenuBlueprintArt kind="couriers" />
               </div>
               <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2825,7 +2825,7 @@ export function MenuScreen({
               onClick={() => onChangeSubView('market_archive')}
               className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-amber-50/90 dark:bg-[#1B1915] dark:bg-gradient-to-br dark:from-amber-950/45 dark:via-[#1C1A16] dark:to-[#111926] border border-amber-300/90 dark:border-amber-500/45 hover:border-amber-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="hidden md:block absolute right-10 bottom-0 z-0">
+              <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
                 <MenuBlueprintArt kind="archive" />
               </div>
               <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2889,7 +2889,7 @@ export function MenuScreen({
           onClick={() => onChangeSubView('reviews')}
           className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-orange-50/90 dark:bg-[#1C1615] dark:bg-gradient-to-br dark:from-orange-950/45 dark:via-[#1D1615] dark:to-[#111926] border border-orange-300/90 dark:border-orange-500/45 hover:border-orange-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
         >
-          <div className="hidden md:block absolute right-10 bottom-0 z-0">
+          <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
             <MenuBlueprintArt kind="reviews" />
           </div>
           <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -2931,7 +2931,7 @@ export function MenuScreen({
             onClick={() => onChangeSubView('history')}
             className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-sky-50/90 dark:bg-[#0F1B2B] dark:bg-gradient-to-br dark:from-sky-950/50 dark:via-[#0F1B2B] dark:to-[#101827] border border-sky-300/90 dark:border-sky-500/45 hover:border-sky-500 transition-[border-color] flex items-center justify-between gap-3 cursor-pointer"
           >
-            <div className="hidden md:block absolute right-10 bottom-0 z-0">
+            <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
               <MenuBlueprintArt kind="history" />
             </div>
             <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -3028,7 +3028,7 @@ export function MenuScreen({
               }`}
             >
               {isCompanyDeactivated && (
-                <div className="hidden md:block absolute right-4 bottom-0 z-0">
+                <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
                   <MenuBlueprintArt kind="company" />
                 </div>
               )}
@@ -3081,7 +3081,7 @@ export function MenuScreen({
             data-testid="menu-employer-professions-disabled"
             className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-slate-100/80 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 opacity-90 flex items-center justify-between gap-3 shadow-none cursor-not-allowed"
           >
-            <div className="hidden md:block absolute right-4 bottom-0 z-0">
+            <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
               <MenuBlueprintArt kind="professions" />
             </div>
             <div className="relative z-10 flex items-start gap-3.5 min-w-0">
@@ -3116,7 +3116,7 @@ export function MenuScreen({
           data-testid="menu-receipts-invoices-card"
           className="relative overflow-hidden w-full text-left p-4 md:p-5 rounded-2xl bg-slate-100/80 dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800/90 opacity-90 flex items-center justify-between gap-3 cursor-not-allowed"
         >
-          <div className="hidden md:block absolute right-4 bottom-0 z-0">
+          <div className="hidden md:block absolute inset-y-0 right-0 w-[56%] z-0 pointer-events-none select-none">
             <MenuBlueprintArt kind="receipts" />
           </div>
           <div className="relative z-10 flex items-start gap-3.5 min-w-0">

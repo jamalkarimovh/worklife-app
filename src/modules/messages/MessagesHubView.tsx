@@ -7,7 +7,6 @@ import {
   RefreshCw,
   Search,
   Send,
-  ShieldCheck,
   Trash2,
   UserPlus,
 } from 'lucide-react';
@@ -27,6 +26,7 @@ import {
   sendUnifiedChatMessage,
   subscribeWorkLifeState,
   type ChatSenderRole,
+  type ExecutiveLetter,
   type JobListing,
   type MaterialOrder,
   type PersonalDirectThread,
@@ -59,7 +59,7 @@ interface MessagesHubViewProps {
 
 interface ConversationRow {
   id: string;
-  source: 'unified' | 'personal';
+  source: 'unified' | 'personal' | 'executive';
   peerName: string;
   peerAvatarUrl?: string;
   roleTag: string;
@@ -69,6 +69,7 @@ interface ConversationRow {
   unreadCount: number;
   unifiedThread?: UnifiedChatThread;
   personalThread?: PersonalDirectThread;
+  executiveLetter?: ExecutiveLetter;
 }
 
 export function MessagesHubView({
@@ -81,7 +82,6 @@ export function MessagesHubView({
 }: MessagesHubViewProps) {
   const { locale } = useI18n();
   const [version, setVersion] = useState(0);
-  const [hubSection, setHubSection] = useState<'chats' | 'executive'>('chats');
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showNewChatSearch, setShowNewChatSearch] = useState(false);
@@ -124,11 +124,6 @@ export function MessagesHubView({
     void version;
     return getExecutiveLettersForUser({ userUid, portal: activePortal });
   }, [userUid, activePortal, version]);
-
-  const unreadExecutiveCount = useMemo(
-    () => executiveLetters.filter((l) => !userUid || !l.readByUids.includes(userUid)).length,
-    [executiveLetters, userUid]
-  );
 
   const conversations = useMemo<ConversationRow[]>(() => {
     const rows: ConversationRow[] = [];
@@ -206,7 +201,36 @@ export function MessagesHubView({
       });
     }
 
+    for (const letter of executiveLetters) {
+      const isUnread = !userUid || !letter.readByUids.includes(userUid);
+      const roleLabel =
+        letter.senderRole === 'super_admin' ? 'Super Admin' : 'Admin · Operator';
+      rows.push({
+        id: `exec_${letter.id}`,
+        source: 'executive',
+        peerName: letter.senderName || roleLabel,
+        roleTag: `${roleLabel} · ${
+          letter.kind === 'offer'
+            ? 'Xüsusi Təklif'
+            : letter.kind === 'warning'
+              ? 'Rəsmi Xəbərdarlıq'
+              : 'Rəsmi Mesaj'
+        }`,
+        subtitle: letter.title,
+        lastMessage: `${letter.title} — ${letter.body}`,
+        lastTime: letter.createdAtIso
+          ? new Date(letter.createdAtIso).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : '',
+        unreadCount: isUnread ? 1 : 0,
+        executiveLetter: letter,
+      });
+    }
+
     return rows.filter((row) => {
+      if (row.source === 'executive') return true;
       const clearedAtCount = clearedChatMap[row.id];
       if (clearedAtCount === undefined) return true;
       const msgCount =
@@ -215,7 +239,7 @@ export function MessagesHubView({
           : (row.personalThread?.messages.length ?? 0);
       return msgCount > clearedAtCount;
     });
-  }, [unifiedThreads, personalThreads, jobs, marketOrders, userUid, activePortal, clearedChatMap]);
+  }, [unifiedThreads, personalThreads, executiveLetters, jobs, marketOrders, userUid, activePortal, clearedChatMap]);
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -242,6 +266,10 @@ export function MessagesHubView({
       }
     } else if (selectedRow.source === 'personal' && selectedRow.unreadCount > 0) {
       markPersonalThreadRead(selectedRow.id, userUid);
+    } else if (selectedRow.source === 'executive' && selectedRow.executiveLetter && userUid) {
+      if (selectedRow.unreadCount > 0) {
+        markExecutiveLetterRead(selectedRow.executiveLetter.id, userUid);
+      }
     }
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [selectedRow, userKey, userUid]);
@@ -371,6 +399,52 @@ export function MessagesHubView({
 
   // Dedicated 1-on-1 Chat View (WhatsApp-style)
   if (selectedRow) {
+    if (selectedRow.source === 'executive' && selectedRow.executiveLetter) {
+      const letter = selectedRow.executiveLetter;
+      return (
+        <div
+          data-testid="executive-letter-detail-view"
+          className="flex flex-col min-h-[calc(100dvh-7.5rem)] lg:max-w-5xl lg:mx-auto lg:my-4 lg:rounded-2xl lg:border lg:border-slate-200 dark:lg:border-slate-800 lg:overflow-hidden bg-slate-50 dark:bg-[#0D1523]"
+        >
+          <div className="sticky top-0 z-10 px-3 py-2.5 bg-white dark:bg-[#111A2B] border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+            <button
+              type="button"
+              data-testid="messages-back-to-list-btn"
+              aria-label="Söhbətlərə qayıt"
+              onClick={() => setSelectedRowId(null)}
+              className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <AvatarBadge name={selectedRow.peerName} sizeClassName="w-9 h-9 rounded-full" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                {selectedRow.peerName}
+              </p>
+              <p className="text-[10.5px] text-teal-600 dark:text-teal-400 font-semibold truncate">
+                {selectedRow.roleTag}
+              </p>
+            </div>
+          </div>
+          <div className="flex-1 p-4 space-y-3">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 space-y-2 max-w-2xl">
+              <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Mail className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                <span>{letter.title}</span>
+              </p>
+              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                {letter.body}
+              </p>
+              <p className="text-[10px] font-mono text-slate-400">
+                {letter.senderName} ({letter.senderRole === 'super_admin' ? 'Super Admin' : 'Admin'}) ·{' '}
+                {new Date(letter.createdAtIso).toLocaleString()}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const messages =
       selectedRow.source === 'unified'
         ? (selectedRow.unifiedThread?.messages ?? []).map((m) => ({
@@ -586,109 +660,14 @@ export function MessagesHubView({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5" role="tablist" aria-label="Mesaj bölmələri">
-        <button
-          type="button"
-          data-testid="messages-tab-chats"
-          role="tab"
-          aria-selected={hubSection === 'chats'}
-          onClick={() => setHubSection('chats')}
-          className={`min-h-9 px-2.5 rounded-xl text-xs font-extrabold border inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-            hubSection === 'chats'
-              ? 'bg-slate-900 dark:bg-teal-600 text-white border-slate-900 dark:border-teal-600'
-              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-          }`}
-        >
-          <MessageCircle className="w-3.5 h-3.5" />
-          <span>Söhbətlər ({conversations.length})</span>
-        </button>
-        <button
-          type="button"
-          data-testid="messages-tab-executive"
-          role="tab"
-          aria-selected={hubSection === 'executive'}
-          onClick={() => setHubSection('executive')}
-          className={`min-h-9 px-2.5 rounded-xl text-xs font-extrabold border inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-            hubSection === 'executive'
-              ? 'bg-indigo-700 text-white border-indigo-700'
-              : 'bg-white dark:bg-[#111A2B] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>İdarə Heyəti</span>
-          {unreadExecutiveCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9.5px] font-black">
-              {unreadExecutiveCount}
-            </span>
-          )}
-        </button>
+      <div
+        data-testid="messages-tab-chats"
+        className="px-3 py-2 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 bg-slate-900 dark:bg-[#102A34] text-white border-slate-900 dark:border-teal-400/50 w-fit"
+      >
+        <MessageCircle className="w-3.5 h-3.5" />
+        <span>Söhbətlər ({conversations.length})</span>
       </div>
 
-      {hubSection === 'executive' ? (
-        <div data-testid="executive-letters-inbox" className="space-y-2">
-          {executiveLetters.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-white dark:bg-[#111A2B] border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
-              <Mail className="w-7 h-7 text-slate-300 dark:text-slate-600 mx-auto" />
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                İdarə Heyətindən məktub yoxdur
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Admin və ya Super Admin tərəfindən göndərilən rəsmi məktublar və təkliflər burada (istifadəçi çatlarından və sistem bildirişlərindən ayrı) görünəcək.
-              </p>
-            </div>
-          ) : (
-            executiveLetters.map((letter) => {
-              const isUnread = !userUid || !letter.readByUids.includes(userUid);
-              return (
-                <div
-                  key={letter.id}
-                  data-testid={`executive-letter-${letter.id}`}
-                  className={`p-3.5 rounded-2xl border space-y-1.5 ${
-                    isUnread
-                      ? 'bg-indigo-50/80 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-700'
-                      : 'bg-white dark:bg-[#111A2B] border-slate-200 dark:border-slate-800'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="inline-block px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-indigo-600 text-white mb-1">
-                        {letter.kind === 'offer'
-                          ? 'Xüsusi Təklif'
-                          : letter.kind === 'warning'
-                            ? 'Rəsmi Xəbərdarlıq'
-                            : 'İdarə Heyəti Məktubu'}
-                      </span>
-                      <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">
-                        {letter.title}
-                      </h3>
-                    </div>
-                    {isUnread && userUid && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          markExecutiveLetterRead(letter.id, userUid);
-                          setVersion((v) => v + 1);
-                        }}
-                        className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold shrink-0 cursor-pointer"
-                      >
-                        Oxundu
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-[11.5px] text-slate-700 dark:text-slate-200 leading-relaxed">
-                    {letter.body}
-                  </p>
-                  <p className="text-[10px] text-slate-500">
-                    {letter.senderName} ({letter.senderRole === 'super_admin' ? 'Super Admin' : 'Admin'}) ·{' '}
-                    {new Date(letter.createdAtIso).toLocaleString()}
-                  </p>
-                </div>
-              );
-            })
-          )}
-        </div>
-      ) : (
-        <>
       {showNewChatSearch && (
         <div className="p-3 rounded-2xl bg-white dark:bg-[#111A2B] border border-teal-300 dark:border-teal-700 space-y-2">
           <input
@@ -805,8 +784,6 @@ export function MessagesHubView({
             </button>
           ))}
         </div>
-      )}
-        </>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BriefcaseBusiness, Check, CheckCircle2, Copy, Flag, KeyRound, LogOut, MapPin, Send, Shield, Star, Truck, X } from 'lucide-react';
+import { BriefcaseBusiness, Check, CheckCircle2, Copy, Flag, KeyRound, LogOut, MapPin, Send, Shield, Star, Trash2, Truck, X } from 'lucide-react';
 import type { PortalId } from '../../../core/countryConfig.ts';
 import { useI18n } from '../../../core/locales/i18n.tsx';
 import { isSafeImageUrl } from '../../../core/security.ts';
@@ -25,6 +25,7 @@ import {
   type PendingSubscriptionTarget,
 } from './SubscriptionCheckoutModal.tsx';
 import { SubscriptionPlansCard } from './SubscriptionPlansCard.tsx';
+import { WorkerPortfolioGallery } from './WorkerPortfolioGallery.tsx';
 
 interface ProfileScreenProps {
   activePortal: PortalId;
@@ -56,9 +57,11 @@ export function ProfileScreen({
     updateProfileInfo,
     changePassword,
     signOut,
+    deleteAccount,
   } = useAuth();
 
   const [showAvatarActionModal, setShowAvatarActionModal] = useState(initialOpenAvatar);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   const [copiedPinJobId, setCopiedPinJobId] = useState<string | null>(null);
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -627,6 +630,10 @@ export function ProfileScreen({
         }
       />
 
+      {activePortal === 'worker' && (
+        <WorkerPortfolioGallery uid={account.uid} editable onShowToast={notify} />
+      )}
+
       <SubscriptionPlansCard
         account={account}
         onSelectFreeTier={(role, tier) => {
@@ -636,14 +643,59 @@ export function ProfileScreen({
         onRequestUpgrade={(target) => setPendingSubTier(target)}
       />
 
-      <button
-        type="button"
-        onClick={signOut}
-        className="w-full min-h-11 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
-      >
-        <LogOut className="w-4 h-4" />
-        <span>{t('auth.signOut')}</span>
-      </button>
+      <div className="space-y-2.5 pt-1">
+        <button
+          type="button"
+          data-testid="profile-signout-btn"
+          onClick={signOut}
+          className="w-full min-h-11 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>{t('auth.signOut')}</span>
+        </button>
+
+        {!confirmDeleteOpen ? (
+          <button
+            type="button"
+            data-testid="profile-delete-account-btn"
+            onClick={() => setConfirmDeleteOpen(true)}
+            className="w-full min-h-11 rounded-2xl border border-rose-400/70 dark:border-rose-800/80 bg-white dark:bg-[#1A1016] hover:bg-rose-600 text-rose-700 dark:text-rose-400 hover:text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>{t('acc.deleteAccount')}</span>
+          </button>
+        ) : (
+          <div
+            data-testid="profile-delete-confirm-box"
+            className="p-4 rounded-2xl border border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 space-y-3"
+          >
+            <p className="text-xs font-extrabold text-rose-900 dark:text-rose-200">
+              Hesabınızı tamamilə silmək istədiyinizə əminsiniz? Bu əməliyyat geri qaytarıla bilməz.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="profile-delete-cancel-btn"
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="min-h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111A2B] text-slate-800 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Ləğv et
+              </button>
+              <button
+                type="button"
+                data-testid="profile-delete-confirm-btn"
+                onClick={() => {
+                  setConfirmDeleteOpen(false);
+                  deleteAccount();
+                }}
+                className="min-h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Bəli, hesabı sil
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {showAvatarActionModal && (
         <AvatarActionModal

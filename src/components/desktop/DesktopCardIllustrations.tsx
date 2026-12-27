@@ -1,4 +1,10 @@
 import type { PortalId } from '../../core/countryConfig.ts';
+import heroBakuBg from '../../assets/desktop/hero-baku.jpg';
+import portalCompanyBg from '../../assets/desktop/portal-company.jpg';
+import portalDeliveryBg from '../../assets/desktop/portal-delivery.jpg';
+import portalEmployerBg from '../../assets/desktop/portal-employer.jpg';
+import portalMarketBg from '../../assets/desktop/portal-market.jpg';
+import portalWorkerBg from '../../assets/desktop/portal-worker.jpg';
 
 export type MenuArtKind =
   | 'published'
@@ -134,102 +140,83 @@ export function PortalBlueprintArt({ portal }: { portal: PortalId }) {
   );
 }
 
+const MENU_CARD_MEDIA: Record<
+  MenuArtKind,
+  { src: string; tint: string; objectPos?: string; opacityClass?: string }
+> = {
+  published: {
+    src: portalEmployerBg,
+    tint: 'dark:from-emerald-950/35 dark:via-emerald-700/15 dark:to-transparent',
+    objectPos: 'object-right',
+  },
+  in_progress: {
+    src: portalWorkerBg,
+    tint: 'dark:from-amber-950/35 dark:via-amber-600/20 dark:to-transparent',
+    objectPos: 'object-right',
+  },
+  reviews: {
+    src: heroBakuBg,
+    tint: 'dark:from-orange-950/35 dark:via-orange-600/20 dark:to-transparent',
+    objectPos: 'object-[82%_58%]',
+  },
+  history: {
+    src: portalMarketBg,
+    tint: 'dark:from-sky-950/35 dark:via-sky-600/20 dark:to-transparent',
+    objectPos: 'object-right',
+  },
+  archive: {
+    src: portalMarketBg,
+    tint: 'dark:from-sky-950/35 dark:via-sky-600/20 dark:to-transparent',
+    objectPos: 'object-right',
+  },
+  couriers: {
+    src: portalDeliveryBg,
+    tint: 'dark:from-cyan-950/35 dark:via-cyan-600/20 dark:to-transparent',
+    objectPos: 'object-right',
+  },
+  professions: {
+    src: portalWorkerBg,
+    tint: 'dark:from-slate-950/40 dark:via-slate-600/25 dark:to-transparent',
+    objectPos: 'object-right',
+    opacityClass: 'opacity-18 dark:opacity-28',
+  },
+  receipts: {
+    src: portalCompanyBg,
+    tint: 'dark:from-slate-950/45 dark:via-slate-700/25 dark:to-transparent',
+    objectPos: 'object-right',
+    opacityClass: 'opacity-18 dark:opacity-26',
+  },
+  company: {
+    src: portalCompanyBg,
+    tint: 'dark:from-indigo-950/45 dark:via-indigo-700/20 dark:to-transparent',
+    objectPos: 'object-right',
+    opacityClass: 'opacity-20 dark:opacity-34',
+  },
+};
+
 export function MenuBlueprintArt({ kind }: { kind: MenuArtKind }) {
-  const cls = 'pointer-events-none select-none w-[116px] h-[96px] opacity-30 dark:opacity-25';
-  if (kind === 'published') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-emerald-400`}>
-        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="24" y="16" width="58" height="68" rx="6" />
-          <path d="M36 32 H68 M36 44 H64 M36 56 H54" />
-          <path d="M62 66 L96 52 V82 L62 72 Z" />
-          <path d="M96 58 C102 60 102 74 96 76" />
-        </g>
-      </svg>
-    );
-  }
-  if (kind === 'in_progress') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-amber-400`}>
-        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="58" cy="48" r="28" strokeDasharray="5 5" />
-          <path d="M36 72 L78 30" />
-          <path d="M40 30 L80 70" />
-          <circle cx="58" cy="48" r="10" />
-        </g>
-      </svg>
-    );
-  }
-  if (kind === 'reviews') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-orange-400`}>
-        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22 24 H96 V68 H56 L36 86 V68 H22 Z" />
-          <path d="M36 46 H82" strokeOpacity="0.6" />
-          <path d="M36 56 H68" strokeOpacity="0.6" />
-          <circle cx="42" cy="36" r="3" />
-          <circle cx="56" cy="36" r="3" />
-          <circle cx="70" cy="36" r="3" />
-          <circle cx="84" cy="36" r="3" />
-        </g>
-      </svg>
-    );
-  }
-  if (kind === 'history' || kind === 'archive') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-sky-400`}>
-        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="22" y="22" width="66" height="58" rx="6" />
-          <path d="M22 38 H88 M40 16 V28 M70 16 V28" />
-          <path d="M36 50 H48 M56 50 H68 M36 64 H48" strokeOpacity="0.7" />
-          <circle cx="82" cy="70" r="18" fill="none" />
-          <path d="M82 60 V70 L89 74" />
-        </g>
-      </svg>
-    );
-  }
-  if (kind === 'couriers') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-sky-400`}>
-        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="16" y="34" width="52" height="34" rx="4" />
-          <path d="M68 44 H88 L98 56 V68 H68 Z" />
-          <circle cx="36" cy="72" r="8" />
-          <circle cx="80" cy="72" r="8" />
-        </g>
-      </svg>
-    );
-  }
-  if (kind === 'professions') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-slate-400`}>
-        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="24" y="38" width="72" height="44" rx="6" />
-          <path d="M46 38 V28 H74 V38 M24 54 H96" />
-          <path d="M54 54 V64 H66 V54" />
-        </g>
-      </svg>
-    );
-  }
-  if (kind === 'receipts') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-slate-400`}>
-        <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M30 16 H84 V84 L75 78 L66 84 L57 78 L48 84 L39 78 L30 84 Z" />
-          <path d="M42 32 H72 M42 44 H72 M42 56 H62 M42 68 H56" />
-        </g>
-      </svg>
-    );
-  }
+  const media = MENU_CARD_MEDIA[kind] ?? MENU_CARD_MEDIA.company;
   return (
-    <svg aria-hidden="true" viewBox="0 0 120 100" fill="none" className={`${cls} text-indigo-400`}>
-      <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M22 86 H98" />
-        <rect x="30" y="24" width="38" height="62" rx="2" />
-        <rect x="68" y="42" width="24" height="44" rx="2" />
-        <path d="M40 36 H58 M40 48 H58 M40 60 H58 M40 72 H58" strokeOpacity="0.7" />
-      </g>
-    </svg>
+    <div
+      data-testid={`menu-art-${kind}`}
+      aria-hidden="true"
+      className="pointer-events-none select-none relative w-full h-full overflow-hidden"
+    >
+      <img
+        src={media.src}
+        alt=""
+        className={`w-full h-full object-cover ${media.objectPos ?? 'object-right'} transition-transform duration-500 ${media.opacityClass ?? 'opacity-20 dark:opacity-48'}`}
+        style={{
+          maskImage:
+            'linear-gradient(to left, rgba(0,0,0,0.92) 22%, rgba(0,0,0,0.4) 60%, rgba(0,0,0,0) 100%)',
+          WebkitMaskImage:
+            'linear-gradient(to left, rgba(0,0,0,0.92) 22%, rgba(0,0,0,0.4) 60%, rgba(0,0,0,0) 100%)',
+        }}
+      />
+      <div
+        className={`absolute inset-0 bg-gradient-to-l from-transparent via-white/30 to-white/75 ${media.tint}`}
+      />
+    </div>
   );
 }
 

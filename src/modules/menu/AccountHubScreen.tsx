@@ -6,7 +6,6 @@ import {
   FileText,
   Headphones,
   Lock,
-  LogOut,
   Mail,
   MessageCircle,
   Pencil,
@@ -60,7 +59,7 @@ export function AccountScreen({
   onShowToast,
 }: AccountScreenProps) {
   const { t, locale } = useI18n();
-  const { account, contactPhone, whatsappBusinessPhone, email, maskedPhone, signOut } = useAuth();
+  const { account, contactPhone, whatsappBusinessPhone, email, maskedPhone } = useAuth();
   const [profileLaunchIntent, setProfileLaunchIntent] = useState<'default' | 'edit' | 'avatar'>('default');
   const openProfileWith = (intent: 'default' | 'edit' | 'avatar') => {
     setProfileLaunchIntent(intent);
@@ -664,15 +663,6 @@ export function AccountScreen({
           );
         })}
       </div>
-
-      <button
-        type="button"
-        onClick={signOut}
-        className="w-full min-h-11 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/80 text-rose-700 dark:text-rose-300 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
-      >
-        <LogOut className="w-4 h-4" />
-        <span>{t('acc.signOut')}</span>
-      </button>
     </div>
   );
 }

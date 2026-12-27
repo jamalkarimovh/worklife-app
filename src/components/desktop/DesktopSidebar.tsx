@@ -4,7 +4,6 @@ import {
   ClipboardList,
   Home,
   LayoutGrid,
-  LogOut,
   MapPin,
   MessageSquare,
   PanelLeftClose,
@@ -88,11 +87,12 @@ export function DesktopSidebar({
   unreadChatCount = 0,
   isManagementAccount,
   onOpenAdminPanel,
-  onSignOut,
+  onSignOut: _onSignOut,
   userDisplayName,
   userIdCode,
   avatarUrl,
 }: DesktopSidebarProps) {
+  void _onSignOut;
   const { t, locale } = useI18n();
   const [, setTick] = useState(0);
 
@@ -181,8 +181,8 @@ export function DesktopSidebar({
           collapsed ? 'justify-center px-0' : ''
         } ${
           active
-            ? 'border-teal-500/70 dark:border-teal-400/70 bg-teal-50 dark:bg-[#102A34] text-teal-800 dark:text-white font-extrabold wl-nav-active-ring'
-            : 'border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-white font-semibold'
+            ? 'border-teal-600/80 dark:border-teal-400/70 bg-teal-50 dark:bg-[#102A34] text-teal-900 dark:text-white font-extrabold wl-nav-active-ring'
+            : 'border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/[0.05] hover:text-slate-950 dark:hover:text-white font-semibold'
         }`}
       >
         <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-teal-600 dark:text-teal-400' : ''}`} />
@@ -210,7 +210,7 @@ export function DesktopSidebar({
   return (
     <aside
       data-testid="desktop-sidebar"
-      className={`shrink-0 h-full bg-white dark:bg-[#0D1523] text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-800/80 flex flex-col transition-[width] duration-200 select-none ${
+      className={`shrink-0 h-full bg-[#F1F5F9] dark:bg-[#0D1523] text-slate-900 dark:text-white border-r border-slate-300/90 dark:border-slate-800/80 flex flex-col transition-[width] duration-200 select-none ${
         collapsed ? 'w-[72px]' : 'w-[252px]'
       }`}
     >
@@ -283,7 +283,7 @@ export function DesktopSidebar({
       {/* Bottom Controls */}
       <div className="p-2.5 border-t border-slate-200/80 dark:border-slate-800/70 space-y-2 shrink-0">
         {!collapsed && (
-          <div className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#111B2B] border border-slate-200 dark:border-slate-800/90 flex items-center justify-between gap-2">
+          <div className="px-2.5 py-2 rounded-xl bg-white dark:bg-[#111B2B] border border-slate-300/90 dark:border-slate-800/90 flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                 {userDisplayName}
@@ -314,14 +314,14 @@ export function DesktopSidebar({
           </div>
         )}
 
-        <div className={`flex items-center gap-2 ${collapsed ? 'flex-col' : ''}`}>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             data-testid="desktop-sidebar-toggle"
             onClick={onToggleCollapse}
             title={collapsed ? 'Genişləndir' : 'Yığ'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="h-8 flex-1 w-full rounded-xl bg-slate-100 dark:bg-[#111B2B] hover:bg-slate-200 dark:hover:bg-[#172438] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-colors"
+            className="h-8 flex-1 w-full rounded-xl bg-white dark:bg-[#111B2B] hover:bg-slate-200/80 dark:hover:bg-[#172438] border border-slate-300/90 dark:border-slate-800 text-slate-800 dark:text-slate-200 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-colors"
           >
             {collapsed ? (
               <PanelLeftOpen className="w-4 h-4" />
@@ -331,17 +331,6 @@ export function DesktopSidebar({
                 <span>{locale === 'en' ? 'Collapse' : locale === 'ru' ? 'Свернуть' : locale === 'tr' ? 'Daralt' : 'Yığ'}</span>
               </>
             )}
-          </button>
-
-          <button
-            type="button"
-            data-testid="desktop-sidebar-signout"
-            onClick={onSignOut}
-            title={locale === 'en' ? 'Sign out' : locale === 'ru' ? 'Выйти' : locale === 'tr' ? 'Çıkış' : 'Çıxış'}
-            aria-label="Sign out"
-            className="h-8 w-8 shrink-0 rounded-xl bg-slate-100 dark:bg-[#111B2B] hover:bg-rose-600 border border-slate-200 dark:border-slate-800 hover:border-rose-500 text-slate-600 dark:text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

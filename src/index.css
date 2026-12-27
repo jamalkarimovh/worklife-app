@@ -122,7 +122,7 @@
   }
 
   .wl-desktop-shell {
-    background-color: #F8FAFC;
+    background-color: #E8EEF5;
     color: #0F172A;
   }
 
@@ -132,11 +132,11 @@
   }
 
   .wl-desktop-blueprint-bg {
-    background-color: #F8FAFC;
+    background-color: #E8EEF5;
     background-image:
-      radial-gradient(circle at 92% 28%, rgba(13, 148, 136, 0.06), transparent 44%),
-      linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+      radial-gradient(circle at 92% 28%, rgba(13, 148, 136, 0.09), transparent 46%),
+      linear-gradient(to right, rgba(15, 23, 42, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
     background-size: 100% 100%, 40px 40px, 40px 40px;
   }
 
@@ -292,10 +292,148 @@
   animation: wlAlertBlink 0.95s ease-in-out infinite;
 }
 
+@keyframes wlHeroDrift {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.055) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+.wl-hero-drift {
+  animation: wlHeroDrift 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes wlArcFlow {
+  0% {
+    stroke-dashoffset: 240;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wl-arc-flow {
+  stroke-dasharray: 48 192;
+  animation: wlArcFlow 6.5s linear infinite;
+}
+
+.wl-arc-flow-slow {
+  stroke-dasharray: 64 260;
+  animation: wlArcFlow 11s linear infinite;
+}
+
+.wl-arc-flow-delay {
+  stroke-dasharray: 40 200;
+  animation: wlArcFlow 8.2s linear infinite;
+  animation-delay: -3.2s;
+}
+
+@keyframes wlNodeBeacon {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.wl-node-beacon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wlNodeBeacon 3.2s ease-in-out infinite;
+}
+
+@keyframes wlAuroraFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(28px, -18px, 0) scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+@keyframes wlAuroraFloatAlt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(-24px, 20px, 0) scale(1.08);
+    opacity: 0.72;
+  }
+}
+
+.wl-aurora-float {
+  animation: wlAuroraFloat 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.wl-aurora-float-alt {
+  animation: wlAuroraFloatAlt 22s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes wlFadeInUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.wl-fade-in-up {
+  animation: wlFadeInUp 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wl-delay-1 {
+  animation-delay: 80ms;
+}
+
+.wl-delay-2 {
+  animation-delay: 160ms;
+}
+
+.wl-delay-3 {
+  animation-delay: 240ms;
+}
+
+@keyframes wlBeamSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.wl-beam-slide {
+  animation: wlBeamSlide 3.6s linear infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wl-radar-ring,
   .wl-arrived-blink,
-  .wl-alert-blink {
+  .wl-alert-blink,
+  .wl-hero-drift,
+  .wl-arc-flow,
+  .wl-arc-flow-slow,
+  .wl-arc-flow-delay,
+  .wl-node-beacon,
+  .wl-aurora-float,
+  .wl-aurora-float-alt,
+  .wl-fade-in-up,
+  .wl-beam-slide {
     animation: none !important;
   }
 }

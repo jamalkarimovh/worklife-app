@@ -591,11 +591,11 @@ describe('WorkLife v18 — Redesigned Dark Admin/SuperAdmin Panel, Speedometer, 
     );
 
     expect(screen.getByTestId('messages-tab-chats')).toBeInTheDocument();
-    expect(screen.queryByText(/İdarə Heyətindən Xüsusi Təklif/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('messages-tab-executive'));
-    expect(screen.getByTestId('executive-letters-inbox')).toHaveTextContent(
+    expect(screen.queryByTestId('messages-tab-executive')).not.toBeInTheDocument();
+    expect(screen.getByTestId('whatsapp-chat-list')).toHaveTextContent(
       'İdarə Heyətindən Xüsusi Təklif'
     );
+    expect(screen.getByTestId('whatsapp-chat-list')).toHaveTextContent('Super Admin');
   });
 
   it('6. Tracks Bank name / receipt telemetry and allows Admin recovery of missing/failed receipts', () => {

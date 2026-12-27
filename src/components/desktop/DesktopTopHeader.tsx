@@ -5,7 +5,6 @@ import {
   Building2,
   ChevronDown,
   Lock,
-  LogOut,
   MessageSquare,
   Moon,
   RefreshCw,
@@ -83,8 +82,9 @@ export function DesktopTopHeader({
   userIdCode,
   avatarUrl,
   onOpenSimulator,
-  onSignOut,
+  onSignOut: _onSignOut,
 }: DesktopTopHeaderProps) {
+  void _onSignOut;
   const { t, locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
@@ -235,7 +235,7 @@ export function DesktopTopHeader({
   return (
     <header
       data-testid="desktop-top-header"
-      className="h-14 sticky top-0 z-30 shrink-0 w-full px-4 bg-white/95 dark:bg-[#0D1523]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3"
+      className="h-14 sticky top-0 z-30 shrink-0 w-full px-4 bg-[#F1F5F9]/95 dark:bg-[#0D1523]/95 backdrop-blur-md border-b border-slate-300/90 dark:border-slate-800/80 flex items-center justify-between gap-3"
     >
       {/* Left: Global Search */}
       <div ref={searchRef} className="relative flex-1 max-w-md min-w-[180px]">
@@ -259,7 +259,7 @@ export function DesktopTopHeader({
                   ? 'İlan #, adres veya bölüm ara...'
                   : 'Elan #, ünvan və ya bölmə axtarın...'
           }
-          className="w-full h-9 pl-9 pr-12 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#131D2E] text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-teal-500/70"
+          className="w-full h-9 pl-9 pr-12 rounded-xl border border-slate-300/90 dark:border-slate-800 bg-white dark:bg-[#131D2E] text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-teal-500/70"
         />
         <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0D1523] text-[10px] font-mono text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
           ⌘K
@@ -530,20 +530,6 @@ export function DesktopTopHeader({
                   <span>4-Cihaz Simulyatoru</span>
                 </button>
               )}
-
-              <div className="border-t border-slate-200 dark:border-white/10 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileOpen(false);
-                    onSignOut();
-                  }}
-                  className="w-full px-3 py-2 rounded-xl flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>{locale === 'en' ? 'Sign out' : locale === 'ru' ? 'Выйти' : locale === 'tr' ? 'Çıkış' : 'Çıxış'}</span>
-                </button>
-              </div>
             </div>
           )}
         </div>
