@@ -5,6 +5,7 @@ import {
 } from '../core/storage.ts';
 import {
   detectLocalClientPlatform,
+  getLocalClientGeoQuerySuffix,
   getStableClientSessionId,
   recordNetworkTelemetrySample,
   recordSseConnectionState,
@@ -939,7 +940,7 @@ export function startCloudSync(options: StartCloudSyncOptions = {}): () => void 
         qs.set('sinceVersion', String(knownVersion));
         if (knownBootId) qs.set('bootId', knownBootId);
       }
-      const query = qs.toString() ? `?${qs.toString()}` : '';
+      const query = `${qs.toString() ? `?${qs.toString()}` : ''}${getLocalClientGeoQuerySuffix()}`;
       const res = await fetch(`${stateEndpoint}${query}`);
       const elapsedMs = Math.max(
         1,
@@ -1067,7 +1068,7 @@ export function startCloudSync(options: StartCloudSyncOptions = {}): () => void 
     if (stopped || typeof EventSource === 'undefined') return;
     try {
       const streamSep = streamEndpoint.includes('?') ? '&' : '?';
-      const streamUrlWithClient = `${streamEndpoint}${streamSep}platform=${encodeURIComponent(detectLocalClientPlatform())}&clientId=${encodeURIComponent(getStableClientSessionId())}`;
+      const streamUrlWithClient = `${streamEndpoint}${streamSep}platform=${encodeURIComponent(detectLocalClientPlatform())}&clientId=${encodeURIComponent(getStableClientSessionId())}${getLocalClientGeoQuerySuffix()}`;
       eventSource = new EventSource(streamUrlWithClient);
       eventSource.addEventListener('ready', (ev) => {
         try {

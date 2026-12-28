@@ -40,6 +40,7 @@ import {
   UserRound,
   Users,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   readAuditEvents,
@@ -157,8 +158,10 @@ import {
   buildAuditChainDiagnostic,
   buildMissingReceiptDiagnostic,
   buildSystemErrorDiagnostic,
+  type ErrorDiagnosticItem,
   type ErrorDiagnosticReport,
 } from './AdminErrorDiagnosticsModal.tsx';
+import { AdminLiveMapSection } from './AdminLiveMapSection.tsx';
 import { AdminLiveMetricsGrid } from './AdminLiveMetricsGrid.tsx';
 import { AdminLiveTopologyCard } from './AdminLiveTopologyCard.tsx';
 import { AdminNationwideAndRoadmapPanel } from './AdminNationwideAndRoadmapPanel.tsx';
@@ -172,6 +175,9 @@ import { AdminRoleAuthorizationPanel } from './AdminRoleAuthorizationPanel.tsx';
 import { AdminThemesPanel } from './AdminThemesPanel.tsx';
 import { AdminSpeedometerGauge } from './AdminSpeedometerGauge.tsx';
 import { ADMIN_PERMISSION_GUIDES } from './adminPermissionGuides.ts';
+import type {
+  ConnectedDeviceInfo,
+} from '../../services/liveTelemetry.ts';
 import type { MetricDetailId } from './MatteSpeedometerPrimitives.tsx';
 import { AdminUnlimitedControlCenter } from './AdminUnlimitedControlCenter.tsx';
 import { StaffRoleIcon } from './StaffRoleIcons.tsx';
@@ -203,6 +209,7 @@ type BottomSectionId =
   | 'finance'
   | 'menu'
   | 'jobs'
+  | 'map'
   | 'roles'
   | 'system'
   | 'profile'
@@ -305,6 +312,8 @@ export function AdminDashboardModal({
   const [letters, setLetters] = useState<ExecutiveLetter[]>(() => loadExecutiveLetters());
   const [systemErrors, setSystemErrors] = useState<SystemErrorLogEntry[]>(() => loadSystemErrors());
   const [activeDiagnostic, setActiveDiagnostic] = useState<ErrorDiagnosticReport | null>(null);
+  const [auditSearchQuery, setAuditSearchQuery] = useState('');
+  const [focusedMapDeviceId, setFocusedMapDeviceId] = useState<string | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editAddress, setEditAddress] = useState('');
@@ -728,6 +737,89 @@ export function AdminDashboardModal({
   const unresolvedSystemErrors = systemErrors.filter((e) => !e.resolved);
   const totalSystemErrorsCount =
     missingReceipts.length + unresolvedSystemErrors.length + (chain.valid ? 0 : 1);
+
+  const handleFindInAudit = (code: string) => {
+    const trimmed = code.trim();
+    setActiveDiagnostic(null);
+    setAuditSearchQuery(trimmed);
+    setSystemSubTab('audit');
+    selectBottomSection('system');
+    onShowToast(`Audit jurnalında axtarılır: ${trimmed}`);
+  };
+
+  const handleShowDeviceOnMap = (device: ConnectedDeviceInfo) => {
+    setActiveDiagnostic(null);
+    setFocusedMapDeviceId(device.clientId);
+    selectBottomSection('map');
+    onShowToast(`Xəritədə göstərilir: ${device.ip}`);
+  };
+
+  const handleAutoFixAllErrors = () => {
+    let fixedReceipts = 0;
+    let fixedErrors = 0;
+    for (const m of missingReceipts) {
+      adminReissueMissingReceipt({
+        entityType: m.entityType,
+        entityId: m.entityId,
+        actorUid: accountUid,
+      });
+      fixedReceipts += 1;
+    }
+    for (const err of unresolvedSystemErrors) {
+      resolveSystemError({ errorId: err.id, actorUid: accountUid });
+      fixedErrors += 1;
+    }
+    recordAuditEvent({
+      actorUid: accountUid,
+      action: 'ADMIN_ACTION',
+      targetId: 'AUTO_FIX_BATCH',
+      summary: `Avtomatik düzəliş icra edildi: ${fixedReceipts} qaimə bərpa edildi, ${fixedErrors} sistem xətası bağlandı`,
+      severity: 'info',
+    });
+    setSystemErrors(loadSystemErrors());
+    refreshAll();
+    onShowToast(
+      `Avtomatik düzəliş tamamlandı: ${fixedReceipts} qaimə bərpa edildi, ${fixedErrors} xəta bağlandı`
+    );
+  };
+
+  const allDiagnosticErrorItems: ErrorDiagnosticItem[] = [
+    ...(!chain.valid
+      ? [
+          {
+            id: 'audit_chain_warn',
+            kind: 'audit' as const,
+            kindLabel: 'Audit Zənciri',
+            title: 'Audit Zənciri Tamlığı Xəbərdarlığı',
+            detail: 'Kriptoqrafik hash zəncirində ardıcıllıq uyğunsuzluğu müşahidə edildi.',
+            auditCode: 'AUDIT_CHAIN',
+          },
+        ]
+      : []),
+    ...missingReceipts.map((m) => ({
+      id: m.id,
+      kind: 'receipt' as const,
+      kindLabel: 'Qaimə / Çek',
+      title: m.title,
+      detail: `${m.reason} · ${m.actorName || m.actorUid || 'İstifadəçi'} · ${m.amountAzn} AZN`,
+      auditCode: m.entityId,
+      autoFixable: true,
+      onFixSingle: () => handleFixMissing(m),
+    })),
+    ...unresolvedSystemErrors.map((err) => ({
+      id: err.id,
+      kind: 'system_error' as const,
+      kindLabel: 'Sistem Xətası',
+      title: err.title,
+      detail: `${err.details} (${err.source})`,
+      auditCode: err.id,
+      autoFixable: true,
+      onFixSingle: () => {
+        setSystemErrors(resolveSystemError({ errorId: err.id, actorUid: accountUid }));
+        onShowToast('Sistem xətası həll edildi');
+      },
+    })),
+  ];
 
   const onlineUsersCount = users.filter((u) => isOnlineUser(u)).length;
   const liveTelemetry = getLiveTelemetrySnapshot({
@@ -1338,6 +1430,7 @@ export function AdminDashboardModal({
     finance: { id: 'finance', testId: 'admin-tab-finance', label: 'Maliyyə', icon: Landmark },
     menu: { id: 'menu', testId: 'admin-tab-menu', label: 'Menyu', icon: LayoutGrid },
     jobs: { id: 'jobs', testId: 'admin-tab-jobs', label: 'Elanlar', icon: BriefcaseBusiness },
+    map: { id: 'map', testId: 'admin-tab-map', label: 'Xəritə', icon: MapPin },
     roles: { id: 'roles', testId: 'admin-tab-roles', label: 'Yetkiləndir', icon: ShieldCheck },
     themes: { id: 'themes', testId: 'admin-tab-themes', label: 'Temalar', icon: Palette },
     system: { id: 'system', testId: 'admin-tab-system', label: 'Sistem', icon: Settings },
@@ -2028,7 +2121,7 @@ export function AdminDashboardModal({
                     id: 'ops',
                     testId: 'admin-sidebar-group-ops',
                     title: 'Əməliyyat',
-                    ids: new Set(['jobs', 'menu']),
+                    ids: new Set(['jobs', 'map', 'menu']),
                   },
                   {
                     id: 'system',
@@ -2041,7 +2134,7 @@ export function AdminDashboardModal({
                 const items = bottomTabs.filter((tab) =>
                   group.id === 'system'
                     ? group.ids.has(tab.id) ||
-                      (!['overview', 'users', 'finance', 'jobs', 'menu'].includes(tab.id))
+                      (!['overview', 'users', 'finance', 'jobs', 'map', 'menu'].includes(tab.id))
                     : group.ids.has(tab.id)
                 );
                 if (items.length === 0) return null;
@@ -2257,7 +2350,9 @@ export function AdminDashboardModal({
                   ? 'Maliyyə & Qaimələr'
                   : bottomSection === 'jobs'
                     ? 'Elanlar, Sifarişlər & Rəylər'
-                    : bottomSection === 'menu'
+                    : bottomSection === 'map'
+                      ? 'Canlı Cihaz & Əməliyyat Xəritəsi'
+                      : bottomSection === 'menu'
                       ? 'Admin Menyu Alətləri'
                       : bottomSection === 'themes'
                         ? 'Tema & Görünüş Mərkəzi'
@@ -2501,13 +2596,29 @@ export function AdminDashboardModal({
                 )}
 
                 {statDetailView === 'system_errors' && (
-                  <div className="space-y-2 max-h-72 overflow-y-auto">
+                  <div className="space-y-2 max-h-80 overflow-y-auto">
                     {totalSystemErrorsCount === 0 ? (
                       <p className="text-xs text-emerald-400 font-bold">
                         Hazırda sistemdə aktiv xəta aşkarlanmadı ✓
                       </p>
                     ) : (
                       <>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                          <span className="text-[10.5px] font-black text-rose-300">
+                            Cəmi {totalSystemErrorsCount} aktiv xəta / qaimə
+                          </span>
+                          <div className="relative">
+                            <AdminCornerHelp k="error_autofix" className="top-0.5 left-0.5" />
+                            <button
+                              type="button"
+                              data-testid="admin-errors-autofix-btn"
+                              onClick={handleAutoFixAllErrors}
+                              className="!min-w-0 h-7 pl-4 pr-2.5 rounded-lg bg-emerald-600/35 border border-emerald-400/80 text-emerald-100 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Zap className="w-3 h-3" /> Avtomatik Düzəlt
+                            </button>
+                          </div>
+                        </div>
                         {!chain.valid && (
                           <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-700 text-xs space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2519,16 +2630,20 @@ export function AdminDashboardModal({
                                 data-testid="open-error-diag-audit"
                                 onClick={() =>
                                   setActiveDiagnostic(
-                                    buildAuditChainDiagnostic([
-                                      {
-                                        label: 'Tam Audit Jurnalını Aç',
-                                        tone: 'amber',
-                                        onClick: () => {
-                                          setSystemSubTab('audit');
-                                          selectBottomSection('system');
+                                    buildAuditChainDiagnostic({
+                                      onFindInAudit: handleFindInAudit,
+                                      onAutoFixAll: handleAutoFixAllErrors,
+                                      actions: [
+                                        {
+                                          label: 'Tam Audit Jurnalını Aç',
+                                          tone: 'amber',
+                                          onClick: () => {
+                                            setSystemSubTab('audit');
+                                            selectBottomSection('system');
+                                          },
                                         },
-                                      },
-                                    ])
+                                      ],
+                                    })
                                   )
                                 }
                                 className="!min-w-0 px-2 py-0.5 rounded bg-rose-800/70 border border-rose-400/60 text-rose-100 text-[10px] font-black cursor-pointer"
@@ -2537,7 +2652,8 @@ export function AdminDashboardModal({
                               </button>
                             </div>
                             <p className="text-[10.5px] text-rose-300">
-                              Audit qeydlərinin kriptoqrafik zəncirində uyğunsuzluq müşahidə edildi.
+                              Audit qeydlərinin kriptoqrafik zəncirində uyğunsuzluq müşahidə edildi · Kod:{' '}
+                              <code className="font-mono text-amber-300">AUDIT_CHAIN</code>
                             </p>
                           </div>
                         )}
@@ -2547,20 +2663,27 @@ export function AdminDashboardModal({
                             className="p-2.5 rounded-xl bg-rose-950/30 border border-rose-800/60 space-y-1.5 text-xs"
                           >
                             <p className="font-extrabold text-white">{m.title}</p>
-                            <p className="text-[10.5px] text-rose-200">{m.reason}</p>
+                            <p className="text-[10.5px] text-rose-200">
+                              {m.reason} · Kod: <code className="font-mono text-amber-300">{m.entityId}</code>
+                            </p>
                             <div className="flex flex-wrap gap-1.5">
                               <button
                                 type="button"
                                 data-testid={`open-error-diag-receipt-${m.id}`}
                                 onClick={() =>
                                   setActiveDiagnostic(
-                                    buildMissingReceiptDiagnostic(m, [
-                                      {
-                                        label: 'Qaiməni Bərpa Et',
-                                        tone: 'amber',
-                                        onClick: () => handleFixMissing(m),
-                                      },
-                                    ])
+                                    buildMissingReceiptDiagnostic(m, {
+                                      onFindInAudit: handleFindInAudit,
+                                      onAutoFixAll: handleAutoFixAllErrors,
+                                      onFixSingle: () => handleFixMissing(m),
+                                      actions: [
+                                        {
+                                          label: 'Qaiməni Bərpa Et',
+                                          tone: 'amber',
+                                          onClick: () => handleFixMissing(m),
+                                        },
+                                      ],
+                                    })
                                   )
                                 }
                                 className="!min-w-0 px-2.5 py-1 rounded bg-sky-600/30 border border-sky-400/60 text-sky-200 text-[10px] font-extrabold cursor-pointer"
@@ -2576,10 +2699,17 @@ export function AdminDashboardModal({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => void handleCopy(`${m.title}: ${m.reason}`)}
+                                onClick={() => handleFindInAudit(m.entityId)}
+                                className="!min-w-0 px-2 py-1 rounded bg-slate-800 border border-sky-500/40 text-sky-200 text-[10px] font-bold cursor-pointer"
+                              >
+                                Auditdə Tap
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopy(m.entityId)}
                                 className="!min-w-0 px-2 py-1 rounded bg-slate-800 text-slate-200 text-[10px] font-bold cursor-pointer"
                               >
-                                Kopyala
+                                Kodu Kopyala
                               </button>
                             </div>
                           </div>
@@ -2596,34 +2726,48 @@ export function AdminDashboardModal({
                                 {err.severity === 'critical' ? 'Kritik' : 'Xəbərdarlıq'}
                               </span>
                             </div>
-                            <p className="text-[10.5px] text-slate-300">{err.details}</p>
-                            <div className="flex items-center justify-between gap-2">
+                            <p className="text-[10.5px] text-slate-300">
+                              {err.details} · Kod: <code className="font-mono text-amber-300">{err.id}</code>
+                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-[9.5px] font-mono text-slate-400">
                                 {err.source} · {new Date(err.createdAtIso).toLocaleString()}
                               </span>
-                              <div className="flex gap-1">
+                              <div className="flex flex-wrap gap-1">
                                 <button
                                   type="button"
                                   data-testid={`open-error-diag-${err.id}`}
                                   onClick={() =>
                                     setActiveDiagnostic(
-                                      buildSystemErrorDiagnostic(err, [
-                                        {
-                                          label: 'Həll edildi',
-                                          tone: 'emerald',
-                                          onClick: () => {
-                                            setSystemErrors(
-                                              resolveSystemError({ errorId: err.id, actorUid })
-                                            );
-                                            onShowToast('Sistem xətası həll edildi');
+                                      buildSystemErrorDiagnostic(err, {
+                                        errorItems: allDiagnosticErrorItems,
+                                        onFindInAudit: handleFindInAudit,
+                                        onAutoFixAll: handleAutoFixAllErrors,
+                                        actions: [
+                                          {
+                                            label: 'Həll edildi',
+                                            tone: 'emerald',
+                                            onClick: () => {
+                                              setSystemErrors(
+                                                resolveSystemError({ errorId: err.id, actorUid })
+                                              );
+                                              onShowToast('Sistem xətası həll edildi');
+                                            },
                                           },
-                                        },
-                                      ])
+                                        ],
+                                      })
                                     )
                                   }
                                   className="!min-w-0 px-2 py-1 rounded bg-sky-600/30 border border-sky-400/60 text-sky-200 text-[10px] font-bold cursor-pointer"
                                 >
                                   Diaqnostika &amp; Həll
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleFindInAudit(err.id)}
+                                  className="!min-w-0 px-2 py-1 rounded bg-slate-800 border border-sky-500/40 text-sky-200 text-[10px] font-bold cursor-pointer"
+                                >
+                                  Auditdə Tap
                                 </button>
                                 <button
                                   type="button"
@@ -2825,8 +2969,12 @@ export function AdminDashboardModal({
                   onlineUsersCount={onlineUsersCount}
                   unresolvedErrorsCount={totalSystemErrorsCount}
                   missingReceiptsCount={missingReceipts.length}
+                  errorItems={allDiagnosticErrorItems}
                   onOpenErrors={() => setStatDetailView('system_errors')}
                   onInspectError={(rep) => setActiveDiagnostic(rep)}
+                  onShowDeviceOnMap={handleShowDeviceOnMap}
+                  onFindInAudit={handleFindInAudit}
+                  onAutoFixAll={totalSystemErrorsCount > 0 ? handleAutoFixAllErrors : undefined}
                   onTriggerSync={() => {
                     refreshAll();
                     onShowToast('Canlı topologiya yenidən sinxronlaşdırıldı');
@@ -3726,13 +3874,18 @@ export function AdminDashboardModal({
                             type="button"
                             onClick={() =>
                               setActiveDiagnostic(
-                                buildMissingReceiptDiagnostic(m, [
-                                  {
-                                    label: 'Qaiməni Yarat / Göndər',
-                                    tone: 'amber',
-                                    onClick: () => handleFixMissing(m),
-                                  },
-                                ])
+                                buildMissingReceiptDiagnostic(m, {
+                                  onFindInAudit: handleFindInAudit,
+                                  onAutoFixAll: handleAutoFixAllErrors,
+                                  onFixSingle: () => handleFixMissing(m),
+                                  actions: [
+                                    {
+                                      label: 'Qaiməni Yarat / Göndər',
+                                      tone: 'amber',
+                                      onClick: () => handleFixMissing(m),
+                                    },
+                                  ],
+                                })
                               )
                             }
                             className="text-left font-bold text-white hover:underline cursor-pointer"
@@ -3774,6 +3927,21 @@ export function AdminDashboardModal({
             )}
           </div>
           )
+        )}
+
+        {/* SECTION 3B: ADMIN & SUPERADMIN LIVE DEVICE & OPERATIONS MAP */}
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'map' && (
+          <AdminLiveMapSection
+            devices={liveTelemetry.connectedDevices}
+            focusedDeviceId={focusedMapDeviceId}
+            onFocusDevice={setFocusedMapDeviceId}
+            users={users}
+            onlineUidSet={new Set(users.filter((u) => isOnlineUser(u)).map((u) => u.uid))}
+            jobs={jobs}
+            callouts={callouts}
+            stores={marketStores}
+            onShowToast={onShowToast}
+          />
         )}
 
         {/* SECTION 4: JOBS, PROFANITY MODERATION, ORDERS & REVIEWS */}
@@ -4523,14 +4691,45 @@ export function AdminDashboardModal({
             if (!sysQ) return true;
             return l.title.toLowerCase().includes(sysQ) || l.body.toLowerCase().includes(sysQ);
           });
+          const auditQ = (auditSearchQuery.trim() || sysQ).toLowerCase();
           const filteredAudits = audits.filter((ev) => {
-            if (!sysQ) return true;
+            if (!auditQ) return true;
             return (
-              ev.summary.toLowerCase().includes(sysQ) ||
-              ev.actorUid.toLowerCase().includes(sysQ) ||
-              ev.action.toLowerCase().includes(sysQ)
+              ev.summary.toLowerCase().includes(auditQ) ||
+              ev.actorUid.toLowerCase().includes(auditQ) ||
+              ev.action.toLowerCase().includes(auditQ) ||
+              (ev.targetId || '').toLowerCase().includes(auditQ) ||
+              (ev.id || '').toLowerCase().includes(auditQ) ||
+              (ev.entryHash || '').toLowerCase().includes(auditQ) ||
+              String(ev.sequence || '').includes(auditQ)
             );
           });
+          const auditMatchMissing = auditQ
+            ? missingReceipts.filter(
+                (m) =>
+                  m.entityId.toLowerCase().includes(auditQ) ||
+                  m.id.toLowerCase().includes(auditQ) ||
+                  m.title.toLowerCase().includes(auditQ)
+              )
+            : [];
+          const auditMatchReceipts = auditQ
+            ? receipts.filter(
+                (r) =>
+                  r.id.toLowerCase().includes(auditQ) ||
+                  (r.docNumber || '').toLowerCase().includes(auditQ) ||
+                  (r.orderId || '').toLowerCase().includes(auditQ) ||
+                  (r.jobId || '').toLowerCase().includes(auditQ) ||
+                  String(r.jobNumber || '').includes(auditQ)
+              )
+            : [];
+          const auditMatchErrors = auditQ
+            ? systemErrors.filter(
+                (e) =>
+                  e.id.toLowerCase().includes(auditQ) ||
+                  e.title.toLowerCase().includes(auditQ) ||
+                  e.details.toLowerCase().includes(auditQ)
+              )
+            : [];
           return (
           <div className="relative space-y-3 pt-4">
             <AdminCornerHelp k="subtab_system_header" className="top-0 left-0" />
@@ -4923,6 +5122,82 @@ export function AdminDashboardModal({
                         <p className="text-[9.5px] text-slate-400">Son Əməliyyat</p>
                       </div>
                     </div>
+                    <div className="relative rounded-xl bg-[#0B1526] border border-sky-500/45 p-2.5 pl-4 space-y-2">
+                      <AdminCornerHelp k="audit_search" className="top-1.5 left-1.5" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="relative flex-1 min-w-[200px]">
+                          <Search className="w-3.5 h-3.5 text-sky-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            data-testid="admin-audit-search-input"
+                            value={auditSearchQuery}
+                            onChange={(e) => setAuditSearchQuery(e.target.value)}
+                            placeholder="Audit axtarışı: qaimə kodu, seriya nömrəsi, elan #, xəta ID yapışdırın..."
+                            className="w-full h-8 pl-8 pr-3 rounded-lg bg-[#07101C] border border-slate-700 focus:border-sky-400 text-xs font-mono text-white placeholder:text-slate-500 outline-none"
+                          />
+                        </div>
+                        {auditSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setAuditSearchQuery('')}
+                            className="!min-w-0 h-8 px-2.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 text-[10px] font-bold cursor-pointer"
+                          >
+                            Təmizlə
+                          </button>
+                        )}
+                      </div>
+                      {(auditMatchMissing.length > 0 || auditMatchReceipts.length > 0 || auditMatchErrors.length > 0) && (
+                        <div data-testid="admin-audit-linked-matches" className="space-y-1 pt-1 border-t border-slate-800">
+                          {auditMatchMissing.map((m) => (
+                            <div key={m.id} className="p-2 rounded-lg bg-rose-950/50 border border-rose-500/50 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                              <span className="text-rose-200 font-bold">
+                                Çatışmayan Qaimə: {m.title} (<code className="text-amber-300 font-mono">{m.entityId}</code>)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleFixMissing(m)}
+                                className="!min-w-0 px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-black cursor-pointer"
+                              >
+                                Qaiməni Bərpa Et
+                              </button>
+                            </div>
+                          ))}
+                          {auditMatchReceipts.map((r) => (
+                            <div key={r.id} className="p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                              <span className="text-emerald-200 font-bold">
+                                Rəsmi Sənəd: {r.docNumber || r.id} ({r.title})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setInspectorTarget({ kind: 'receipt', doc: r })}
+                                className="!min-w-0 px-2 py-0.5 rounded bg-emerald-600 text-white font-bold cursor-pointer"
+                              >
+                                Aç
+                              </button>
+                            </div>
+                          ))}
+                          {auditMatchErrors.map((e) => (
+                            <div key={e.id} className="p-2 rounded-lg bg-amber-950/40 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                              <span className="text-amber-200 font-bold">
+                                Sistem Xətası: {e.title} (<code className="font-mono">{e.id}</code>) · {e.resolved ? 'Həll edilib ✓' : 'Açıq'}
+                              </span>
+                              {!e.resolved && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSystemErrors(resolveSystemError({ errorId: e.id, actorUid: accountUid }));
+                                    onShowToast('Sistem xətası həll edildi');
+                                  }}
+                                  className="!min-w-0 px-2 py-0.5 rounded bg-emerald-600 text-white font-bold cursor-pointer"
+                                >
+                                  Həll et
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10.5px] font-bold text-slate-300">
                         Bütün sistem və admin hərəkətləri xronoloji izlənir
@@ -4959,15 +5234,15 @@ export function AdminDashboardModal({
                           <div className="min-w-0">
                             <p className="font-bold text-slate-200 truncate">{ev.summary}</p>
                             <p className="font-mono text-slate-400 truncate">
-                              {ev.actorUid} · {ev.action} · {new Date(ev.timestampIso).toLocaleString()}
+                              Kod: <span className="text-amber-300">{ev.targetId || ev.id}</span> · {ev.actorUid} · {ev.action} · {new Date(ev.timestampIso).toLocaleString()}
                             </p>
                           </div>
                           <button
                             type="button"
-                            onClick={() => void handleCopy(`${ev.summary} (${ev.actorUid})`)}
+                            onClick={() => void handleCopy(ev.targetId || ev.id)}
                             className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[9.5px] shrink-0 cursor-pointer"
                           >
-                            Kopyala
+                            Kodu Kopyala
                           </button>
                         </div>
                       ))}

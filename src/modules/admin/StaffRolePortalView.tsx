@@ -608,24 +608,25 @@ function StandardStaffRolePortalView({
                     onClick={() => {
                       if (unresolvedErrors[0]) {
                         setActiveDiagnostic(
-                          buildSystemErrorDiagnostic(unresolvedErrors[0], [
-                            {
-                              label: 'Həll edildi',
-                              tone: 'emerald',
-                              onClick: () => {
-                                resolveSystemError({ errorId: unresolvedErrors[0].id, actorUid });
-                                incrementStaffHandledCount(staffAccount.id);
-                                bump();
-                                onShowToast('Xəta həll edildi');
+                          buildSystemErrorDiagnostic(unresolvedErrors[0], {
+                            actions: [
+                              {
+                                label: 'Həll edildi',
+                                tone: 'emerald',
+                                onClick: () => {
+                                  resolveSystemError({ errorId: unresolvedErrors[0].id, actorUid });
+                                  incrementStaffHandledCount(staffAccount.id);
+                                  bump();
+                                  onShowToast('Xəta həll edildi');
+                                },
                               },
-                            },
-                          ])
+                            ],
+                          })
                         );
                       } else if (missingReceipts[0]) {
                         setActiveDiagnostic(
-                          buildMissingReceiptDiagnostic(
-                            missingReceipts[0],
-                            perms.reissueReceipts
+                          buildMissingReceiptDiagnostic(missingReceipts[0], {
+                            actions: perms.reissueReceipts
                               ? [
                                   {
                                     label: 'Qaiməni Bərpa Et',
@@ -642,8 +643,8 @@ function StandardStaffRolePortalView({
                                     },
                                   },
                                 ]
-                              : undefined
-                          )
+                              : undefined,
+                          })
                         );
                       } else {
                         setActiveDiagnostic({
@@ -1044,18 +1045,20 @@ function StandardStaffRolePortalView({
                         type="button"
                         onClick={() =>
                           setActiveDiagnostic(
-                            buildSystemErrorDiagnostic(err, [
-                              {
-                                label: 'Həll et',
-                                tone: 'emerald',
-                                onClick: () => {
-                                  resolveSystemError({ errorId: err.id, actorUid });
-                                  incrementStaffHandledCount(staffAccount.id);
-                                  bump();
-                                  onShowToast('Xəta həll edildi');
+                            buildSystemErrorDiagnostic(err, {
+                              actions: [
+                                {
+                                  label: 'Həll et',
+                                  tone: 'emerald',
+                                  onClick: () => {
+                                    resolveSystemError({ errorId: err.id, actorUid });
+                                    incrementStaffHandledCount(staffAccount.id);
+                                    bump();
+                                    onShowToast('Xəta həll edildi');
+                                  },
                                 },
-                              },
-                            ])
+                              ],
+                            })
                           )
                         }
                         className="!min-w-0 !min-h-7 px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-rose-200 text-[10px] font-bold cursor-pointer"
@@ -1602,9 +1605,8 @@ function StandardStaffRolePortalView({
                           type="button"
                           onClick={() =>
                             setActiveDiagnostic(
-                              buildMissingReceiptDiagnostic(
-                                m,
-                                perms.reissueReceipts
+                              buildMissingReceiptDiagnostic(m, {
+                                actions: perms.reissueReceipts
                                   ? [
                                       {
                                         label: 'Qaiməni Bərpa Et',
@@ -1621,8 +1623,8 @@ function StandardStaffRolePortalView({
                                         },
                                       },
                                     ]
-                                  : undefined
-                              )
+                                  : undefined,
+                              })
                             )
                           }
                           className="!min-w-0 px-2 py-1 rounded bg-slate-800 border border-slate-600 text-rose-200 text-[9.5px] font-bold cursor-pointer"

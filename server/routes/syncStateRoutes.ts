@@ -22,6 +22,19 @@ export interface OnlinePlatformsSnapshot {
   totalDevices: number;
 }
 
+export interface ConnectedDeviceSession {
+  clientId: string;
+  platform: ClientPlatformKind;
+  ip: string;
+  userAgentShort: string;
+  lat: number;
+  lng: number;
+  cityLabel: string;
+  geoSource: 'gps' | 'ip_estimate' | 'local_baku';
+  lastSeenAtIso: string;
+  connectedViaSse: boolean;
+}
+
 export interface SyncStoreTelemetry {
   stateVersion: number;
   keyCount: number;
@@ -32,6 +45,112 @@ export interface SyncStoreTelemetry {
   avgStoreLatencyMs: number;
   payloadBytesEstimate: number;
   onlinePlatforms: OnlinePlatformsSnapshot;
+  connectedDevices: ConnectedDeviceSession[];
+}
+
+export function extractClientIp(req: Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  const rawFirst = Array.isArray(xff)
+    ? xff[0]
+    : typeof xff === 'string'
+      ? xff.split(',')[0]
+      : '';
+  let ip = (rawFirst || req.ip || req.socket?.remoteAddress || '127.0.0.1').trim();
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  if (ip === '::1') ip = '127.0.0.1';
+  return ip.slice(0, 64) || '127.0.0.1';
+}
+
+export function summarizeUserAgent(ua: string, platform: ClientPlatformKind): string {
+  const safeUa = ua || '';
+  if (platform === 'android') {
+    if (/wv|worklife/i.test(safeUa)) return 'WorkLife Android APK';
+    return 'Chrome · Android';
+  }
+  if (platform === 'apple') {
+    if (/iphone|ipad|ipod/i.test(safeUa)) return 'Safari · iOS';
+    return 'Safari · macOS';
+  }
+  const browser = /edg\//i.test(safeUa)
+    ? 'Edge'
+    : /firefox/i.test(safeUa)
+      ? 'Firefox'
+      : /chrome/i.test(safeUa)
+        ? 'Chrome'
+        : 'Web Brauzer';
+  const os = /windows/i.test(safeUa)
+    ? 'Windows PC'
+    : /linux/i.test(safeUa)
+      ? 'Linux PC'
+      : 'PC';
+  return `${browser} · ${os}`;
+}
+
+function stableHashOffset(seed: string): { dLat: number; dLng: number } {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    h = (h * 31 + seed.charCodeAt(i)) | 0;
+  }
+  const angle = ((Math.abs(h) % 360) * Math.PI) / 180;
+  const radius = 0.004 + (Math.abs(h >> 4) % 12) * 0.0018;
+  return {
+    dLat: Number((Math.sin(angle) * radius).toFixed(5)),
+    dLng: Number((Math.cos(angle) * radius).toFixed(5)),
+  };
+}
+
+export function resolveClientCoords(
+  req: Request,
+  clientId: string,
+  ip: string
+): { lat: number; lng: number; cityLabel: string; geoSource: 'gps' | 'ip_estimate' | 'local_baku' } {
+  const qLat = typeof req.query.lat === 'string' ? Number(req.query.lat) : Number(req.headers['x-worklife-lat']);
+  const qLng = typeof req.query.lng === 'string' ? Number(req.query.lng) : Number(req.headers['x-worklife-lng']);
+  if (
+    Number.isFinite(qLat) &&
+    Number.isFinite(qLng) &&
+    Math.abs(qLat) <= 90 &&
+    Math.abs(qLng) <= 180 &&
+    !(qLat === 0 && qLng === 0)
+  ) {
+    return {
+      lat: Number(qLat.toFixed(5)),
+      lng: Number(qLng.toFixed(5)),
+      cityLabel: 'Canlı GPS',
+      geoSource: 'gps',
+    };
+  }
+  const isLocal = ip === '127.0.0.1' || ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('172.16.');
+  const { dLat, dLng } = stableHashOffset(`${clientId}:${ip}`);
+  return {
+    lat: Number((40.4093 + dLat).toFixed(5)),
+    lng: Number((49.8671 + dLng).toFixed(5)),
+    cityLabel: isLocal ? 'Bakı, Azərbaycan (Lokal)' : 'Bakı, Azərbaycan (IP)',
+    geoSource: isLocal ? 'local_baku' : 'ip_estimate',
+  };
+}
+
+export function buildDeviceSessionFromRequest(
+  req: Request,
+  connectedViaSse = false
+): ConnectedDeviceSession {
+  const platform = detectPlatformFromRequest(req);
+  const clientId = getClientKeyFromRequest(req, platform);
+  const ip = extractClientIp(req);
+  const ua = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '';
+  const geo = resolveClientCoords(req, clientId, ip);
+  return {
+    clientId,
+    platform,
+    ip,
+    userAgentShort: summarizeUserAgent(ua, platform),
+    lat: geo.lat,
+    lng: geo.lng,
+    cityLabel: geo.cityLabel,
+    geoSource: geo.geoSource,
+    lastSeenAtIso: new Date().toISOString(),
+    connectedViaSse,
+  };
 }
 
 export function detectPlatformFromRequest(req: Request): ClientPlatformKind {
@@ -59,7 +178,12 @@ function getClientKeyFromRequest(req: Request, platform: ClientPlatformKind): st
 export interface SyncStateRouterOptions {
   persistFilePath?: string | null;
   onTelemetryReady?: (getter: () => SyncStoreTelemetry) => void;
-  onClientRegistrarReady?: (registrar: (req: Request) => OnlinePlatformsSnapshot) => void;
+  onClientRegistrarReady?: (
+    registrar: (req: Request) => {
+      onlinePlatforms: OnlinePlatformsSnapshot;
+      connectedDevices: ConnectedDeviceSession[];
+    }
+  ) => void;
 }
 
 export const ALLOWED_SYNC_KEYS = new Set<string>([
@@ -565,8 +689,8 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
   let updatedAtIso = new Date().toISOString();
   const keys: Record<string, SyncedKeyEntry> = {};
   const sseClients = new Set<Response>();
-  const sseClientMeta = new Map<Response, { clientId: string; platform: ClientPlatformKind }>();
-  const activeClients = new Map<string, { platform: ClientPlatformKind; lastSeenMs: number }>();
+  const sseClientMeta = new Map<Response, ConnectedDeviceSession>();
+  const activeClients = new Map<string, { session: ConnectedDeviceSession; lastSeenMs: number }>();
   const ACTIVE_CLIENT_TTL_MS = 45_000;
   const MAX_ACTIVE_CLIENTS = 500;
   let totalReads = 0;
@@ -588,32 +712,54 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
     }
   };
 
-  const recordActiveClient = (req: Request): { clientId: string; platform: ClientPlatformKind } => {
+  const recordActiveClient = (req: Request, viaSse = false): ConnectedDeviceSession => {
     const nowMs = Date.now();
-    const platform = detectPlatformFromRequest(req);
-    const clientId = getClientKeyFromRequest(req, platform);
-    activeClients.set(clientId, { platform, lastSeenMs: nowMs });
+    const prev = activeClients.get(getClientKeyFromRequest(req, detectPlatformFromRequest(req)));
+    const next = buildDeviceSessionFromRequest(req, viaSse || Boolean(prev?.session.connectedViaSse));
+    if (prev?.session.geoSource === 'gps' && next.geoSource !== 'gps') {
+      next.lat = prev.session.lat;
+      next.lng = prev.session.lng;
+      next.cityLabel = prev.session.cityLabel;
+      next.geoSource = 'gps';
+    }
+    activeClients.set(next.clientId, { session: next, lastSeenMs: nowMs });
     pruneActiveClients(nowMs);
-    return { clientId, platform };
+    return next;
+  };
+
+  const getConnectedDevicesSnapshot = (): ConnectedDeviceSession[] => {
+    const nowMs = Date.now();
+    pruneActiveClients(nowMs);
+    const dedup = new Map<string, ConnectedDeviceSession>();
+    for (const [cid, entry] of activeClients) {
+      dedup.set(cid, { ...entry.session });
+    }
+    for (const meta of sseClientMeta.values()) {
+      const existing = dedup.get(meta.clientId);
+      dedup.set(meta.clientId, {
+        ...(existing ?? meta),
+        ...meta,
+        connectedViaSse: true,
+        lat: existing?.geoSource === 'gps' ? existing.lat : meta.lat,
+        lng: existing?.geoSource === 'gps' ? existing.lng : meta.lng,
+        cityLabel: existing?.geoSource === 'gps' ? existing.cityLabel : meta.cityLabel,
+        geoSource: existing?.geoSource === 'gps' ? 'gps' : meta.geoSource,
+      });
+    }
+    return Array.from(dedup.values()).sort((a, b) =>
+      b.lastSeenAtIso.localeCompare(a.lastSeenAtIso)
+    );
   };
 
   const getOnlinePlatformsSnapshot = (): OnlinePlatformsSnapshot => {
-    const nowMs = Date.now();
-    pruneActiveClients(nowMs);
-    const dedup = new Map<string, ClientPlatformKind>();
-    for (const [cid, entry] of activeClients) {
-      dedup.set(cid, entry.platform);
-    }
-    for (const meta of sseClientMeta.values()) {
-      dedup.set(meta.clientId, meta.platform);
-    }
+    const devices = getConnectedDevicesSnapshot();
     let pcWeb = 0;
     let android = 0;
     let apple = 0;
-    for (const plat of dedup.values()) {
-      if (plat === 'pc_web') pcWeb += 1;
-      else if (plat === 'android') android += 1;
-      else if (plat === 'apple') apple += 1;
+    for (const dev of devices) {
+      if (dev.platform === 'pc_web') pcWeb += 1;
+      else if (dev.platform === 'android') android += 1;
+      else if (dev.platform === 'apple') apple += 1;
     }
     return {
       pcWeb,
@@ -626,7 +772,10 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
   if (options.onClientRegistrarReady) {
     options.onClientRegistrarReady((req: Request) => {
       recordActiveClient(req);
-      return getOnlinePlatformsSnapshot();
+      return {
+        onlinePlatforms: getOnlinePlatformsSnapshot(),
+        connectedDevices: getConnectedDevicesSnapshot(),
+      };
     });
   }
 
@@ -656,6 +805,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
           storeOpCount > 0 ? Number((storeLatencySumMs / storeOpCount).toFixed(1)) : 4.2,
         payloadBytesEstimate,
         onlinePlatforms: getOnlinePlatformsSnapshot(),
+        connectedDevices: getConnectedDevicesSnapshot(),
       };
     });
   }
@@ -919,7 +1069,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
-    const meta = recordActiveClient(req);
+    const meta = recordActiveClient(req, true);
     sseClients.add(res);
     sseClientMeta.set(res, meta);
     res.write(`event: ready\ndata: ${JSON.stringify({ serverBootId, version, updatedAtIso })}\n\n`);

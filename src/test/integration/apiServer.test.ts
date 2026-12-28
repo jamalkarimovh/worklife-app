@@ -77,6 +77,7 @@ describe('Express API v1 & legacy endpoints', () => {
 
     const pcRes = await request(app)
       .get('/api/v1/telemetry?platform=pc_web&clientId=pc_chrome_1')
+      .set('X-Forwarded-For', '185.146.112.45, 10.0.0.1')
       .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0');
     expect(pcRes.status).toBe(200);
     expect(pcRes.body.onlinePlatforms).toEqual({
@@ -85,9 +86,18 @@ describe('Express API v1 & legacy endpoints', () => {
       apple: 0,
       totalDevices: 1,
     });
+    expect(pcRes.body.connectedDevices).toHaveLength(1);
+    expect(pcRes.body.connectedDevices[0]).toMatchObject({
+      clientId: 'pc_chrome_1',
+      platform: 'pc_web',
+      ip: '185.146.112.45',
+    });
+    expect(typeof pcRes.body.connectedDevices[0].lat).toBe('number');
+    expect(typeof pcRes.body.connectedDevices[0].lng).toBe('number');
 
     const androidRes = await request(app)
-      .get('/api/v1/telemetry?clientId=android_apk_1')
+      .get('/api/v1/telemetry?clientId=android_apk_1&lat=40.3777&lng=49.8920')
+      .set('X-Forwarded-For', '91.199.10.22')
       .set('User-Agent', 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 WorkLife/3.0');
     expect(androidRes.status).toBe(200);
     expect(androidRes.body.onlinePlatforms).toEqual({
@@ -95,6 +105,16 @@ describe('Express API v1 & legacy endpoints', () => {
       android: 1,
       apple: 0,
       totalDevices: 2,
+    });
+    const androidDev = androidRes.body.connectedDevices.find(
+      (d: { clientId: string }) => d.clientId === 'android_apk_1'
+    );
+    expect(androidDev).toMatchObject({
+      platform: 'android',
+      ip: '91.199.10.22',
+      lat: 40.3777,
+      lng: 49.892,
+      geoSource: 'gps',
     });
   });
 });

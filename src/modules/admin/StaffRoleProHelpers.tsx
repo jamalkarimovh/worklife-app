@@ -271,12 +271,12 @@ export function FinanceAccountingProHelper({
 
   const inspectMissingReceipt = (m: MissingReceiptDiagnostic) => {
     onInspectError?.(
-      buildMissingReceiptDiagnostic(
-        m,
-        canReissue && onReissueMissing
-          ? [{ label: 'Qaiməni Bərpa Et', tone: 'amber', onClick: () => onReissueMissing(m) }]
-          : undefined
-      )
+      buildMissingReceiptDiagnostic(m, {
+        actions:
+          canReissue && onReissueMissing
+            ? [{ label: 'Qaiməni Bərpa Et', tone: 'amber', onClick: () => onReissueMissing(m) }]
+            : undefined,
+      })
     );
   };
 

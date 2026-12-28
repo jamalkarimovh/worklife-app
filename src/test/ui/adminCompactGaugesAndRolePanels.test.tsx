@@ -55,6 +55,21 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
         ])
       );
 
+      localStorage.setItem(
+        'worklife_system_errors_v1',
+        JSON.stringify([
+          {
+            id: 'ERR-TEST-9001',
+            source: 'Sync Gateway',
+            title: 'Test Sinxronizasiya Xətası',
+            details: 'Nümunə qaimə sinxron xətası',
+            severity: 'critical',
+            resolved: false,
+            createdAtIso: new Date().toISOString(),
+          },
+        ])
+      );
+
       createJobListing({
         professionId: 'electrician',
         title: 'Bakı elektrik təmiri',
@@ -107,8 +122,30 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
       expect(screen.queryByTestId('admin-error-diagnostics-modal')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('admin-topology-error-card'));
-      expect(screen.getByTestId('admin-error-diagnostics-modal')).toHaveTextContent('Xəta / 5xx Dərəcəsi');
-      fireEvent.click(screen.getByTestId('error-diagnostics-close-btn'));
+      const errDiagModal = screen.getByTestId('admin-error-diagnostics-modal');
+      expect(errDiagModal).toHaveTextContent('Xəta / 5xx Dərəcəsi');
+      expect(screen.getByTestId('error-diag-items-list')).toHaveTextContent('ERR-TEST-9001');
+      // "Auditdə Tap →" jumps straight into Audit Journal with code pre-filled
+      fireEvent.click(screen.getByTestId('error-diag-find-audit-ERR-TEST-9001'));
+      expect(screen.getByTestId('admin-audit-search-input')).toHaveValue('ERR-TEST-9001');
+
+      // Return to Overview, test connected device IP + "Xəritədə yerini göstər" -> Map tab
+      fireEvent.click(screen.getByTestId('admin-tab-overview'));
+      expect(screen.getByTestId('admin-tab-map')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('topo-node-pc_web'));
+      const devList = screen.getByTestId('error-diag-devices-list');
+      expect(devList).toHaveTextContent(/IP:/i);
+      const mapJumpBtn = devList.querySelector<HTMLButtonElement>('[data-testid^="diag-device-map-btn-"]');
+      expect(mapJumpBtn).not.toBeNull();
+      fireEvent.click(mapJumpBtn!);
+      expect(screen.getByTestId('admin-live-map-section')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-map-focused-device')).toHaveTextContent(/IP:/i);
+
+      // Return to Overview and test "Avtomatik Düzəlt" resolves all errors to 0
+      fireEvent.click(screen.getByTestId('admin-tab-overview'));
+      fireEvent.click(screen.getByTestId('admin-topology-error-card'));
+      fireEvent.click(screen.getByTestId('error-diag-autofix-btn'));
+      expect(screen.getByTestId('admin-stat-system-errors')).toHaveTextContent('0');
 
       // 3b. Non-obstructive white ? icons on sidebar tabs, role panels, individual gauges, and overview sections
       expect(screen.getByTestId('admin-help-tab_overview')).toBeInTheDocument();

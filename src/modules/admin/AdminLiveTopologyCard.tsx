@@ -9,10 +9,14 @@ import {
   WifiOff,
   Zap,
 } from 'lucide-react';
-import type { LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
+import type {
+  ConnectedDeviceInfo,
+  LiveTelemetrySnapshot,
+} from '../../services/liveTelemetry.ts';
 import { AdminCornerHelp } from './adminCornerHelp.tsx';
 import {
   buildTopologyNodeDiagnostic,
+  type ErrorDiagnosticItem,
   type ErrorDiagnosticReport,
   type LinkHealthState,
   type TopologyNodeId,
@@ -25,8 +29,12 @@ interface AdminLiveTopologyCardProps {
   unresolvedErrorsCount?: number;
   missingReceiptsCount?: number;
   onlinePlatformSplit?: { ios: number; android: number; web: number };
+  errorItems?: ErrorDiagnosticItem[];
   onOpenErrors?: () => void;
   onInspectError?: (report: ErrorDiagnosticReport) => void;
+  onShowDeviceOnMap?: (device: ConnectedDeviceInfo) => void;
+  onFindInAudit?: (code: string) => void;
+  onAutoFixAll?: () => void;
   onTriggerSync?: () => void;
 }
 
@@ -58,8 +66,12 @@ export function AdminLiveTopologyCard({
   unresolvedErrorsCount = 0,
   missingReceiptsCount = 0,
   onlinePlatformSplit,
+  errorItems = [],
   onOpenErrors,
   onInspectError,
+  onShowDeviceOnMap,
+  onFindInAudit,
+  onAutoFixAll,
   onTriggerSync,
 }: AdminLiveTopologyCardProps) {
   const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
@@ -224,6 +236,10 @@ export function AdminLiveTopologyCard({
       telemetry: effectiveTelemetry,
       unresolvedErrorsCount,
       missingReceiptsCount,
+      errorItems,
+      onShowDeviceOnMap,
+      onFindInAudit,
+      onAutoFixAll,
       actions,
     });
     if (onInspectError) {

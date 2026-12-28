@@ -21,8 +21,10 @@ import { createAiRouter } from './routes/aiRoutes.ts';
 import { createBigEyeRouter } from './routes/bigeyeRoutes.ts';
 import { createRoutingRouter } from './routes/routingRoutes.ts';
 import {
+  buildDeviceSessionFromRequest,
   createSyncStateRouter,
   detectPlatformFromRequest,
+  type ConnectedDeviceSession,
   type OnlinePlatformsSnapshot,
   type SyncStoreTelemetry,
 } from './routes/syncStateRoutes.ts';
@@ -116,7 +118,12 @@ export function createApiApp(options: ApiAppOptions = {}) {
   }
   const metricSamples: ApiMetricSample[] = [];
   let syncTelemetryGetter: (() => SyncStoreTelemetry) | null = null;
-  let syncClientRegistrar: ((req: Request) => OnlinePlatformsSnapshot) | null = null;
+  let syncClientRegistrar:
+    | ((req: Request) => {
+        onlinePlatforms: OnlinePlatformsSnapshot;
+        connectedDevices: ConnectedDeviceSession[];
+      })
+    | null = null;
   let lastCpuUsage = process.cpuUsage();
   let lastCpuCheckMs = Date.now();
   let cachedCpuPercent = 18;
@@ -144,7 +151,7 @@ export function createApiApp(options: ApiAppOptions = {}) {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-WorkLife-Sync-Token, X-WorkLife-Client-Id, X-WorkLife-Platform, X-BigEye-Service-Token, X-BigEye-Role, X-BigEye-Actor, X-AI-Supervisor-Token'
+      'Content-Type, Authorization, X-WorkLife-Sync-Token, X-WorkLife-Client-Id, X-WorkLife-Platform, X-WorkLife-Lat, X-WorkLife-Lng, X-BigEye-Service-Token, X-BigEye-Role, X-BigEye-Actor, X-AI-Supervisor-Token'
     );
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -613,7 +620,8 @@ export function createApiApp(options: ApiAppOptions = {}) {
       totalMemBytes > 0 ? Math.min(99, Math.max(1, Math.round((usedMemBytes / totalMemBytes) * 100))) : 42;
 
     const reqPlatform = detectPlatformFromRequest(req);
-    const registeredPlatforms = syncClientRegistrar ? syncClientRegistrar(req) : null;
+    const fallbackDevice = buildDeviceSessionFromRequest(req, false);
+    const registeredSnap = syncClientRegistrar ? syncClientRegistrar(req) : null;
     const syncStats: SyncStoreTelemetry = syncTelemetryGetter
       ? syncTelemetryGetter()
       : {
@@ -631,10 +639,11 @@ export function createApiApp(options: ApiAppOptions = {}) {
             apple: reqPlatform === 'apple' ? 1 : 0,
             totalDevices: 1,
           },
+          connectedDevices: [fallbackDevice],
         };
     const onlinePlatforms: OnlinePlatformsSnapshot =
-      registeredPlatforms && registeredPlatforms.totalDevices > 0
-        ? registeredPlatforms
+      registeredSnap && registeredSnap.onlinePlatforms.totalDevices > 0
+        ? registeredSnap.onlinePlatforms
         : syncStats.onlinePlatforms.totalDevices > 0
           ? syncStats.onlinePlatforms
           : {
@@ -643,6 +652,12 @@ export function createApiApp(options: ApiAppOptions = {}) {
               apple: reqPlatform === 'apple' ? 1 : 0,
               totalDevices: 1,
             };
+    const connectedDevices: ConnectedDeviceSession[] =
+      registeredSnap && registeredSnap.connectedDevices.length > 0
+        ? registeredSnap.connectedDevices
+        : syncStats.connectedDevices.length > 0
+          ? syncStats.connectedDevices
+          : [fallbackDevice];
 
     const windowSamples = metricSamples.filter((m) => nowTs - m.ts <= 10_000);
     const reqPerSec = Number((windowSamples.length / 10).toFixed(1));
@@ -714,6 +729,7 @@ export function createApiApp(options: ApiAppOptions = {}) {
       stateVersion: syncStats.stateVersion,
       keyCount: syncStats.keyCount,
       onlinePlatforms,
+      connectedDevices,
       recentLogs,
     });
   });

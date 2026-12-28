@@ -5,10 +5,17 @@ import {
   CheckCircle2,
   Copy,
   Info,
+  MapPin,
+  Search,
+  Smartphone,
   WifiOff,
   Wrench,
+  Zap,
 } from 'lucide-react';
-import type { LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
+import type {
+  ConnectedDeviceInfo,
+  LiveTelemetrySnapshot,
+} from '../../services/liveTelemetry.ts';
 import type {
   MissingReceiptDiagnostic,
   SystemErrorLogEntry,
@@ -37,6 +44,17 @@ export interface ErrorDiagnosticAction {
   onClick: () => void;
 }
 
+export interface ErrorDiagnosticItem {
+  id: string;
+  kind: 'receipt' | 'transaction' | 'job' | 'order' | 'system_error' | 'audit';
+  kindLabel: string;
+  title: string;
+  detail: string;
+  auditCode: string;
+  autoFixable?: boolean;
+  onFixSingle?: () => void;
+}
+
 export interface ErrorDiagnosticReport {
   id: string;
   title: string;
@@ -46,27 +64,49 @@ export interface ErrorDiagnosticReport {
   rootCause: string;
   remediationSteps: string[];
   liveMetrics?: Array<{ label: string; value: string }>;
+  errorItems?: ErrorDiagnosticItem[];
+  connectedDevices?: ConnectedDeviceInfo[];
+  onShowDeviceOnMap?: (device: ConnectedDeviceInfo) => void;
+  onFindInAudit?: (auditCode: string) => void;
+  onAutoFixAll?: () => void;
+  autoFixLabel?: string;
   timestampIso?: string;
   actions?: ErrorDiagnosticAction[];
 }
 
+function platformLabelAz(platform: ConnectedDeviceInfo['platform']): string {
+  if (platform === 'android') return 'Android Mobil';
+  if (platform === 'apple') return 'Apple iOS / Mac';
+  return 'PC / Web Browser';
+}
+
 export function buildSystemErrorDiagnostic(
   err: SystemErrorLogEntry,
-  actions?: ErrorDiagnosticAction[]
+  options?: {
+    actions?: ErrorDiagnosticAction[];
+    errorItems?: ErrorDiagnosticItem[];
+    onFindInAudit?: (code: string) => void;
+    onAutoFixAll?: () => void;
+  }
 ): ErrorDiagnosticReport {
   const srcLower = (err.source || '').toLowerCase();
   const titleLower = (err.title || '').toLowerCase();
-  const isNetwork = srcLower.includes('network') || srcLower.includes('şəbəkə') || titleLower.includes('əlaqə') || titleLower.includes('sinx');
-  const isReceipt = titleLower.includes('qaimə') || titleLower.includes('çek') || srcLower.includes('receipt');
-  const isAuth = titleLower.includes('giriş') || titleLower.includes('token') || srcLower.includes('auth');
+  const isNetwork =
+    srcLower.includes('network') ||
+    srcLower.includes('şəbəkə') ||
+    titleLower.includes('əlaqə') ||
+    titleLower.includes('sinx');
+  const isReceipt =
+    titleLower.includes('qaimə') || titleLower.includes('çek') || srcLower.includes('receipt');
+  const isAuth =
+    titleLower.includes('giriş') || titleLower.includes('token') || srcLower.includes('auth');
 
   let rootCause =
     'Modulun icrası zamanı gözlənilməz texniki cavab, natamam məlumat və ya xarici xidmət gecikməsi baş verib.';
   let remediationSteps: string[] = [
-    'Xətanın təfərrüatlarını və mənbəyini yoxlayın.',
+    'Aşağıdakı xəta kodunu (seriya nömrəsini) kopyalayıb Audit Jurnalının axtarış bölməsində yoxlayın.',
     'Səhifəni yeniləyib (Sinxronlaşdır) eyni əməliyyatın təkrarlanıb-təkrarlanmadığını yoxlayın.',
-    'Problem davam edərsə diaqnostikanı kopyalayıb Texniki Dəstəyə / SuperAdmin-ə ötürün.',
-    'Həll təsdiqləndikdən sonra aşağıdakı "Həll edildi" düyməsini sıxın.',
+    'Bərpa edilə bilən xətalar üçün "Avtomatik Düzəlt" düyməsini sıxın.',
   ];
 
   if (isNetwork) {
@@ -74,15 +114,15 @@ export function buildSystemErrorDiagnostic(
       'Brauzer/mobil tətbiqlə əsas server (/api/v1/state) arasında internet kəsintisi, DNS ləngiməsi və ya serverin müvəqqəti yenidən başlaması baş verib.';
     remediationSteps = [
       'İnternet bağlantısının stabil olduğunu və VPN/firewall bloklaması olmadığını yoxlayın.',
-      '"Yenidən Sinxronlaşdır" düyməsi ilə canlı bağlantını bərpa edin.',
+      '"Avtomatik Düzəlt" və ya "Yenidən Sinxronlaşdır" düyməsi ilə canlı bağlantını bərpa edin.',
       'Canlı Sistem Topologiyasında API Gateway və WS Hub xətlərinin yaşıl (Normal) rəngə qayıtdığına əmin olun.',
     ];
   } else if (isReceipt) {
     rootCause =
       'Cüzdan və ya material sifarişi əməliyyatı yekunlaşıb, lakin rəsmi çek/qaimə sənəd qeydi sinxronizasiya zamanı yaradılmayıb.';
     remediationSteps = [
-      'Maliyyə & Qaimələr bölməsində əlaqəli əməliyyatı və sifariş ID-ni yoxlayın.',
-      '"Qaiməni Bərpa Et" düyməsi ilə çatışmayan rəsmi sənədi dərhal yenidən yaradın.',
+      'Aşağıdakı qaimə / seriya kodunu kopyalayıb Audit Jurnalında tapın.',
+      '"Avtomatik Düzəlt" və ya "Qaiməni Bərpa Et" düyməsi ilə rəsmi sənədi yenidən yaradın.',
       'Bərpadan sonra Audit Jurnalında yeni sənəd möhürünü təsdiqləyin.',
     ];
   } else if (isAuth) {
@@ -90,10 +130,20 @@ export function buildSystemErrorDiagnostic(
       'Sessiya müddəti bitib, icazə səviyyəsi (RBAC) kifayət etmir və ya token doğrulaması uğursuz olub.';
     remediationSteps = [
       'Yetkiləndir & Vəzifələndir bölməsində əməkdaşın aktiv icazələrini yoxlayın.',
-      'Şübhəli cəhd varsa Audit Jurnalından mənbəni araşdırın.',
+      'Audit kodu ilə jurnalda giriş cəhdinin mənbəyini araşdırın.',
       'İstifadəçidən yenidən daxil olmasını xahiş edin.',
     ];
   }
+
+  const fallbackItem: ErrorDiagnosticItem = {
+    id: err.id,
+    kind: 'system_error',
+    kindLabel: 'Sistem Xətası',
+    title: err.title,
+    detail: err.details || err.source,
+    auditCode: err.id,
+    autoFixable: true,
+  };
 
   return {
     id: `diag_err_${err.id}`,
@@ -103,36 +153,60 @@ export function buildSystemErrorDiagnostic(
     whatHappened: err.details || err.title,
     rootCause,
     remediationSteps,
+    errorItems: options?.errorItems && options.errorItems.length > 0 ? options.errorItems : [fallbackItem],
+    onFindInAudit: options?.onFindInAudit,
+    onAutoFixAll: options?.onAutoFixAll,
     timestampIso: err.createdAtIso,
-    actions,
+    actions: options?.actions,
   };
 }
 
 export function buildMissingReceiptDiagnostic(
   m: MissingReceiptDiagnostic,
-  actions?: ErrorDiagnosticAction[]
+  options?: {
+    actions?: ErrorDiagnosticAction[];
+    onFindInAudit?: (code: string) => void;
+    onAutoFixAll?: () => void;
+    onFixSingle?: () => void;
+  }
 ): ErrorDiagnosticReport {
   return {
     id: `diag_receipt_${m.id}`,
     title: m.title,
     source: 'Maliyyə & Qaimə Nəzarəti',
     severity: 'critical',
-    whatHappened: `Çatışmayan rəsmi sənəd aşkarlandı: ${m.title}.`,
+    whatHappened: `Çatışmayan rəsmi sənəd aşkarlandı: ${m.title} (${m.amountAzn} AZN).`,
     rootCause:
       m.reason ||
       'Əməliyyat qeydə alınıb, lakin uyğun rəsmi elektron qaimə/çek sənədi bazada tapılmayıb.',
     remediationSteps: [
-      'Əməliyyatın (sifariş və ya cüzdan köçürməsi) real tamamlandığını təsdiqləyin.',
-      'Aşağıdakı "Qaiməni Bərpa Et" düyməsi ilə rəsmi sənədi dərhal yenidən generasiya edin.',
-      'Bərpa olunduqdan sonra Maliyyə & Qaimələr siyahısında sənədin mövcudluğunu yoxlayın.',
+      `Aşağıdakı sənəd kodunu (${m.entityId}) kopyalayıb Audit Jurnalının axtarış bölməsində yoxlayın.`,
+      'Aşağıdakı "Avtomatik Düzəlt" və ya "Qaiməni Bərpa Et" düyməsi ilə rəsmi sənədi dərhal yaradın.',
+      'Bərpa olunduqdan sonra Maliyyə & Qaimələr siyahısında sənədin mövcudluğunu təsdiqləyin.',
     ],
-    actions,
+    errorItems: [
+      {
+        id: m.id,
+        kind: 'receipt',
+        kindLabel: 'Qaimə / Çek',
+        title: m.title,
+        detail: `${m.reason} · ${m.actorName || m.actorUid || 'İstifadəçi'} · ${m.amountAzn} AZN`,
+        auditCode: m.entityId,
+        autoFixable: true,
+        onFixSingle: options?.onFixSingle,
+      },
+    ],
+    onFindInAudit: options?.onFindInAudit,
+    onAutoFixAll: options?.onAutoFixAll,
+    actions: options?.actions,
   };
 }
 
-export function buildAuditChainDiagnostic(
-  actions?: ErrorDiagnosticAction[]
-): ErrorDiagnosticReport {
+export function buildAuditChainDiagnostic(options?: {
+  actions?: ErrorDiagnosticAction[];
+  onFindInAudit?: (code: string) => void;
+  onAutoFixAll?: () => void;
+}): ErrorDiagnosticReport {
   return {
     id: 'diag_audit_chain',
     title: 'Audit Zənciri Tamlığı Xəbərdarlığı',
@@ -143,11 +217,23 @@ export function buildAuditChainDiagnostic(
     rootCause:
       'Brauzer yaddaşının qismən silinməsi, iki cihazda köhnə/yeni audit tarixçəsinin kəsişməsi və ya jurnal qeydinin xarici müdaxilə ilə dəyişdirilməsi ola bilər.',
     remediationSteps: [
-      'Tam Audit Jurnalını açaraq son ardıcıl qeydləri yoxlayın.',
+      '"Auditdə Tap →" düyməsi ilə son ardıcıllıq qeydlərini yoxlayın.',
       'İki cihazdan eyni anda əməliyyat gedibsə server sinxronizasiyasını yeniləyin.',
       'Təsdiqlənməmiş dəyişiklik aşkarlanarsa SuperAdmin təhlükəsizlik yoxlaması aparın.',
     ],
-    actions,
+    errorItems: [
+      {
+        id: 'audit_chain_warn',
+        kind: 'audit',
+        kindLabel: 'Audit Zənciri',
+        title: 'Kriptoqrafik zəncir xəbərdarlığı',
+        detail: 'Hash ardıcıllığında uyğunsuzluq aşkarlandı.',
+        auditCode: 'AUDIT_CHAIN',
+      },
+    ],
+    onFindInAudit: options?.onFindInAudit,
+    onAutoFixAll: options?.onAutoFixAll,
+    actions: options?.actions,
   };
 }
 
@@ -157,10 +243,35 @@ export function buildTopologyNodeDiagnostic(params: {
   telemetry: LiveTelemetrySnapshot;
   unresolvedErrorsCount: number;
   missingReceiptsCount: number;
+  errorItems?: ErrorDiagnosticItem[];
+  onShowDeviceOnMap?: (device: ConnectedDeviceInfo) => void;
+  onFindInAudit?: (code: string) => void;
+  onAutoFixAll?: () => void;
   actions?: ErrorDiagnosticAction[];
 }): ErrorDiagnosticReport {
-  const { nodeId, state, telemetry, unresolvedErrorsCount, missingReceiptsCount, actions } = params;
+  const {
+    nodeId,
+    state,
+    telemetry,
+    unresolvedErrorsCount,
+    missingReceiptsCount,
+    errorItems = [],
+    onShowDeviceOnMap,
+    onFindInAudit,
+    onAutoFixAll,
+    actions,
+  } = params;
   const { pcWeb, android, apple, totalDevices } = telemetry.onlinePlatforms;
+  const allDevices = telemetry.connectedDevices || [];
+  const filteredDevices =
+    nodeId === 'pc_web'
+      ? allDevices.filter((d) => d.platform === 'pc_web')
+      : nodeId === 'android'
+        ? allDevices.filter((d) => d.platform === 'android')
+        : nodeId === 'apple'
+          ? allDevices.filter((d) => d.platform === 'apple')
+          : allDevices;
+
   const severity: ErrorDiagnosticReport['severity'] =
     state === 'error'
       ? 'critical'
@@ -169,6 +280,22 @@ export function buildTopologyNodeDiagnostic(params: {
         : state === 'disconnected'
           ? 'disconnected'
           : 'info';
+
+  const relevantErrors =
+    nodeId === 'workers'
+      ? errorItems.filter((i) => i.kind === 'receipt' || i.kind === 'order')
+      : nodeId === 'error_rate' || nodeId === 'gateway' || nodeId === 'external_api' || nodeId === 'db'
+        ? errorItems
+        : [];
+
+  const commonExtras = {
+    connectedDevices: filteredDevices,
+    onShowDeviceOnMap,
+    onFindInAudit,
+    onAutoFixAll: relevantErrors.length > 0 || nodeId === 'error_rate' ? onAutoFixAll : undefined,
+    errorItems: relevantErrors.length > 0 ? relevantErrors : undefined,
+    actions,
+  };
 
   switch (nodeId) {
     case 'pc_web':
@@ -188,8 +315,8 @@ export function buildTopologyNodeDiagnostic(params: {
         remediationSteps:
           pcWeb > 0
             ? [
+                'Aşağıdakı siyahıdan cihazın IP ünvanını görüb "Xəritədə yerini göstər" düyməsi ilə mövqeyini açın.',
                 'Əlaqə normal işləyir, əlavə müdaxilə tələb olunmur.',
-                'Əgər gecikmə yüksələrsə şəbəkə sürətini və API Gateway statusunu yoxlayın.',
               ]
             : [
                 'Brauzerdə səhifəni yeniləyin və internet bağlantısını yoxlayın.',
@@ -200,7 +327,7 @@ export function buildTopologyNodeDiagnostic(params: {
           { label: 'Ping', value: `${telemetry.pingMs} ms` },
           { label: 'Status', value: state === 'disconnected' ? 'Əlaqə yoxdur' : 'Normal' },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'android':
@@ -215,22 +342,23 @@ export function buildTopologyNodeDiagnostic(params: {
             : 'Hazırda serverdə aktiv Android cihazı / mobil tətbiq sessiyası aşkarlanmayıb (0 onlayn).',
         rootCause:
           android > 0
-            ? 'Android tətbiqi real `platform=android` heartbeat və SSE kanalı ilə sinxron işləyir.'
-            : 'Ya hazırda Android tətbiqi açıq deyil, ya da tətbiqdəki bulud sinxronizasiyası fərqli/köhnə server ünvanına (məs. canlı Render əvəzinə lokal və ya əksinə) bağlanır.',
+            ? 'Android tətbiqi real platform=android heartbeat və SSE kanalı ilə sinxron işləyir.'
+            : 'Ya hazırda Android tətbiqi açıq deyil, ya da tətbiqdəki bulud sinxronizasiyası fərqli/köhnə server ünvanına bağlanır.',
         remediationSteps:
           android > 0
-            ? ['Android bağlantısı aktiv və sinxrondur.']
+            ? [
+                'Aşağıdakı siyahıdan Android cihazının IP ünvanını yoxlayıb xəritədə yerini göstərə bilərsiniz.',
+              ]
             : [
                 'Android mobil tətbiqini açın və internetə qoşulu olduğunu yoxlayın.',
                 'Mobil tətbiqin eyni serverə (https://worklife-app.onrender.com/) qoşulduğunu təsdiqləyin.',
-                'Tətbiq açıldıqdan 5–10 saniyə sonra bu paneldə Android sayğacı avtomatik yenilənəcək.',
               ],
         liveMetrics: [
           { label: 'Onlayn Android', value: String(android) },
           { label: 'Ping', value: `${telemetry.pingMs + 4} ms` },
           { label: 'Status', value: android > 0 ? 'Aktiv' : 'Gözləyir' },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'apple':
@@ -256,7 +384,7 @@ export function buildTopologyNodeDiagnostic(params: {
           { label: 'Plan', value: 'Gələcək mərhələ' },
           { label: 'Status', value: apple > 0 ? 'Veb Aktiv' : 'Çıxış yoxdur' },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'gateway':
@@ -282,18 +410,16 @@ export function buildTopologyNodeDiagnostic(params: {
                 ? 'Server əlçatmazdır və ya istifadəçi cihazı oflayn rejimdədir.'
                 : 'Bütün API sorğuları normal HTTP 200 statusu ilə cavablandırılır.',
         remediationSteps: [
-          state === 'error'
-            ? 'Aşağıdakı "Sistem Xətalarını Aç" düyməsi ilə aktiv xətaları bir-bir bağlayın.'
-            : 'Şəbəkə və gecikmə göstəricilərini 12 saniyəlik dinamikada izləyin.',
-          'Lazım olduqda "Yenidən Sinxronlaşdır" əməliyyatını icra edin.',
-          'Yük yüksəkdirsə server CPU/RAM göstəricilərini yoxlayın.',
+          'Aşağıdakı xəta siyahısındakı kodu kopyalayıb Audit Jurnalında araşdırın.',
+          'Qoşulu cihazların IP və mövqelərini xəritədən yoxlayın.',
+          'Bərpa üçün "Avtomatik Düzəlt" düyməsini sıxın.',
         ],
         liveMetrics: [
           { label: 'Sorğu/san', value: `${telemetry.reqPerSec} req/s` },
           { label: 'p95 / Ort.', value: `${telemetry.apiAvgMs} ms` },
           { label: 'Açıq Xəta', value: String(unresolvedErrorsCount) },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'app_server':
@@ -313,16 +439,15 @@ export function buildTopologyNodeDiagnostic(params: {
             ? 'Çoxsaylı paralel sinxronizasiya sorğuları, böyük yaddaş payload-ı və ya konteyner limitinin dolması.'
             : 'CPU və RAM istifadəsi normal diapazondadır.',
         remediationSteps: [
-          'Aktiv cihaz və sorğu sayını (req/s) yoxlayın.',
-          'Əgər Render pulsuz/kiçik planında RAM dolubsa serveri yenidən başladın.',
-          'Uzunmüddətli həll üçün horizontal konteyner genişləndirilməsi planlaşdırın.',
+          'Aktiv cihaz və IP siyahısını yoxlayın.',
+          'Əgər RAM dolubsa serveri yenidən başladın və ya planı genişləndirin.',
         ],
         liveMetrics: [
           { label: 'CPU', value: `${telemetry.cpuPercent}%` },
           { label: 'RAM', value: `${telemetry.ramPercent}%` },
           { label: 'Uptime', value: `${telemetry.uptimePercent}%` },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'db':
@@ -342,16 +467,15 @@ export function buildTopologyNodeDiagnostic(params: {
             ? 'Oxuma/yazma əməliyyatları və CRDT birləşməsi problemsiz icra olunur.'
             : 'Yüksək paralel yazma əməliyyatı, həll olunmamış xətalar və ya disk/yaddaş gecikməsi.',
         remediationSteps: [
-          'Açıq sistem xətalarını və çatışmayan qaimələri yoxlayın.',
+          'Xətalı sənəd kodlarını kopyalayıb Audit Jurnalında yoxlayın.',
           'Sinxronizasiya versiyasının (v' + telemetry.stateVersion + ') yeniləndiyini təsdiqləyin.',
-          'Böyük fayl və ya köhnə logları vaxtaşırı təmizləyin.',
         ],
         liveMetrics: [
           { label: 'Sağlamlıq', value: `${telemetry.dbHealthPercent}%` },
           { label: 'Gecikmə', value: `${telemetry.dbLatencyMs} ms` },
           { label: 'Sorğu/san', value: `${telemetry.dbQueriesPerSec}/s` },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'redis':
@@ -377,7 +501,7 @@ export function buildTopologyNodeDiagnostic(params: {
           { label: 'Gecikmə', value: `${telemetry.cacheLatencyMs} ms` },
           { label: 'Həcm', value: `${telemetry.cacheMb} MB` },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'ws_hub':
@@ -395,17 +519,15 @@ export function buildTopologyNodeDiagnostic(params: {
             ? 'Şəbəkə proxy-si uzunömürlü SSE bağlantısını kəsib, server yenidən başlayıb və ya lokal test rejimindədir.'
             : 'Bütün qoşulmuş PC və mobil cihazlar anlıq yeniləmələri qəbul edir.',
         remediationSteps: [
-          state === 'disconnected'
-            ? '"Yenidən Sinxronlaşdır" düyməsi ilə canlı kanalı bərpa edin.'
-            : 'Əlaqə sağlamdır — dəyişikliklər bütün ekranlara anında ötürülür.',
-          'Mobil şəbəkədə bağlantı qırılarsa 1.5 san-lik ehtiyat sorğu mexanizmi məlumatı qoruyur.',
+          'Aşağıdakı qoşulu cihazların IP və xəritə mövqelərini nəzərdən keçirin.',
+          'Əgər kanal bağlıdırsa "Yenidən Sinxronlaşdır" düyməsini sıxın.',
         ],
         liveMetrics: [
           { label: 'Aktiv Cihaz', value: String(totalDevices) },
           { label: 'SSE Kanal', value: telemetry.sseConnected ? 'Qoşuludur' : 'Gözləyir' },
           { label: 'Ping', value: `${telemetry.pingMs} ms` },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'workers':
@@ -425,16 +547,15 @@ export function buildTopologyNodeDiagnostic(params: {
         remediationSteps:
           missingReceiptsCount > 0
             ? [
-                'Maliyyə & Qaimələr və ya Sistem Xətaları panelini açın.',
-                'Hər çatışmayan qaimə üzrə "Qaiməni Bərpa Et" düyməsini sıxın.',
-                'Bərpadan sonra bu qovşaq yaşıl (Normal) statusuna qayıdacaq.',
+                'Aşağıdakı qaimə kodunu kopyalayıb Audit Jurnalında yoxlayın.',
+                '"Avtomatik Düzəlt" düyməsi ilə bütün çatışmayan qaimələri bərpa edin.',
               ]
             : ['Növbə təmizdir, əlavə addım tələb olunmur.'],
         liveMetrics: [
           { label: 'Gözləyən Qaimə', value: String(missingReceiptsCount) },
           { label: 'Status', value: missingReceiptsCount > 0 ? 'Diqqət' : '0 backlog' },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'external_api':
@@ -452,15 +573,15 @@ export function buildTopologyNodeDiagnostic(params: {
             ? 'OSRM marşrut serveri, nominatim ünvan xidməti və ya şəbəkə sinxronizasiyasında müvəqqəti cavab xətası yaranıb.'
             : 'Bütün xarici sorğular gözlənilən vaxtda cavablanır.',
         remediationSteps: [
-          'Sistem Xətaları siyahısından dəqiq xəta mətnini yoxlayın.',
+          'Aşağıdakı xəta kodunu kopyalayıb Audit Jurnalında araşdırın.',
           'İnternet kəsilərsə daxili oflayn Bakı/Azərbaycan xəritəsi avtomatik işləməyə davam edir.',
-          'Xəta müvəqqəti idisə "Həll edildi" qeyd edib topologiyanı yeniləyin.',
+          '"Avtomatik Düzəlt" ilə həll edilə bilən xətaları bağlayın.',
         ],
         liveMetrics: [
           { label: 'Açıq Xəta', value: String(unresolvedErrorsCount) },
           { label: 'API Ort.', value: `${telemetry.apiAvgMs} ms` },
         ],
-        actions,
+        ...commonExtras,
       };
 
     case 'error_rate': {
@@ -481,10 +602,9 @@ export function buildTopologyNodeDiagnostic(params: {
         remediationSteps:
           totalIssues > 0
             ? [
-                'Aşağıdakı "Sistem Xətalarını Aç" düyməsinə klikləyin.',
-                'Çatışmayan qaimələr üçün "Qaiməni Bərpa Et" əməliyyatını icra edin.',
-                'Texniki/şəbəkə xətalarını yoxladıqdan sonra "Həll edildi" olaraq bağlayın.',
-                'Topologiyada bütün əlaqələrin yaşıl rəngə qayıtdığını təsdiqləyin.',
+                'Hər bir xətalı sənədin kodunu (seriya nömrəsini) kopyalayıb Audit Jurnalında axtarın.',
+                'Qoşulu cihazların IP ünvanlarını və xəritə mövqelərini nəzərdən keçirin.',
+                'Bütün bərpa olunan xətaları "Avtomatik Düzəlt" düyməsi ilə bir kliklə həll edin.',
               ]
             : ['Sistem tam sağlamdır. Müntəzəm izləməyə davam edin.'],
         liveMetrics: [
@@ -492,7 +612,7 @@ export function buildTopologyNodeDiagnostic(params: {
           { label: 'Çatışmayan Qaimə', value: String(missingReceiptsCount) },
           { label: 'Aktiv Cihaz', value: String(totalDevices) },
         ],
-        actions,
+        ...commonExtras,
       };
     }
   }
@@ -551,19 +671,32 @@ export function AdminErrorDiagnosticsModal({
             };
   const BadgeIcon = badgeMeta.icon;
 
+  const copyText = async (text: string, msg: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onShowToast?.(msg);
+    } catch {
+      onShowToast?.('Kopyalama dəstəklənmir');
+    }
+  };
+
   const handleCopyDiagnostic = async () => {
+    const itemLines =
+      report.errorItems && report.errorItems.length > 0
+        ? `\nXəta kodları:\n${report.errorItems
+            .map((it) => `   - [${it.kindLabel}] ${it.title} | Kod: ${it.auditCode}`)
+            .join('\n')}`
+        : '';
     const text = [
       `[${report.source}] ${report.title}`,
       `1) Nədir: ${report.whatHappened}`,
       `2) Yaranma səbəbi: ${report.rootCause}`,
       `3) Həll addımları:\n${report.remediationSteps.map((s, i) => `   ${i + 1}. ${s}`).join('\n')}`,
-    ].join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      onShowToast?.('Diaqnostika məlumatı kopyalandı');
-    } catch {
-      onShowToast?.('Kopyalama dəstəklənmir');
-    }
+      itemLines,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    await copyText(text, 'Diaqnostika məlumatı kopyalandı');
   };
 
   const modalNode = (
@@ -579,7 +712,7 @@ export function AdminErrorDiagnosticsModal({
       className="fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3"
     >
       <div
-        className="relative w-full max-w-lg rounded-2xl bg-[#0B1220] border-2 text-slate-100 shadow-2xl overflow-hidden"
+        className="relative w-full max-w-2xl rounded-2xl bg-[#0B1220] border-2 text-slate-100 shadow-2xl overflow-hidden"
         style={{ borderColor: badgeMeta.border }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -595,6 +728,11 @@ export function AdminErrorDiagnosticsModal({
                 {badgeMeta.label}
               </span>
               <span className="text-[10px] font-bold text-slate-400">{report.source}</span>
+              {report.errorItems && report.errorItems.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-rose-950 border border-rose-500/60 text-rose-200 text-[9.5px] font-black">
+                  Cəmi: {report.errorItems.length}
+                </span>
+              )}
             </div>
             <h3 className="font-display text-sm font-black text-white leading-snug">
               {report.title}
@@ -621,6 +759,141 @@ export function AdminErrorDiagnosticsModal({
                   <p className="text-xs font-black font-mono text-white">{m.value}</p>
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Specific Error Items & Copyable Audit Codes */}
+          {report.errorItems && report.errorItems.length > 0 && (
+            <div
+              data-testid="error-diag-items-list"
+              className="p-3 rounded-xl bg-[#1D0F16] border border-rose-500/50 space-y-2"
+            >
+              <p className="text-[10.5px] font-black uppercase tracking-wide text-rose-300 inline-flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Aşkarlanan Xətalar və Sənədlər ({report.errorItems.length})
+              </p>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto wl-desktop-scroll pr-1">
+                {report.errorItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-2.5 rounded-xl bg-[#0B1220] border border-rose-500/35 space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/50 text-rose-200 text-[9px] font-black shrink-0">
+                          {item.kindLabel}
+                        </span>
+                        <span className="font-extrabold text-white truncate">{item.title}</span>
+                      </div>
+                    </div>
+                    <p className="text-[10.5px] text-slate-300">{item.detail}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                      <code className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px] text-amber-300 select-all">
+                        Kod: {item.auditCode}
+                      </code>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          data-testid={`error-diag-copy-code-${item.id}`}
+                          onClick={() =>
+                            void copyText(item.auditCode, `Kod kopyalandı: ${item.auditCode}`)
+                          }
+                          className="!min-w-0 h-6 px-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 text-[9.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Copy className="w-2.5 h-2.5" /> Kodu Kopyala
+                        </button>
+                        {report.onFindInAudit && (
+                          <button
+                            type="button"
+                            data-testid={`error-diag-find-audit-${item.id}`}
+                            onClick={() => {
+                              report.onFindInAudit?.(item.auditCode);
+                              onClose();
+                            }}
+                            className="!min-w-0 h-6 px-2 rounded-lg bg-sky-600/30 border border-sky-400/60 text-sky-200 text-[9.5px] font-black inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Search className="w-2.5 h-2.5" /> Auditdə Tap →
+                          </button>
+                        )}
+                        {item.onFixSingle && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              item.onFixSingle?.();
+                              onClose();
+                            }}
+                            className="!min-w-0 h-6 px-2 rounded-lg bg-emerald-600/35 border border-emerald-400/60 text-emerald-200 text-[9.5px] font-black cursor-pointer"
+                          >
+                            Düzəlt
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Connected Devices, IP Addresses & "Xəritədə yerini göstər" */}
+          {report.connectedDevices && (
+            <div
+              data-testid="error-diag-devices-list"
+              className="p-3 rounded-xl bg-[#0D1A2B] border border-sky-500/40 space-y-2"
+            >
+              <p className="text-[10.5px] font-black uppercase tracking-wide text-sky-300 inline-flex items-center gap-1.5">
+                <Smartphone className="w-3.5 h-3.5" />
+                Qoşulu Cihazlar &amp; IP Ünvanları ({report.connectedDevices.length})
+              </p>
+              {report.connectedDevices.length === 0 ? (
+                <p className="text-[11px] text-slate-400">
+                  Hazırda bu bölməyə qoşulu aktiv cihaz yoxdur.
+                </p>
+              ) : (
+                <div className="space-y-1.5 max-h-44 overflow-y-auto wl-desktop-scroll pr-1">
+                  {report.connectedDevices.map((dev) => (
+                    <div
+                      key={dev.clientId}
+                      className="p-2 rounded-xl bg-[#08121E] border border-slate-700/80 flex flex-wrap items-center justify-between gap-2 text-[10.5px]"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-extrabold text-white">
+                            {platformLabelAz(dev.platform)}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono text-[9.5px] text-emerald-300">
+                            IP: {dev.ip}
+                          </span>
+                          {dev.connectedViaSse && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[9px] font-bold">
+                              ● Canlı
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[9.5px] text-slate-400 truncate">
+                          {dev.userAgentShort} · {dev.cityLabel}
+                        </p>
+                      </div>
+                      {report.onShowDeviceOnMap && (
+                        <div className="relative shrink-0">
+                          <AdminCornerHelp k="device_show_on_map" className="top-0.5 left-0.5" />
+                          <button
+                            type="button"
+                            data-testid={`diag-device-map-btn-${dev.clientId}`}
+                            onClick={() => {
+                              report.onShowDeviceOnMap?.(dev);
+                              onClose();
+                            }}
+                            className="!min-w-0 h-7 pl-4 pr-2.5 rounded-lg bg-sky-600/30 border border-sky-400/70 hover:bg-sky-600/45 text-sky-100 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <MapPin className="w-3 h-3" /> Xəritədə yerini göstər
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -663,7 +936,24 @@ export function AdminErrorDiagnosticsModal({
 
         {/* Footer Actions */}
         <div className="px-4 py-2.5 border-t border-slate-800 bg-[#0E1729] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {report.onAutoFixAll && (
+              <div className="relative">
+                <AdminCornerHelp k="error_autofix" className="top-0.5 left-0.5" />
+                <button
+                  type="button"
+                  data-testid="error-diag-autofix-btn"
+                  onClick={() => {
+                    report.onAutoFixAll?.();
+                    onClose();
+                  }}
+                  className="!min-w-0 h-8 pl-4 pr-3 rounded-xl bg-emerald-600/35 border border-emerald-400/80 hover:bg-emerald-600/50 text-emerald-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  {report.autoFixLabel || 'Avtomatik Düzəlt'}
+                </button>
+              </div>
+            )}
             {report.actions?.map((act, idx) => {
               const cls =
                 act.tone === 'emerald'
@@ -693,7 +983,7 @@ export function AdminErrorDiagnosticsModal({
             onClick={() => void handleCopyDiagnostic()}
             className="!min-w-0 h-8 px-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
-            <Copy className="w-3 h-3" /> Kopyala
+            <Copy className="w-3 h-3" /> Hamısını Kopyala
           </button>
         </div>
       </div>

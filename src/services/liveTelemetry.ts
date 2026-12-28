@@ -16,6 +16,19 @@ export interface OnlinePlatformsTelemetry {
   totalDevices: number;
 }
 
+export interface ConnectedDeviceInfo {
+  clientId: string;
+  platform: ClientPlatformKind;
+  ip: string;
+  userAgentShort: string;
+  lat: number;
+  lng: number;
+  cityLabel: string;
+  geoSource: 'gps' | 'ip_estimate' | 'local_baku';
+  lastSeenAtIso: string;
+  connectedViaSse: boolean;
+}
+
 export interface ServerTelemetryPayload {
   apiVersion: string;
   timestampIso: string;
@@ -41,6 +54,7 @@ export interface ServerTelemetryPayload {
   stateVersion: number;
   keyCount: number;
   onlinePlatforms?: OnlinePlatformsTelemetry;
+  connectedDevices?: ConnectedDeviceInfo[];
   recentLogs: TelemetryEventItem[];
 }
 
@@ -70,6 +84,7 @@ export interface LiveTelemetrySnapshot {
   stateVersion: number;
   uptimePercent: number;
   onlinePlatforms: OnlinePlatformsTelemetry & { localPlatform: ClientPlatformKind };
+  connectedDevices: ConnectedDeviceInfo[];
   upSeries: number[];
   downSeries: number[];
   pingSeries: number[];
@@ -238,6 +253,18 @@ export function recordSyncCacheEvent(hit: boolean, latencyMs: number, version?: 
 
 const CLIENT_SESSION_ID_KEY = 'worklife_client_session_id_v1';
 let fallbackSessionId: string | null = null;
+let cachedClientGeo: { lat: number; lng: number } | null = null;
+
+export function recordLocalClientGeo(lat: number, lng: number): void {
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    cachedClientGeo = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+  }
+}
+
+export function getLocalClientGeoQuerySuffix(): string {
+  if (!cachedClientGeo) return '';
+  return `&lat=${encodeURIComponent(String(cachedClientGeo.lat))}&lng=${encodeURIComponent(String(cachedClientGeo.lng))}`;
+}
 
 export function detectLocalClientPlatform(): ClientPlatformKind {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'pc_web';
@@ -275,7 +302,7 @@ export async function pollLiveTelemetryFromServer(apiBase: string): Promise<void
 
   const base = apiBase.replace(/\/+$/, '');
   const useHealthFallback = !telemetryEndpointSupported;
-  const qs = `platform=${encodeURIComponent(detectLocalClientPlatform())}&clientId=${encodeURIComponent(getStableClientSessionId())}`;
+  const qs = `platform=${encodeURIComponent(detectLocalClientPlatform())}&clientId=${encodeURIComponent(getStableClientSessionId())}${getLocalClientGeoQuerySuffix()}`;
   const targetPath = useHealthFallback ? '/api/v1/health' : `/api/v1/telemetry?${qs}`;
   const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
@@ -470,6 +497,35 @@ export function getLiveTelemetrySnapshot(context: {
   const totalDevices = pcWeb + android + apple;
   const onlinePlatforms = { pcWeb, android, apple, totalDevices, localPlatform };
 
+  const localClientId = getStableClientSessionId();
+  const srvDevices = Array.isArray(srv?.connectedDevices) ? srv.connectedDevices : [];
+  const connectedDevices: ConnectedDeviceInfo[] = [...srvDevices];
+  if (isBrowserOnline && !connectedDevices.some((d) => d.clientId === localClientId)) {
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : '127.0.0.1';
+    const localIp = host === 'localhost' ? '127.0.0.1' : host;
+    const uaShort =
+      localPlatform === 'android'
+        ? 'WorkLife Android'
+        : localPlatform === 'apple'
+          ? 'Safari · Apple'
+          : 'Chrome · PC / Web';
+    connectedDevices.unshift({
+      clientId: localClientId,
+      platform: localPlatform,
+      ip: localIp,
+      userAgentShort: uaShort,
+      lat: cachedClientGeo?.lat ?? 40.4093,
+      lng: cachedClientGeo?.lng ?? 49.8671,
+      cityLabel: cachedClientGeo ? 'Canlı GPS' : 'Bakı, Azərbaycan (Cari Cihaz)',
+      geoSource: cachedClientGeo ? 'gps' : 'local_baku',
+      lastSeenAtIso: lastUpdatedAtIso,
+      connectedViaSse: sseConnected,
+    });
+  }
+
   const wsActiveConnections = Math.max(
     srv?.wsActiveConnections ?? 0,
     totalDevices,
@@ -547,6 +603,7 @@ export function getLiveTelemetrySnapshot(context: {
     stateVersion: Math.max(knownStateVersion, srv?.stateVersion ?? 0),
     uptimePercent,
     onlinePlatforms,
+    connectedDevices,
     upSeries: [...sparklines.upSeries],
     downSeries: [...sparklines.downSeries],
     pingSeries: [...sparklines.pingSeries],

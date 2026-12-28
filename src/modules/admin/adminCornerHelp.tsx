@@ -6,6 +6,7 @@ export type AdminCornerHelpKey =
   | 'tab_users'
   | 'tab_finance'
   | 'tab_jobs'
+  | 'tab_map'
   | 'tab_menu'
   | 'tab_roles'
   | 'tab_themes'
@@ -87,7 +88,11 @@ export type AdminCornerHelpKey =
   | 'subtab_themes_header'
   | 'subtab_system_header'
   | 'subtab_profile_header'
-  | 'subtab_layout_header';
+  | 'subtab_layout_header'
+  | 'admin_map_section'
+  | 'audit_search'
+  | 'error_autofix'
+  | 'device_show_on_map';
 
 const A = '#38BDF8';
 
@@ -126,6 +131,13 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
     accentHex: A,
     whatItDoes: 'Bütün iş elanlarını, material sifarişlərini və müştəri rəylərini izləmək və moderasiya etmək üçündür.',
     usageExample: 'Açıq, icrada və ləğv edilmiş elanları filtrləyin.',
+  },
+  tab_map: {
+    title: 'Canlı Xəritə',
+    badge: 'Sol Menyu',
+    accentHex: '#10B981',
+    whatItDoes: 'Qoşulu cihazların (PC, Android, Apple) IP/mövqeyini, elanları, kuryerləri və marketləri real xəritədə göstərir.',
+    usageExample: 'Topologiyada “Xəritədə yerini göstər” düyməsinə basdıqda bura açılır.',
   },
   tab_menu: {
     title: 'Admin Menyu Alətləri',
@@ -407,6 +419,10 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
   subtab_system_header: { title: 'Sistem Parametrləri & Audit', badge: 'Bölmə', accentHex: A, whatItDoes: 'Sanksiyalar, CMS mətni, rəsmi məktublar və audit jurnalını idarə edir.', usageExample: 'Bütün dəyişikliklər zaman möhürü ilə qeydə alınır.' },
   subtab_profile_header: { title: 'Admin Hesab Profili', badge: 'Bölmə', accentHex: '#A855F7', whatItDoes: 'Giriş etmiş Admin/SuperAdmin profili, şifrə yeniləmə və aktiv sessiya məlumatı.', usageExample: 'Təhlükəsizlik üçün şifrəni mütəmadi yeniləyin.' },
   subtab_layout_header: { title: 'Düzülüş & Dizayn Redaktoru', badge: 'Bölmə', accentHex: '#F59E0B', whatItDoes: 'Bölmə kartlarının sırasını dəyişməyə, qovluq yaratmağa və gizlətməyə imkan verir.', usageExample: 'Düzülüşü tənzimləyib "Təsdiqlə" düyməsini sıxın.' },
+  admin_map_section: { title: 'Admin Canlı Xəritə Bölməsi', badge: 'Xəritə', accentHex: '#10B981', whatItDoes: 'Real vaxtda qoşulu cihazların IP mövqeyini, elanları, kuryerləri və marketləri interaktiv xəritədə göstərir.', usageExample: 'Aşağıdakı siyahıdan istənilən cihazı seçib xəritədə fokuslayın.' },
+  audit_search: { title: 'Audit Jurnalı Axtarışı', badge: 'Axtarış', accentHex: '#F59E0B', whatItDoes: 'Qaimə kodu, seriya nömrəsi, elan nömrəsi, köçürmə ID-si və ya audit açarı ilə aidiyyatı əməliyyatı dərhal tapır.', usageExample: 'Xəta pəncərəsindən kopyaladığınız kodu buraya yapışdırın.' },
+  error_autofix: { title: 'Avtomatik Düzəlt', badge: 'Bərpa', accentHex: '#10B981', whatItDoes: 'Çatışmayan qaimələri bərpa edir, açıq sistem xətalarını bağlayır və sinxronizasiyanı avtomatik yeniləyir.', usageExample: 'Bir kliklə bütün bərpa edilə bilən xətaları aradan qaldırın.' },
+  device_show_on_map: { title: 'Xəritədə Yerini Göstər', badge: 'Mövqe', accentHex: '#38BDF8', whatItDoes: 'Admin / SuperAdmin Xəritə bölməsini açıb seçilmiş cihazın IP/GPS koordinatına dərhal fokuslanır.', usageExample: 'Cihazın hansı bölgədən qoşulduğunu yoxlayın.' },
 };
 
 export function AdminCornerHelp({
