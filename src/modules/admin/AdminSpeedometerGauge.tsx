@@ -126,20 +126,20 @@ export function AdminSpeedometerGauge({
         </span>
       </div>
 
-      {/* Main Matte 1-10 Speedometer Left + 2 Stacked Mini Speedometers Right */}
-      <div className="grid grid-cols-[1.28fr_1fr] lg:grid-cols-[1.55fr_1fr] gap-1.5 lg:gap-3 items-stretch">
+      {/* Ultra-compact 6-column micro speedometer strip (all dials half the previous smallest size) */}
+      <div className="grid grid-cols-3 md:grid-cols-6 gap-1.5">
         <button
           type="button"
           data-testid="admin-metric-speed"
           onClick={() => onSelectMetric?.('speed')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#334155] hover:border-[#10B981] px-1.5 py-1 lg:px-4 lg:py-3 flex flex-col items-center justify-between text-left transition-colors cursor-pointer overflow-hidden"
+          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#334155] hover:border-[#10B981] px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 text-center transition-colors cursor-pointer overflow-hidden"
         >
           <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[7.8px] lg:text-sm font-bold text-slate-300 truncate">
+            <span className="text-[8.5px] font-bold text-slate-300 truncate">
               Ümumi Sürət İndeksi (1–10)
             </span>
-            <span className="w-3.5 h-3.5 lg:w-6 lg:h-6 rounded lg:rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
-              <Gauge className="w-2.5 h-2.5 lg:w-3.5 lg:h-3.5" />
+            <span className="w-3.5 h-3.5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
+              <Gauge className="w-2.5 h-2.5" />
             </span>
           </div>
           <BigMatteSpeedometerSvg
@@ -148,72 +148,68 @@ export function AdminSpeedometerGauge({
             zoneText={zone.shortLabel}
             zones={SPEED_ZONES}
             wideSemicircle={isDesktopWeb}
+            micro
             ariaLabel={`Sistemin işləmə sürəti və yükü ${clamped} / 10`}
           />
         </button>
 
-        <div className="grid grid-rows-2 gap-1.5 lg:gap-3">
-          {/* Sistem MS Speedometer */}
-          <button
-            type="button"
-            data-testid="admin-mini-gauge-latency"
-            onClick={() => onSelectMetric?.('latency')}
-            className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#38BDF8] hover:border-sky-300 px-1.5 py-1 lg:px-3 lg:py-2 flex flex-col items-center justify-between text-left transition-colors cursor-pointer overflow-hidden"
-          >
-            <div className="w-full flex items-center justify-between gap-1">
-              <span className="text-[8px] lg:text-xs font-bold text-slate-200 truncate">Sistem MS</span>
-              <span className="w-3.5 h-3.5 lg:w-5 lg:h-5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-400 flex items-center justify-center shrink-0">
-                <Clock className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
-              </span>
-            </div>
-            <MiniMatteSpeedometerSvg
-              ratio={apiLoadRatio}
-              valueText={`${liveApiMs} ms`}
-              zones={LOAD_ZONES}
-              wideSemicircle={isDesktopWeb}
-              ariaLabel={`Sistem MS ${liveApiMs} ms`}
-            />
-          </button>
+        <button
+          type="button"
+          data-testid="admin-mini-gauge-latency"
+          onClick={() => onSelectMetric?.('latency')}
+          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#38BDF8] hover:border-sky-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 text-center transition-colors cursor-pointer overflow-hidden"
+        >
+          <div className="w-full flex items-center justify-between gap-1">
+            <span className="text-[8.5px] font-bold text-slate-200 truncate">Sistem MS</span>
+            <span className="w-3.5 h-3.5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-400 flex items-center justify-center shrink-0">
+              <Clock className="w-2.5 h-2.5" />
+            </span>
+          </div>
+          <MiniMatteSpeedometerSvg
+            ratio={apiLoadRatio}
+            valueText={`${liveApiMs} ms`}
+            zones={LOAD_ZONES}
+            wideSemicircle={isDesktopWeb}
+            micro
+            ariaLabel={`Sistem MS ${liveApiMs} ms`}
+          />
+        </button>
 
-          {/* Maliyyə Sürəti Speedometer */}
-          <button
-            type="button"
-            data-testid="admin-mini-gauge-ops"
-            onClick={() => onSelectMetric?.('ops')}
-            className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#10B981] hover:border-emerald-300 px-1.5 py-1 lg:px-3 lg:py-2 flex flex-col items-center justify-between text-left transition-colors cursor-pointer overflow-hidden"
-          >
-            <div className="w-full flex items-center justify-between gap-1">
-              <span className="text-[8px] lg:text-xs font-bold text-slate-200 truncate">Maliyyə Sürəti</span>
-              <span className="w-3.5 h-3.5 lg:w-5 lg:h-5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
-                <TrendingUp className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
-              </span>
-            </div>
-            <MiniMatteSpeedometerSvg
-              ratio={throughputScore / 100}
-              valueText={`${throughputScore}%`}
-              zones={SPEED_ZONES}
-              wideSemicircle={isDesktopWeb}
-              ariaLabel={`Maliyyə Sürəti ${throughputScore}%`}
-            />
-          </button>
-        </div>
-      </div>
+        <button
+          type="button"
+          data-testid="admin-mini-gauge-ops"
+          onClick={() => onSelectMetric?.('ops')}
+          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#10B981] hover:border-emerald-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 text-center transition-colors cursor-pointer overflow-hidden"
+        >
+          <div className="w-full flex items-center justify-between gap-1">
+            <span className="text-[8.5px] font-bold text-slate-200 truncate">Maliyyə Sürəti</span>
+            <span className="w-3.5 h-3.5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-2.5 h-2.5" />
+            </span>
+          </div>
+          <MiniMatteSpeedometerSvg
+            ratio={throughputScore / 100}
+            valueText={`${throughputScore}%`}
+            zones={SPEED_ZONES}
+            wideSemicircle={isDesktopWeb}
+            micro
+            ariaLabel={`Maliyyə Sürəti ${throughputScore}%`}
+          />
+        </button>
 
-      {/* 3 Colorful Matte Network Speedometers (Göndərmə · Qəbul · Ping) with Corner Icons */}
-      <div className="grid grid-cols-3 gap-1.5 lg:gap-3">
         <button
           type="button"
           data-testid="admin-mini-gauge-up"
           onClick={() => onSelectMetric?.('up')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#10B981] hover:border-emerald-300 px-1.5 py-1 lg:px-3 lg:py-2 flex flex-col items-center justify-between transition-colors cursor-pointer overflow-hidden"
+          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#10B981] hover:border-emerald-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 transition-colors cursor-pointer overflow-hidden"
           title={`Məlumat Göndərmə: ${formatTransferRate(liveUpKbps)}`}
         >
           <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[7.8px] lg:text-xs font-bold text-emerald-200 truncate">
+            <span className="text-[8.5px] font-bold text-emerald-200 truncate">
               Göndərmə<span className="sr-only"> Məlumat Göndərmə (Up)</span>
             </span>
-            <span className="w-3.5 h-3.5 lg:w-5 lg:h-5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
-              <ArrowUp className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
+            <span className="w-3.5 h-3.5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
+              <ArrowUp className="w-2.5 h-2.5" />
             </span>
           </div>
           <MiniMatteSpeedometerSvg
@@ -221,6 +217,7 @@ export function AdminSpeedometerGauge({
             valueText={formatDialTransfer(liveUpKbps)}
             zones={SPEED_ZONES}
             wideSemicircle={isDesktopWeb}
+            micro
           />
         </button>
 
@@ -228,15 +225,15 @@ export function AdminSpeedometerGauge({
           type="button"
           data-testid="admin-mini-gauge-down"
           onClick={() => onSelectMetric?.('down')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#38BDF8] hover:border-sky-300 px-1.5 py-1 lg:px-3 lg:py-2 flex flex-col items-center justify-between transition-colors cursor-pointer overflow-hidden"
+          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#38BDF8] hover:border-sky-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 transition-colors cursor-pointer overflow-hidden"
           title={`Məlumat Qəbulu: ${formatTransferRate(liveDownKbps)}`}
         >
           <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[7.8px] lg:text-xs font-bold text-sky-200 truncate">
+            <span className="text-[8.5px] font-bold text-sky-200 truncate">
               Qəbul<span className="sr-only"> Məlumat Qəbulu (Down)</span>
             </span>
-            <span className="w-3.5 h-3.5 lg:w-5 lg:h-5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-400 flex items-center justify-center shrink-0">
-              <ArrowDown className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
+            <span className="w-3.5 h-3.5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-400 flex items-center justify-center shrink-0">
+              <ArrowDown className="w-2.5 h-2.5" />
             </span>
           </div>
           <MiniMatteSpeedometerSvg
@@ -244,6 +241,7 @@ export function AdminSpeedometerGauge({
             valueText={formatDialTransfer(liveDownKbps)}
             zones={SPEED_ZONES}
             wideSemicircle={isDesktopWeb}
+            micro
           />
         </button>
 
@@ -251,13 +249,13 @@ export function AdminSpeedometerGauge({
           type="button"
           data-testid="admin-mini-gauge-ping"
           onClick={() => onSelectMetric?.('ping')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#FACC15] hover:border-yellow-300 px-1.5 py-1 lg:px-3 lg:py-2 flex flex-col items-center justify-between transition-colors cursor-pointer overflow-hidden"
+          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#FACC15] hover:border-yellow-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 transition-colors cursor-pointer overflow-hidden"
           title={`Anlıq Gecikmə (Ping): ${livePingMs} ms`}
         >
           <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[7.8px] lg:text-xs font-bold text-yellow-200 truncate">Ping</span>
-            <span className="w-3.5 h-3.5 lg:w-5 lg:h-5 rounded bg-[#2A220B] border border-[#FACC15] text-yellow-400 flex items-center justify-center shrink-0">
-              <Radio className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
+            <span className="text-[8.5px] font-bold text-yellow-200 truncate">Ping</span>
+            <span className="w-3.5 h-3.5 rounded bg-[#2A220B] border border-[#FACC15] text-yellow-400 flex items-center justify-center shrink-0">
+              <Radio className="w-2.5 h-2.5" />
             </span>
           </div>
           <MiniMatteSpeedometerSvg
@@ -265,6 +263,7 @@ export function AdminSpeedometerGauge({
             valueText={`${livePingMs} ms`}
             zones={LOAD_ZONES}
             wideSemicircle={isDesktopWeb}
+            micro
           />
         </button>
       </div>

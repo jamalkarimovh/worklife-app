@@ -82,6 +82,8 @@ import {
   deleteExecutiveLetter,
   EXTRA_COURIER_POOL,
   findMissingReceiptsDiagnostics,
+  getDefaultModuleOrderForRole,
+  getDefaultPermissionsForRole,
   isUserSuspendedByAdmin,
   loadAdminConfig,
   loadAllMarketStores,
@@ -91,6 +93,8 @@ import {
   loadExecutiveLetters,
   loadJobs,
   loadMarketOrders,
+  loadMarketPromotions,
+  loadStaffAccounts,
   loadSupportOperators,
   loadSystemErrors,
   loadUserSanctions,
@@ -99,6 +103,7 @@ import {
   resolveSystemError,
   saveAdminConfig,
   sendExecutiveLetter,
+  STAFF_ROLE_TEMPLATES,
   subscribeWorkLifeState,
   toggleAdminPermissionBySuperAdmin,
   trackSubAdminSectionVisit,
@@ -109,6 +114,8 @@ import {
   type AdminSystemConfig,
   type ExecutiveLetter,
   type MissingReceiptDiagnostic,
+  type StaffMemberAccount,
+  type StaffRoleId,
   type SystemErrorLogEntry,
 } from '../../services/worklifeStore.ts';
 import {
@@ -147,6 +154,10 @@ import { AdminLiveEventLogsCard } from './AdminLiveEventLogsCard.tsx';
 import { AdminLiveMetricsGrid } from './AdminLiveMetricsGrid.tsx';
 import { AdminLiveTopologyCard } from './AdminLiveTopologyCard.tsx';
 import { AdminNationwideAndRoadmapPanel } from './AdminNationwideAndRoadmapPanel.tsx';
+import {
+  AdminOverviewLiveCommandDeck,
+  ORDERED_STAFF_PANEL_ITEMS,
+} from './AdminOverviewLiveCommandDeck.tsx';
 import { AdminMenuToolsView, type MenuCategoryId } from './AdminMenuToolsView.tsx';
 import { AdminMetricDetailView } from './AdminMetricDetailView.tsx';
 import { AdminRoleAuthorizationPanel } from './AdminRoleAuthorizationPanel.tsx';
@@ -155,6 +166,8 @@ import { AdminSpeedometerGauge } from './AdminSpeedometerGauge.tsx';
 import { ADMIN_PERMISSION_GUIDES } from './adminPermissionGuides.ts';
 import type { MetricDetailId } from './MatteSpeedometerPrimitives.tsx';
 import { AdminUnlimitedControlCenter } from './AdminUnlimitedControlCenter.tsx';
+import { StaffRoleIcon } from './StaffRoleIcons.tsx';
+import { StaffRolePortalView } from './StaffRolePortalView.tsx';
 import { useLongPressDrag } from './useLongPressDrag.ts';
 import {
   ALL_ADMIN_PERMISSION_LABELS,
@@ -227,6 +240,7 @@ export function AdminDashboardModal({
   const [sectionHistory, setSectionHistory] = useState<BottomSectionId[]>([]);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [superAdminView, setSuperAdminView] = useState<SuperAdminOverlayView>(null);
+  const [activeStaffPanelRole, setActiveStaffPanelRole] = useState<StaffRoleId | null>(null);
   const [statDetailView, setStatDetailView] = useState<StatDetailView>(null);
   const [selectedMetric, setSelectedMetric] = useState<MetricDetailId | null>(null);
   const [recent24hVisible, setRecent24hVisible] = useState(true);
@@ -1332,9 +1346,10 @@ export function AdminDashboardModal({
   ];
 
   const selectBottomSection = (sec: BottomSectionId) => {
-    if (!superAdminView && sec !== bottomSection) {
+    if (!superAdminView && !activeStaffPanelRole && sec !== bottomSection) {
       setSectionHistory((prev) => [...prev.slice(-9), bottomSection]);
     }
+    setActiveStaffPanelRole(null);
     setSuperAdminView(null);
     setStatDetailView(null);
     setSelectedMetric(null);
@@ -1345,7 +1360,43 @@ export function AdminDashboardModal({
     }
   };
 
+  const openStaffRolePanel = (roleId: StaffRoleId) => {
+    setSuperAdminView(null);
+    setSelectedMetric(null);
+    setStatDetailView(null);
+    setActiveStaffPanelRole(roleId);
+  };
+
+  const staffAccountsList = loadStaffAccounts();
+  const marketPromotionsList = loadMarketPromotions();
+
+  const resolveStaffAccountForRole = (roleId: StaffRoleId): StaffMemberAccount => {
+    const existing = staffAccountsList.find((s) => s.roleId === roleId && s.status === 'active');
+    if (existing) return existing;
+    const anyMatch = staffAccountsList.find((s) => s.roleId === roleId);
+    if (anyMatch) return anyMatch;
+    const tpl = STAFF_ROLE_TEMPLATES[roleId];
+    return {
+      id: `preview_${roleId}`,
+      fullName: tpl.defaultFullName,
+      roleId,
+      login: tpl.defaultLogin,
+      password: tpl.defaultPasswordHash,
+      status: 'active',
+      permissions: getDefaultPermissionsForRole(roleId),
+      moduleOrder: getDefaultModuleOrderForRole(roleId),
+      hiddenModules: [],
+      shiftLabel: tpl.defaultShift,
+      handledCount: 0,
+      createdAtIso: new Date().toISOString(),
+    };
+  };
+
   const handleAdminBack = () => {
+    if (activeStaffPanelRole) {
+      setActiveStaffPanelRole(null);
+      return;
+    }
     if (superAdminView) {
       setSuperAdminView(null);
       return;
@@ -1450,8 +1501,19 @@ export function AdminDashboardModal({
     },
   };
 
-  const activeHeaderKey = isLayoutEditMode ? 'layout' : superAdminView || bottomSection;
-  const activeHeaderMeta = SECTION_HEADER_META[activeHeaderKey] || SECTION_HEADER_META.overview;
+  const activeHeaderKey = isLayoutEditMode
+    ? 'layout'
+    : activeStaffPanelRole
+      ? `staff_${activeStaffPanelRole}`
+      : superAdminView || bottomSection;
+  const activeHeaderMeta =
+    activeStaffPanelRole
+      ? {
+          title: STAFF_ROLE_TEMPLATES[activeStaffPanelRole].title,
+          subtitle: `${STAFF_ROLE_TEMPLATES[activeStaffPanelRole].deptName} — Canlı Vəzifə Paneli`,
+          accent: 'border-sky-500/70 bg-sky-950/25 text-sky-300',
+        }
+      : SECTION_HEADER_META[activeHeaderKey] || SECTION_HEADER_META.overview;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1995,7 +2057,7 @@ export function AdminDashboardModal({
                         const isLayoutTab = item.id === 'layout';
                         const active = isLayoutTab
                           ? isLayoutEditMode
-                          : !isLayoutEditMode && !superAdminView && bottomSection === item.id;
+                          : !isLayoutEditMode && !superAdminView && !activeStaffPanelRole && bottomSection === item.id;
                         const isEditingTargetScreen =
                           isLayoutEditMode && !isLayoutTab && bottomSection === item.id;
                         const isTabSelectedInEdit =
@@ -2087,6 +2149,61 @@ export function AdminDashboardModal({
                   </div>
                 );
               })}
+
+              {/* 4th Sidebar Group: Direct Access to All 8 Staff Role Panels */}
+              <div
+                data-testid="admin-sidebar-group-staff-panels"
+                className="flex flex-col justify-start gap-0.5 min-h-0 lg:!flex-none lg:shrink-0 lg:gap-1.5 pt-2 border-t border-[#1E293B]"
+              >
+                <p
+                  className={`text-[7.5px] lg:text-[11px] font-black uppercase tracking-wider text-sky-400 px-1 lg:px-2 lg:pb-1 truncate shrink-0 ${
+                    sidebarExpanded ? 'text-left' : 'text-center sm:text-left lg:text-center'
+                  }`}
+                >
+                  {sidebarExpanded ? 'Vəzifə Panelləri' : 'Panellər'}
+                </p>
+                <div className="flex flex-col gap-0.5 lg:gap-1">
+                  {ORDERED_STAFF_PANEL_ITEMS.map((sp) => {
+                    const tpl = STAFF_ROLE_TEMPLATES[sp.roleId];
+                    const isPanelActive = activeStaffPanelRole === sp.roleId;
+                    return (
+                      <button
+                        key={sp.roleId}
+                        type="button"
+                        data-testid={`admin-sidebar-staff-panel-${sp.roleId}`}
+                        onClick={() => openStaffRolePanel(sp.roleId)}
+                        title={sp.fullLabel}
+                        className={`!min-w-0 w-full shrink-0 min-h-[30px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
+                          sidebarExpanded
+                            ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[38px] lg:px-3 lg:py-2 lg:gap-2.5'
+                            : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[46px] lg:px-1 lg:py-1 lg:gap-0.5 justify-center px-0.5 py-1 gap-0.5'
+                        } ${
+                          isPanelActive
+                            ? 'wl-nav-active-glow border-l-2 bg-[#17233B] text-white font-extrabold'
+                            : 'text-slate-300 hover:text-white hover:bg-[#111B2E] font-semibold'
+                        }`}
+                        style={isPanelActive ? { borderColor: tpl.accentHex } : undefined}
+                      >
+                        <span style={{ color: tpl.accentHex }} className="shrink-0">
+                          <StaffRoleIcon
+                            roleId={sp.roleId}
+                            className={`w-3.5 h-3.5 ${sidebarExpanded ? 'lg:w-4 lg:h-4' : 'lg:w-4 lg:h-4'}`}
+                          />
+                        </span>
+                        <span
+                          className={`truncate ${
+                            sidebarExpanded
+                              ? 'text-left text-[10px] leading-tight lg:text-[12.5px] lg:font-bold'
+                              : 'text-[7px] sm:text-[9px] leading-tight lg:text-[9.5px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                          }`}
+                        >
+                          {sidebarExpanded ? sp.fullLabel : sp.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </nav>
 
             <div className="px-1 lg:px-2 py-1 lg:py-2 border-t border-[#293A57]/80 shrink-0">
@@ -2112,7 +2229,7 @@ export function AdminDashboardModal({
         >
 
         {/* Universal Section Top-Right X Close Bar for Opened Admin Sections */}
-        {!superAdminView && bottomSection !== 'overview' && bottomSection !== 'roles' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection !== 'overview' && bottomSection !== 'roles' && (
           <div className="flex items-center justify-between gap-2 pb-1">
             <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-400">
               {bottomSection === 'users'
@@ -2174,8 +2291,41 @@ export function AdminDashboardModal({
           />
         )}
 
+        {/* IN-PANE STAFF ROLE PANEL (Director, KYC, Finance, HR, Moderation, Arbitration) */}
+        {!superAdminView &&
+          activeStaffPanelRole &&
+          activeStaffPanelRole !== 'operator_dispatch_tech' &&
+          activeStaffPanelRole !== 'marketing_analytics' && (
+            <div data-testid="admin-inline-staff-panel" className="space-y-2">
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <button
+                  type="button"
+                  data-testid="admin-staff-panel-back-btn"
+                  onClick={() => setActiveStaffPanelRole(null)}
+                  className="!min-w-0 h-8 px-3 rounded-lg bg-[#111B2E] hover:bg-[#1A2A44] border border-sky-500/50 text-sky-200 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Admin İcmalına Qayıt
+                </button>
+                <SectionCloseButton
+                  testId="admin-inline-staff-panel-close-btn"
+                  variant="dark"
+                  label="Vəzifə panelini bağla"
+                  onClick={() => setActiveStaffPanelRole(null)}
+                />
+              </div>
+              <StaffRolePortalView
+                staffAccount={resolveStaffAccountForRole(activeStaffPanelRole)}
+                isPreviewMode
+                onExitPreview={() => setActiveStaffPanelRole(null)}
+                onClose={() => setActiveStaffPanelRole(null)}
+                onShowToast={onShowToast}
+              />
+            </div>
+          )}
+
         {/* SECTION 1: MATTE OVERVIEW + PER-METRIC INTERACTIVE DRILL-DOWN */}
-        {!superAdminView && bottomSection === 'overview' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'overview' && (
           selectedMetric ? (
             <AdminMetricDetailView
               metric={selectedMetric}
@@ -2433,6 +2583,23 @@ export function AdminDashboardModal({
                 )}
               </div>
             )}
+            <AdminOverviewLiveCommandDeck
+              users={users}
+              onlineUsersCount={onlineUsersCount}
+              onlineWorkersCount={onlineWorkers.length}
+              onlineCouriersCount={onlineCouriers.length}
+              jobs={jobs}
+              orders={orders}
+              marketStores={marketStores}
+              marketPromos={marketPromotionsList}
+              staffAccounts={staffAccountsList}
+              onOpenUsersSection={() => selectBottomSection('users')}
+              onOpenJobsSection={(subTab) => {
+                if (subTab) setJobsSubTab(subTab);
+                selectBottomSection('jobs');
+              }}
+              onOpenStaffPanel={openStaffRolePanel}
+            />
             </div>
           );
 
@@ -2686,7 +2853,7 @@ export function AdminDashboardModal({
         )}
 
         {/* SECTION 2: USERS, WORKERS, COURIERS (WITH CITY & LIVE STATUS DRILL-DOWN), MARKETS, COMPANIES */}
-        {!superAdminView && bottomSection === 'users' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'users' && (
           <div data-testid="admin-users-panel" className="space-y-3">
             {/* Role Filter Tabs */}
             <div className="flex flex-wrap gap-1.5">
@@ -3242,7 +3409,7 @@ export function AdminDashboardModal({
         )}
 
         {/* SECTION 3: FINANCE, BANK TRANSFERS & RECEIPTS */}
-        {!superAdminView && bottomSection === 'finance' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'finance' && (
           !can('canViewFinance') ? (
             <div className="p-4 rounded-xl wl-cockpit-card border-amber-500/45 text-xs font-bold text-amber-300 flex items-center gap-2">
               <Lock className="w-4 h-4 shrink-0" />
@@ -3491,7 +3658,7 @@ export function AdminDashboardModal({
         )}
 
         {/* SECTION 4: JOBS, PROFANITY MODERATION, ORDERS & REVIEWS */}
-        {!superAdminView && bottomSection === 'jobs' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'jobs' && (
           <div data-testid="admin-jobs-panel" className="space-y-3">
             <div className="grid grid-cols-3 gap-1.5">
               <button
@@ -4079,7 +4246,7 @@ export function AdminDashboardModal({
         )}
 
         {/* SECTION 5: ADMIN MENU & GOVERNANCE TOOLS (SMARTPHONE APP-GRID + RELOCATED SEARCH & 24H) */}
-        {!superAdminView && bottomSection === 'menu' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'menu' && (
           <AdminMenuToolsView
             accountUid={accountUid}
             isSuperAdmin={isSuperAdmin}
@@ -4196,7 +4363,7 @@ export function AdminDashboardModal({
         )}
 
         {/* SECTION 5C: YETKİLƏNDİR / VƏZİFƏLƏNDİR (CENTRALIZED ROLE & STAFF PERMISSIONS CENTER) */}
-        {!superAdminView && bottomSection === 'roles' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'roles' && (
           <AdminRoleAuthorizationPanel
             actorUid={accountUid}
             onClose={() => setBottomSection('overview')}
@@ -4205,7 +4372,7 @@ export function AdminDashboardModal({
         )}
 
         {/* SECTION 5D: ADMIN & SUPER ADMIN GLOBAL THEMES CENTER */}
-        {!superAdminView && bottomSection === 'themes' && (
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'themes' && (
           <AdminThemesPanel
             actorUid={accountUid}
             onShowToast={onShowToast}
@@ -4213,7 +4380,7 @@ export function AdminDashboardModal({
         )}
 
         {/* SECTION 6: SYSTEM GOVERNANCE (SEARCH FILTERS, UNDO, LIVE PREVIEW, SANCTIONS, CMS, LETTERS, OFFICE, AUDIT, SUPER ADMIN) */}
-        {!superAdminView && bottomSection === 'system' && (() => {
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'system' && (() => {
           const sysQ = systemSearchQuery.trim().toLowerCase();
           const filteredSanctions = sanctions.filter((s) => {
             if (!sysQ) return true;
@@ -4699,6 +4866,7 @@ export function AdminDashboardModal({
 
         {/* SECTION 7: ADMIN & SUPER ADMIN DEDICATED PROFILE TAB (RIGHT OF SİSTEM) */}
         {!superAdminView &&
+          !activeStaffPanelRole &&
           bottomSection === 'profile' &&
           (() => {
             const adminBadgeRole = isSuperAdmin
@@ -5263,6 +5431,32 @@ export function AdminDashboardModal({
           onClose={() => setInspectorTarget(null)}
           onShowToast={onShowToast}
         />
+      )}
+
+      {/* FULL-SCREEN COMMAND PORTALS (Operator Panel & Marketing Panel) */}
+      {(activeStaffPanelRole === 'operator_dispatch_tech' ||
+        activeStaffPanelRole === 'marketing_analytics') && (
+        <div
+          data-testid="admin-staff-panel-overlay"
+          className="fixed inset-0 z-[65] bg-[#060B15]"
+        >
+          <StaffRolePortalView
+            staffAccount={resolveStaffAccountForRole(activeStaffPanelRole)}
+            isPreviewMode
+            onExitPreview={() => setActiveStaffPanelRole(null)}
+            onClose={() => setActiveStaffPanelRole(null)}
+            onShowToast={onShowToast}
+          />
+          <button
+            type="button"
+            data-testid="admin-staff-panel-back-btn"
+            onClick={() => setActiveStaffPanelRole(null)}
+            className="fixed top-2 left-1/2 -translate-x-1/2 z-[75] !min-w-0 h-8 px-3.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black shadow-lg border border-amber-200 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Admin Panelinə Qayıt
+          </button>
+        </div>
       )}
     </div>
   );

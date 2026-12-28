@@ -124,19 +124,19 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-3 md:grid-cols-6 gap-1.5">
         {cards.map((card) => (
           <button
             key={card.testId}
             type="button"
             data-testid={card.testId}
             onClick={() => onSelectMetric?.(card.metricId)}
-            className="!min-w-0 w-full rounded-xl bg-[#0E1729] border px-1.5 py-1 flex flex-col items-center justify-between transition-transform active:scale-[0.98] cursor-pointer overflow-hidden"
+            className="!min-w-0 w-full rounded-xl bg-[#0E1729] border px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 transition-transform active:scale-[0.98] cursor-pointer overflow-hidden"
             style={{ borderColor: card.borderHex }}
             title={`${card.fullTitle}: ${card.valueText}`}
           >
             <div className="w-full flex items-center justify-between gap-1">
-              <span className={`text-[7.6px] font-bold truncate ${card.titleColor}`}>
+              <span className={`text-[8px] font-bold truncate ${card.titleColor}`}>
                 {card.title}
                 <span className="sr-only"> {card.fullTitle}</span>
               </span>
@@ -152,6 +152,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
               ratio={card.ratio}
               valueText={card.valueText}
               zones={card.zones}
+              micro
               ariaLabel={`${card.fullTitle} ${card.valueText}`}
             />
           </button>

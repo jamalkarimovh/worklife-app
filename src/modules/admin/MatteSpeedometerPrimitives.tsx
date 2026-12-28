@@ -138,6 +138,7 @@ export function BigMatteSpeedometerSvg({
   tickLabels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
   size = 'compact',
   wideSemicircle = false,
+  micro = false,
   ariaLabel,
 }: {
   ratio: number;
@@ -147,12 +148,75 @@ export function BigMatteSpeedometerSvg({
   tickLabels?: string[];
   size?: 'compact' | 'hero';
   wideSemicircle?: boolean;
+  micro?: boolean;
   ariaLabel: string;
 }) {
   const clamped = Math.min(1, Math.max(0.02, ratio));
   const activeColor = resolveActiveZoneColor(clamped, zones);
   const count = Math.max(2, tickLabels.length);
   const minorTicks = Array.from({ length: 37 }, (_, idx) => idx);
+
+  if (micro) {
+    const minA = -90;
+    const maxA = 90;
+    const cx = 60;
+    const cy = 54;
+    const radius = 44;
+    const needleDeg = minA + clamped * (maxA - minA);
+    return (
+      <div
+        data-micro-gauge="true"
+        className="flex flex-col items-center justify-center gap-0.5 leading-none"
+      >
+        <svg
+          viewBox="0 0 120 62"
+          data-wide-semicircle={wideSemicircle ? 'true' : undefined}
+          className="w-[52px] h-auto block overflow-visible mx-auto shrink-0"
+          role="img"
+          aria-label={ariaLabel}
+        >
+          <path
+            d={describeArc(cx, cy, radius, minA, maxA)}
+            fill="none"
+            stroke="#0B1220"
+            strokeWidth="12"
+          />
+          <MultiZoneMatteArcs
+            cx={cx}
+            cy={cy}
+            r={radius}
+            strokeWidth={10.5}
+            needleDeg={needleDeg}
+            zones={zones}
+            minAngle={minA}
+            maxAngle={maxA}
+          />
+          <g
+            style={{
+              transform: `rotate(${needleDeg.toFixed(1)}deg)`,
+              transformOrigin: `${cx}px ${cy}px`,
+              transition: 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            <polygon
+              points={`${cx - 3},${cy + 3} ${cx + 3},${cy + 3} ${cx},${cy - radius + 12}`}
+              fill="#F8FAFC"
+            />
+          </g>
+          <circle cx={cx} cy={cy} r="5.5" fill="#0B1220" stroke={activeColor} strokeWidth="2.5" />
+        </svg>
+        <span className="font-mono text-[10.5px] font-black text-white leading-tight whitespace-nowrap">
+          {valueText}
+        </span>
+        <span
+          className="text-[8.5px] font-bold leading-tight whitespace-nowrap"
+          style={{ color: activeColor }}
+        >
+          {zoneText}
+        </span>
+      </div>
+    );
+  }
 
   if (wideSemicircle) {
     const minA = -90;
@@ -407,17 +471,75 @@ export function MiniMatteSpeedometerSvg({
   valueText,
   zones,
   wideSemicircle = false,
+  micro = false,
   ariaLabel,
 }: {
   ratio: number;
   valueText: string;
   zones: GaugeZone[];
   wideSemicircle?: boolean;
+  micro?: boolean;
   ariaLabel?: string;
 }) {
   const clamped = Math.min(1, Math.max(0.04, ratio));
   const activeColor = resolveActiveZoneColor(clamped, zones);
   const ticks = [0, 1, 2, 3, 4];
+
+  if (micro) {
+    const minA = -90;
+    const maxA = 90;
+    const cx = 56;
+    const cy = 50;
+    const radius = 40;
+    const needleDeg = minA + clamped * (maxA - minA);
+    return (
+      <div
+        data-micro-gauge="true"
+        className="flex flex-col items-center justify-center gap-0.5 leading-none"
+      >
+        <svg
+          viewBox="0 0 112 58"
+          data-wide-semicircle={wideSemicircle ? 'true' : undefined}
+          className="w-[46px] h-auto block overflow-visible mx-auto shrink-0"
+          role={ariaLabel ? 'img' : undefined}
+          aria-label={ariaLabel}
+        >
+          <path
+            d={describeArc(cx, cy, radius, minA, maxA)}
+            fill="none"
+            stroke="#0B1220"
+            strokeWidth="12"
+          />
+          <MultiZoneMatteArcs
+            cx={cx}
+            cy={cy}
+            r={radius}
+            strokeWidth={10}
+            needleDeg={needleDeg}
+            zones={zones}
+            minAngle={minA}
+            maxAngle={maxA}
+          />
+          <g
+            style={{
+              transform: `rotate(${needleDeg.toFixed(1)}deg)`,
+              transformOrigin: `${cx}px ${cy}px`,
+              transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            <polygon
+              points={`${cx - 2.6},${cy + 3} ${cx + 2.6},${cy + 3} ${cx},${cy - radius + 11}`}
+              fill="#F8FAFC"
+            />
+          </g>
+          <circle cx={cx} cy={cy} r="5" fill="#0B1220" stroke={activeColor} strokeWidth="2.2" />
+        </svg>
+        <span className="font-mono text-[10px] font-black text-white leading-tight whitespace-nowrap">
+          {valueText}
+        </span>
+      </div>
+    );
+  }
 
   if (wideSemicircle) {
     const minA = -90;
