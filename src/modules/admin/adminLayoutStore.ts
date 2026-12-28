@@ -69,8 +69,8 @@ export const DEFAULT_BOTTOM_NAV_ORDER = [
 
 export const DEFAULT_OVERVIEW_BLOCK_ORDER = [
   'speedometer',
-  'topology',
   'live_metrics',
+  'topology',
   'event_logs',
   'system_cards',
 ] as const;

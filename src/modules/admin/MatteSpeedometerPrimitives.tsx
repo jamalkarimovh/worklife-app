@@ -1,3 +1,32 @@
+import { BarChart3, Gauge, SlidersHorizontal } from 'lucide-react';
+import { storageGet, storageSet } from '../../core/storage.ts';
+
+export type GaugeDisplayMode = 'dial' | 'scale' | 'volume';
+export const ADMIN_GAUGE_MODES_KEY = 'worklife_admin_gauge_modes_v1';
+
+const VALID_GAUGE_MODES = new Set<GaugeDisplayMode>(['dial', 'scale', 'volume']);
+
+export function loadGaugeDisplayModes(): Record<string, GaugeDisplayMode> {
+  const raw = storageGet<Record<string, unknown> | null>(ADMIN_GAUGE_MODES_KEY, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const clean: Record<string, GaugeDisplayMode> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string' && VALID_GAUGE_MODES.has(v as GaugeDisplayMode)) {
+      clean[k] = v as GaugeDisplayMode;
+    }
+  }
+  return clean;
+}
+
+export function saveGaugeDisplayMode(
+  gaugeId: string,
+  mode: GaugeDisplayMode
+): Record<string, GaugeDisplayMode> {
+  const next = { ...loadGaugeDisplayModes(), [gaugeId]: mode };
+  storageSet(ADMIN_GAUGE_MODES_KEY, next);
+  return next;
+}
+
 export type MetricDetailId =
   | 'speed'
   | 'latency'
@@ -166,12 +195,12 @@ export function BigMatteSpeedometerSvg({
     return (
       <div
         data-micro-gauge="true"
-        className="flex flex-col items-center justify-center gap-0.5 leading-none"
+        className="w-full flex flex-col items-center justify-center gap-0.5 leading-none"
       >
         <svg
           viewBox="0 0 120 62"
           data-wide-semicircle={wideSemicircle ? 'true' : undefined}
-          className="w-[52px] h-auto block overflow-visible mx-auto shrink-0"
+          className="w-full max-w-[136px] h-auto block overflow-visible mx-auto shrink-0"
           role="img"
           aria-label={ariaLabel}
         >
@@ -205,7 +234,7 @@ export function BigMatteSpeedometerSvg({
           </g>
           <circle cx={cx} cy={cy} r="5.5" fill="#0B1220" stroke={activeColor} strokeWidth="2.5" />
         </svg>
-        <span className="font-mono text-[10.5px] font-black text-white leading-tight whitespace-nowrap">
+        <span className="font-mono text-[11px] font-black text-white leading-tight whitespace-nowrap">
           {valueText}
         </span>
         <span
@@ -495,12 +524,12 @@ export function MiniMatteSpeedometerSvg({
     return (
       <div
         data-micro-gauge="true"
-        className="flex flex-col items-center justify-center gap-0.5 leading-none"
+        className="w-full flex flex-col items-center justify-center gap-0.5 leading-none"
       >
         <svg
           viewBox="0 0 112 58"
           data-wide-semicircle={wideSemicircle ? 'true' : undefined}
-          className="w-[46px] h-auto block overflow-visible mx-auto shrink-0"
+          className="w-full max-w-[128px] h-auto block overflow-visible mx-auto shrink-0"
           role={ariaLabel ? 'img' : undefined}
           aria-label={ariaLabel}
         >
@@ -534,7 +563,7 @@ export function MiniMatteSpeedometerSvg({
           </g>
           <circle cx={cx} cy={cy} r="5" fill="#0B1220" stroke={activeColor} strokeWidth="2.2" />
         </svg>
-        <span className="font-mono text-[10px] font-black text-white leading-tight whitespace-nowrap">
+        <span className="font-mono text-[10.5px] font-black text-white leading-tight whitespace-nowrap">
           {valueText}
         </span>
       </div>
@@ -685,5 +714,248 @@ export function MiniMatteSpeedometerSvg({
         {valueText}
       </text>
     </svg>
+  );
+}
+
+export function LinearScaleGaugeVisual({
+  ratio,
+  valueText,
+  zoneText,
+  zones,
+  ariaLabel,
+}: {
+  ratio: number;
+  valueText: string;
+  zoneText?: string;
+  zones: GaugeZone[];
+  ariaLabel?: string;
+}) {
+  const clamped = Math.min(1, Math.max(0.03, ratio));
+  const activeColor = resolveActiveZoneColor(clamped, zones);
+  const pct = Math.round(clamped * 100);
+
+  return (
+    <div
+      data-gauge-visual="scale"
+      role={ariaLabel ? 'img' : undefined}
+      aria-label={ariaLabel}
+      className="w-full flex flex-col items-center justify-center gap-1.5 py-2.5 px-1"
+    >
+      <div className="w-full relative">
+        <div className="w-full h-3 rounded-full overflow-hidden flex bg-[#0B1220] border border-slate-700/70">
+          {zones.map((z, idx) => (
+            <div
+              key={idx}
+              style={{
+                width: `${(z.to - z.from) * 100}%`,
+                backgroundColor: z.color,
+                opacity: 0.28,
+              }}
+            />
+          ))}
+        </div>
+        <div
+          className="h-3 rounded-full absolute top-0 left-0 transition-all duration-300"
+          style={{
+            width: `${pct}%`,
+            backgroundColor: activeColor,
+            boxShadow: `0 0 8px ${activeColor}88`,
+          }}
+        />
+        <span
+          className="w-1 h-4.5 rounded-full bg-white absolute -top-0.75 -translate-x-1/2 shadow-md transition-all duration-300"
+          style={{ left: `${pct}%` }}
+        />
+      </div>
+      <div className="w-full flex justify-between px-0.5">
+        {[0, 25, 50, 75, 100].map((t) => (
+          <span key={t} className="w-px h-1.5 bg-slate-500/80" />
+        ))}
+      </div>
+      <span className="font-mono text-[10.5px] font-black text-white leading-tight whitespace-nowrap">
+        {valueText}
+      </span>
+      {zoneText && (
+        <span
+          className="text-[8.5px] font-bold leading-tight whitespace-nowrap"
+          style={{ color: activeColor }}
+        >
+          {zoneText}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function VolumeBarsGaugeVisual({
+  ratio,
+  valueText,
+  zoneText,
+  zones,
+  ariaLabel,
+}: {
+  ratio: number;
+  valueText: string;
+  zoneText?: string;
+  zones: GaugeZone[];
+  ariaLabel?: string;
+}) {
+  const clamped = Math.min(1, Math.max(0.04, ratio));
+  const activeColor = resolveActiveZoneColor(clamped, zones);
+  const barCount = 10;
+  const activeBars = Math.max(1, Math.round(clamped * barCount));
+
+  return (
+    <div
+      data-gauge-visual="volume"
+      role={ariaLabel ? 'img' : undefined}
+      aria-label={ariaLabel}
+      className="w-full flex flex-col items-center justify-center gap-1 py-1.5 px-1"
+    >
+      <div className="w-full h-[44px] flex items-end justify-between gap-1 px-0.5">
+        {Array.from({ length: barCount }, (_, idx) => {
+          const t = (idx + 1) / barCount;
+          const barColor = resolveActiveZoneColor(t - 0.05, zones);
+          const isLit = idx < activeBars;
+          const heightPct = 24 + idx * 8.4;
+          return (
+            <span
+              key={idx}
+              className="flex-1 rounded-t-sm transition-all duration-300"
+              style={{
+                height: `${heightPct}%`,
+                backgroundColor: isLit ? barColor : '#1E293B',
+                opacity: isLit ? 0.98 : 0.4,
+                boxShadow: isLit ? `0 0 6px ${barColor}66` : undefined,
+              }}
+            />
+          );
+        })}
+      </div>
+      <span className="font-mono text-[10.5px] font-black text-white leading-tight whitespace-nowrap">
+        {valueText}
+      </span>
+      {zoneText && (
+        <span
+          className="text-[8.5px] font-bold leading-tight whitespace-nowrap"
+          style={{ color: activeColor }}
+        >
+          {zoneText}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function AdaptiveTelemetryVisual({
+  mode,
+  variant,
+  ratio,
+  valueText,
+  zoneText,
+  zones,
+  wideSemicircle = false,
+  ariaLabel,
+}: {
+  mode: GaugeDisplayMode;
+  variant: 'big' | 'mini';
+  ratio: number;
+  valueText: string;
+  zoneText?: string;
+  zones: GaugeZone[];
+  wideSemicircle?: boolean;
+  ariaLabel?: string;
+}) {
+  if (mode === 'scale') {
+    return (
+      <LinearScaleGaugeVisual
+        ratio={ratio}
+        valueText={valueText}
+        zoneText={variant === 'big' ? zoneText : undefined}
+        zones={zones}
+        ariaLabel={ariaLabel}
+      />
+    );
+  }
+  if (mode === 'volume') {
+    return (
+      <VolumeBarsGaugeVisual
+        ratio={ratio}
+        valueText={valueText}
+        zoneText={variant === 'big' ? zoneText : undefined}
+        zones={zones}
+        ariaLabel={ariaLabel}
+      />
+    );
+  }
+  if (variant === 'big') {
+    return (
+      <BigMatteSpeedometerSvg
+        ratio={ratio}
+        valueText={valueText}
+        zoneText={zoneText ?? ''}
+        zones={zones}
+        wideSemicircle={wideSemicircle}
+        micro
+        ariaLabel={ariaLabel ?? valueText}
+      />
+    );
+  }
+  return (
+    <MiniMatteSpeedometerSvg
+      ratio={ratio}
+      valueText={valueText}
+      zones={zones}
+      wideSemicircle={wideSemicircle}
+      micro
+      ariaLabel={ariaLabel}
+    />
+  );
+}
+
+export function GaugeModeSwitcherStrip({
+  gaugeId,
+  activeMode,
+  onChange,
+}: {
+  gaugeId: string;
+  activeMode: GaugeDisplayMode;
+  onChange: (mode: GaugeDisplayMode) => void;
+}) {
+  const options: Array<{
+    id: GaugeDisplayMode;
+    shortLabel: string;
+    label: string;
+    icon: typeof Gauge;
+  }> = [
+    { id: 'dial', shortLabel: 'Qövs', label: 'Spidometr', icon: Gauge },
+    { id: 'scale', shortLabel: 'Şkala', label: 'Şkala', icon: SlidersHorizontal },
+    { id: 'volume', shortLabel: 'Volume', label: 'Volume', icon: BarChart3 },
+  ];
+  return (
+    <div className="w-full grid grid-cols-3 gap-0.5 pt-1 border-t border-slate-800/80">
+      {options.map((opt) => {
+        const Icon = opt.icon;
+        const active = activeMode === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            data-testid={`gauge-mode-${gaugeId}-${opt.id}`}
+            title={opt.label}
+            aria-label={`${opt.label} görünüşü`}
+            onClick={() => onChange(opt.id)}
+            className={`!min-w-0 !min-h-0 h-5 px-0.5 rounded flex items-center justify-center gap-0.5 text-[7.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              active
+                ? 'bg-sky-500/25 border border-sky-400/70 text-sky-200'
+                : 'bg-[#0A1220] border border-slate-700/60 text-slate-400 hover:text-white hover:border-slate-500'
+            }`}
+          >
+            <Icon className="w-2.5 h-2.5 shrink-0" />
+            <span className="hidden xl:inline">{opt.shortLabel}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

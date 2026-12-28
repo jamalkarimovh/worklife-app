@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -13,10 +14,13 @@ import {
 import { formatTransferRate, type LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
 import { useViewportMode } from '../../hooks/useViewportMode.ts';
 import {
-  BigMatteSpeedometerSvg,
+  AdaptiveTelemetryVisual,
+  GaugeModeSwitcherStrip,
   LOAD_ZONES,
-  MiniMatteSpeedometerSvg,
+  loadGaugeDisplayModes,
+  saveGaugeDisplayMode,
   SPEED_ZONES,
+  type GaugeDisplayMode,
   type MetricDetailId,
 } from './MatteSpeedometerPrimitives.tsx';
 
@@ -88,6 +92,14 @@ export function AdminSpeedometerGauge({
   onSelectMetric,
 }: AdminSpeedometerGaugeProps) {
   const { isDesktopWeb } = useViewportMode();
+  const [gaugeModes, setGaugeModes] = useState<Record<string, GaugeDisplayMode>>(() =>
+    loadGaugeDisplayModes()
+  );
+
+  const setMode = (id: string, mode: GaugeDisplayMode) => {
+    setGaugeModes(saveGaugeDisplayMode(id, mode));
+  };
+
   const clamped = Math.min(10, Math.max(1, Number(score.toFixed(1))));
   const zone = getZoneStatus(clamped);
 
@@ -96,7 +108,6 @@ export function AdminSpeedometerGauge({
   const liveUpKbps = telemetry?.upKbps ?? 1.4;
   const liveDownKbps = telemetry?.downKbps ?? 2.8;
 
-  // Strictly left -> right increase as ms / value grows
   const apiLoadRatio = Math.min(0.98, Math.max(0.05, liveApiMs / 340));
   const pingLoadRatio = Math.min(0.98, Math.max(0.05, livePingMs / 220));
   const throughputScore = Math.max(
@@ -106,178 +117,180 @@ export function AdminSpeedometerGauge({
   const upRatio = Math.min(0.98, Math.max(0.06, liveUpKbps / 40));
   const downRatio = Math.min(0.98, Math.max(0.06, liveDownKbps / 65));
 
+  const cards = [
+    {
+      id: 'speed' as MetricDetailId,
+      testId: 'admin-metric-speed',
+      title: 'Ümumi Sürət (1–10)',
+      srSuffix: '',
+      borderClass: 'border-[#334155] hover:border-[#10B981]',
+      badgeClass: 'bg-[#0E2A2F] border-[#10B981] text-emerald-400',
+      labelClass: 'text-slate-200',
+      icon: <Gauge className="w-2.5 h-2.5" />,
+      variant: 'big' as const,
+      ratio: (clamped - 1) / 9,
+      valueText: `${clamped.toFixed(1)} / 10`,
+      zoneText: zone.shortLabel,
+      zones: SPEED_ZONES,
+      titleAttr: `Sistemin işləmə sürəti və yükü: ${clamped} / 10`,
+    },
+    {
+      id: 'latency' as MetricDetailId,
+      testId: 'admin-mini-gauge-latency',
+      title: 'Sistem MS',
+      srSuffix: '',
+      borderClass: 'border-[#38BDF8] hover:border-sky-300',
+      badgeClass: 'bg-[#10233D] border-[#38BDF8] text-sky-400',
+      labelClass: 'text-slate-200',
+      icon: <Clock className="w-2.5 h-2.5" />,
+      variant: 'mini' as const,
+      ratio: apiLoadRatio,
+      valueText: `${liveApiMs} ms`,
+      zones: LOAD_ZONES,
+      titleAttr: `Sistem MS: ${liveApiMs} ms`,
+    },
+    {
+      id: 'ops' as MetricDetailId,
+      testId: 'admin-mini-gauge-ops',
+      title: 'Maliyyə Sürəti',
+      srSuffix: '',
+      borderClass: 'border-[#10B981] hover:border-emerald-300',
+      badgeClass: 'bg-[#0E2A2F] border-[#10B981] text-emerald-400',
+      labelClass: 'text-slate-200',
+      icon: <TrendingUp className="w-2.5 h-2.5" />,
+      variant: 'mini' as const,
+      ratio: throughputScore / 100,
+      valueText: `${throughputScore}%`,
+      zones: SPEED_ZONES,
+      titleAttr: `Maliyyə Sürəti: ${throughputScore}%`,
+    },
+    {
+      id: 'up' as MetricDetailId,
+      testId: 'admin-mini-gauge-up',
+      title: 'Göndərmə',
+      srSuffix: ' Məlumat Göndərmə (Up)',
+      borderClass: 'border-[#10B981] hover:border-emerald-300',
+      badgeClass: 'bg-[#0E2A2F] border-[#10B981] text-emerald-400',
+      labelClass: 'text-emerald-200',
+      icon: <ArrowUp className="w-2.5 h-2.5" />,
+      variant: 'mini' as const,
+      ratio: upRatio,
+      valueText: formatDialTransfer(liveUpKbps),
+      zones: SPEED_ZONES,
+      titleAttr: `Məlumat Göndərmə: ${formatTransferRate(liveUpKbps)}`,
+    },
+    {
+      id: 'down' as MetricDetailId,
+      testId: 'admin-mini-gauge-down',
+      title: 'Qəbul',
+      srSuffix: ' Məlumat Qəbulu (Down)',
+      borderClass: 'border-[#38BDF8] hover:border-sky-300',
+      badgeClass: 'bg-[#10233D] border-[#38BDF8] text-sky-400',
+      labelClass: 'text-sky-200',
+      icon: <ArrowDown className="w-2.5 h-2.5" />,
+      variant: 'mini' as const,
+      ratio: downRatio,
+      valueText: formatDialTransfer(liveDownKbps),
+      zones: SPEED_ZONES,
+      titleAttr: `Məlumat Qəbulu: ${formatTransferRate(liveDownKbps)}`,
+    },
+    {
+      id: 'ping' as MetricDetailId,
+      testId: 'admin-mini-gauge-ping',
+      title: 'Ping',
+      srSuffix: '',
+      borderClass: 'border-[#FACC15] hover:border-yellow-300',
+      badgeClass: 'bg-[#2A220B] border-[#FACC15] text-yellow-400',
+      labelClass: 'text-yellow-200',
+      icon: <Radio className="w-2.5 h-2.5" />,
+      variant: 'mini' as const,
+      ratio: pingLoadRatio,
+      valueText: `${livePingMs} ms`,
+      zones: LOAD_ZONES,
+      titleAttr: `Anlıq Gecikmə (Ping): ${livePingMs} ms`,
+    },
+  ];
+
   return (
     <div
       data-testid="admin-speedometer-gauge"
-      className="rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2 sm:p-2.5 lg:p-4 space-y-2 lg:space-y-3 relative overflow-hidden"
+      className="rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2.5 lg:p-3 space-y-2 relative overflow-hidden"
     >
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
-          <span className="w-4 h-4 lg:w-6 lg:h-6 rounded lg:rounded-lg bg-[#1E293B] border border-[#FACC15] text-yellow-400 flex items-center justify-center shrink-0">
-            <Zap className="w-2.5 h-2.5 lg:w-3.5 lg:h-3.5" />
+          <span className="w-5 h-5 rounded-md bg-[#1E293B] border border-[#FACC15] text-yellow-400 flex items-center justify-center shrink-0">
+            <Zap className="w-3 h-3" />
           </span>
-          <h3 className="font-display text-[9.5px] lg:text-sm font-black uppercase tracking-wider text-slate-100 truncate">
+          <h3 className="font-display text-[10px] lg:text-xs font-black uppercase tracking-wider text-slate-100 truncate">
             Sistemin işləmə sürəti<span className="sr-only"> və yükü</span>
           </h3>
         </div>
-        <span className={`px-2 py-0.5 lg:px-3 lg:py-1 rounded-full border text-[8.5px] lg:text-xs font-extrabold shrink-0 ${zone.badgeStyle}`}>
+        <span
+          className={`px-2.5 py-0.5 rounded-full border text-[9px] lg:text-[10.5px] font-extrabold shrink-0 ${zone.badgeStyle}`}
+        >
           {zone.badgeLabel}
         </span>
       </div>
 
-      {/* Ultra-compact 6-column micro speedometer strip (all dials half the previous smallest size) */}
-      <div className="grid grid-cols-3 md:grid-cols-6 gap-1.5">
-        <button
-          type="button"
-          data-testid="admin-metric-speed"
-          onClick={() => onSelectMetric?.('speed')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#334155] hover:border-[#10B981] px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 text-center transition-colors cursor-pointer overflow-hidden"
-        >
-          <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[8.5px] font-bold text-slate-300 truncate">
-              Ümumi Sürət İndeksi (1–10)
-            </span>
-            <span className="w-3.5 h-3.5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
-              <Gauge className="w-2.5 h-2.5" />
-            </span>
-          </div>
-          <BigMatteSpeedometerSvg
-            ratio={(clamped - 1) / 9}
-            valueText={`${clamped.toFixed(1)} / 10`}
-            zoneText={zone.shortLabel}
-            zones={SPEED_ZONES}
-            wideSemicircle={isDesktopWeb}
-            micro
-            ariaLabel={`Sistemin işləmə sürəti və yükü ${clamped} / 10`}
-          />
-        </button>
-
-        <button
-          type="button"
-          data-testid="admin-mini-gauge-latency"
-          onClick={() => onSelectMetric?.('latency')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#38BDF8] hover:border-sky-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 text-center transition-colors cursor-pointer overflow-hidden"
-        >
-          <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[8.5px] font-bold text-slate-200 truncate">Sistem MS</span>
-            <span className="w-3.5 h-3.5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-400 flex items-center justify-center shrink-0">
-              <Clock className="w-2.5 h-2.5" />
-            </span>
-          </div>
-          <MiniMatteSpeedometerSvg
-            ratio={apiLoadRatio}
-            valueText={`${liveApiMs} ms`}
-            zones={LOAD_ZONES}
-            wideSemicircle={isDesktopWeb}
-            micro
-            ariaLabel={`Sistem MS ${liveApiMs} ms`}
-          />
-        </button>
-
-        <button
-          type="button"
-          data-testid="admin-mini-gauge-ops"
-          onClick={() => onSelectMetric?.('ops')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#10B981] hover:border-emerald-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 text-center transition-colors cursor-pointer overflow-hidden"
-        >
-          <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[8.5px] font-bold text-slate-200 truncate">Maliyyə Sürəti</span>
-            <span className="w-3.5 h-3.5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-2.5 h-2.5" />
-            </span>
-          </div>
-          <MiniMatteSpeedometerSvg
-            ratio={throughputScore / 100}
-            valueText={`${throughputScore}%`}
-            zones={SPEED_ZONES}
-            wideSemicircle={isDesktopWeb}
-            micro
-            ariaLabel={`Maliyyə Sürəti ${throughputScore}%`}
-          />
-        </button>
-
-        <button
-          type="button"
-          data-testid="admin-mini-gauge-up"
-          onClick={() => onSelectMetric?.('up')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#10B981] hover:border-emerald-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 transition-colors cursor-pointer overflow-hidden"
-          title={`Məlumat Göndərmə: ${formatTransferRate(liveUpKbps)}`}
-        >
-          <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[8.5px] font-bold text-emerald-200 truncate">
-              Göndərmə<span className="sr-only"> Məlumat Göndərmə (Up)</span>
-            </span>
-            <span className="w-3.5 h-3.5 rounded bg-[#0E2A2F] border border-[#10B981] text-emerald-400 flex items-center justify-center shrink-0">
-              <ArrowUp className="w-2.5 h-2.5" />
-            </span>
-          </div>
-          <MiniMatteSpeedometerSvg
-            ratio={upRatio}
-            valueText={formatDialTransfer(liveUpKbps)}
-            zones={SPEED_ZONES}
-            wideSemicircle={isDesktopWeb}
-            micro
-          />
-        </button>
-
-        <button
-          type="button"
-          data-testid="admin-mini-gauge-down"
-          onClick={() => onSelectMetric?.('down')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#38BDF8] hover:border-sky-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 transition-colors cursor-pointer overflow-hidden"
-          title={`Məlumat Qəbulu: ${formatTransferRate(liveDownKbps)}`}
-        >
-          <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[8.5px] font-bold text-sky-200 truncate">
-              Qəbul<span className="sr-only"> Məlumat Qəbulu (Down)</span>
-            </span>
-            <span className="w-3.5 h-3.5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-400 flex items-center justify-center shrink-0">
-              <ArrowDown className="w-2.5 h-2.5" />
-            </span>
-          </div>
-          <MiniMatteSpeedometerSvg
-            ratio={downRatio}
-            valueText={formatDialTransfer(liveDownKbps)}
-            zones={SPEED_ZONES}
-            wideSemicircle={isDesktopWeb}
-            micro
-          />
-        </button>
-
-        <button
-          type="button"
-          data-testid="admin-mini-gauge-ping"
-          onClick={() => onSelectMetric?.('ping')}
-          className="!min-w-0 w-full rounded-xl bg-[#0E1729] border border-[#FACC15] hover:border-yellow-300 px-1.5 py-1.5 flex flex-col items-center justify-between gap-0.5 transition-colors cursor-pointer overflow-hidden"
-          title={`Anlıq Gecikmə (Ping): ${livePingMs} ms`}
-        >
-          <div className="w-full flex items-center justify-between gap-1">
-            <span className="text-[8.5px] font-bold text-yellow-200 truncate">Ping</span>
-            <span className="w-3.5 h-3.5 rounded bg-[#2A220B] border border-[#FACC15] text-yellow-400 flex items-center justify-center shrink-0">
-              <Radio className="w-2.5 h-2.5" />
-            </span>
-          </div>
-          <MiniMatteSpeedometerSvg
-            ratio={pingLoadRatio}
-            valueText={`${livePingMs} ms`}
-            zones={LOAD_ZONES}
-            wideSemicircle={isDesktopWeb}
-            micro
-          />
-        </button>
+      {/* Unified 6-column Telemetry Strip (card-width gauges + 3 mode switchers underneath) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        {cards.map((card) => {
+          const mode: GaugeDisplayMode = gaugeModes[card.id] ?? 'dial';
+          return (
+            <div
+              key={card.id}
+              className={`min-w-0 rounded-xl bg-[#0E1729] border ${card.borderClass} p-1.5 flex flex-col justify-between gap-1 transition-colors overflow-hidden`}
+            >
+              <button
+                type="button"
+                data-testid={card.testId}
+                onClick={() => onSelectMetric?.(card.id)}
+                title={card.titleAttr}
+                className="!min-w-0 w-full flex-1 flex flex-col items-center justify-between gap-1 text-center cursor-pointer"
+              >
+                <div className="w-full flex items-center justify-between gap-1">
+                  <span className={`text-[8.5px] font-bold truncate ${card.labelClass}`}>
+                    {card.title}
+                    {card.srSuffix && <span className="sr-only">{card.srSuffix}</span>}
+                  </span>
+                  <span
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${card.badgeClass}`}
+                  >
+                    {card.icon}
+                  </span>
+                </div>
+                <AdaptiveTelemetryVisual
+                  mode={mode}
+                  variant={card.variant}
+                  ratio={card.ratio}
+                  valueText={card.valueText}
+                  zoneText={card.zoneText}
+                  zones={card.zones}
+                  wideSemicircle={isDesktopWeb}
+                  ariaLabel={card.titleAttr}
+                />
+              </button>
+              <GaugeModeSwitcherStrip
+                gaugeId={card.id}
+                activeMode={mode}
+                onChange={(nextMode) => setMode(card.id, nextMode)}
+              />
+            </div>
+          );
+        })}
       </div>
 
-      {/* 3 Colorful Matte Bottom Pill Buttons — ZERO overlap & ZERO truncation */}
-      <div className="grid grid-cols-3 gap-1 lg:gap-2.5 pt-0.5 lg:pt-1">
+      {/* 3 Colorful Matte Bottom Pill Buttons */}
+      <div className="grid grid-cols-3 gap-1.5 pt-0.5">
         <button
           type="button"
           data-testid="admin-stat-active-users"
           onClick={onOpenActiveUsers}
-          className="bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300 !min-w-0 !min-h-7 h-7 lg:!min-h-10 lg:h-10 px-1 lg:px-3 py-0.5 rounded-lg lg:rounded-xl flex items-center justify-center gap-0.5 lg:gap-1.5 text-center transition-colors cursor-pointer"
+          className="bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 px-1.5 lg:px-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
         >
-          <UserCheck className="w-2.5 h-2.5 lg:w-4 lg:h-4 text-emerald-400 shrink-0" />
-          <span className="text-[7.2px] sm:text-[8.2px] lg:text-xs font-bold tracking-tight text-emerald-100 whitespace-nowrap">
+          <UserCheck className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400 shrink-0" />
+          <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-emerald-100 whitespace-nowrap">
             Aktiv İstifadəçilər:{' '}
             <strong className="font-mono text-white shrink-0">{activeUsersCount}</strong>
           </span>
@@ -287,10 +300,10 @@ export function AdminSpeedometerGauge({
           type="button"
           data-testid="admin-stat-new-24h"
           onClick={onOpenNewUsers24h}
-          className="bg-[#10233D] border border-[#38BDF8] hover:border-sky-300 !min-w-0 !min-h-7 h-7 lg:!min-h-10 lg:h-10 px-1 lg:px-3 py-0.5 rounded-lg lg:rounded-xl flex items-center justify-center gap-0.5 lg:gap-1.5 text-center transition-colors cursor-pointer"
+          className="bg-[#10233D] border border-[#38BDF8] hover:border-sky-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 px-1.5 lg:px-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
         >
-          <UserPlus className="w-2.5 h-2.5 lg:w-4 lg:h-4 text-sky-400 shrink-0" />
-          <span className="text-[7.2px] sm:text-[8.2px] lg:text-xs font-bold tracking-tight text-sky-100 whitespace-nowrap">
+          <UserPlus className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-400 shrink-0" />
+          <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-sky-100 whitespace-nowrap">
             + 24 Saat Yeni:{' '}
             <strong className="font-mono text-white shrink-0">{newUsers24hCount}</strong>
           </span>
@@ -304,15 +317,15 @@ export function AdminSpeedometerGauge({
             systemErrorsCount > 0
               ? 'bg-[#2A121B] border border-[#EF4444] hover:border-rose-300'
               : 'bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300'
-          } !min-w-0 !min-h-7 h-7 lg:!min-h-10 lg:h-10 px-1 lg:px-3 py-0.5 rounded-lg lg:rounded-xl flex items-center justify-center gap-0.5 lg:gap-1.5 text-center transition-colors cursor-pointer`}
+          } !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 px-1.5 lg:px-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer`}
         >
           <AlertTriangle
-            className={`w-2.5 h-2.5 lg:w-4 lg:h-4 shrink-0 ${
+            className={`w-3 h-3 lg:w-3.5 lg:h-3.5 shrink-0 ${
               systemErrorsCount > 0 ? 'text-rose-400' : 'text-emerald-400'
             }`}
           />
           <span
-            className={`text-[7.2px] sm:text-[8.2px] lg:text-xs font-bold tracking-tight whitespace-nowrap ${
+            className={`text-[8px] lg:text-[11px] font-bold tracking-tight whitespace-nowrap ${
               systemErrorsCount > 0 ? 'text-rose-100' : 'text-emerald-100'
             }`}
           >

@@ -13,7 +13,6 @@ import {
 import {
   loadSupportMessages,
   loadUserSuggestions,
-  STAFF_ROLE_TEMPLATES,
   type JobListing,
   type MarketPromotion,
   type MarketStoreItem,
@@ -23,7 +22,6 @@ import {
 } from '../../services/worklifeStore.ts';
 import type { PublicUserDirectoryEntry } from '../auth/AuthContext.tsx';
 import { formatJobStatusAz, formatOrderStatusAz } from './adminLabels.ts';
-import { StaffRoleIcon } from './StaffRoleIcons.tsx';
 
 export const ORDERED_STAFF_PANEL_ITEMS: Array<{
   roleId: StaffRoleId;
@@ -329,48 +327,6 @@ export function AdminOverviewLiveCommandDeck({
                 </p>
               )}
           </div>
-        </div>
-      </div>
-
-      {/* 3. Quick Launch Strip for All 8 Staff Role Panels */}
-      <div className="rounded-2xl bg-[#111B2E] border border-[#293A57] p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-black text-white uppercase tracking-wide">
-            Vəzifə Panellərinə Sürətli Keçid (8 Şöbə)
-          </h3>
-          <span className="text-[10px] font-semibold text-slate-400">
-            İstənilən paneli tam rejimdə açın
-          </span>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5">
-          {ORDERED_STAFF_PANEL_ITEMS.map((item) => {
-            const tpl = STAFF_ROLE_TEMPLATES[item.roleId];
-            const activeCount = staffAccounts.filter(
-              (s) => s.roleId === item.roleId && s.status === 'active'
-            ).length;
-            return (
-              <button
-                key={item.roleId}
-                type="button"
-                data-testid={`admin-deck-staff-panel-${item.roleId}`}
-                onClick={() => onOpenStaffPanel(item.roleId)}
-                className="!min-w-0 rounded-xl bg-[#0E1729] hover:bg-[#17233B] border px-2 py-2 flex flex-col items-start gap-1 text-left transition-colors cursor-pointer"
-                style={{ borderColor: `${tpl.accentHex}88` }}
-              >
-                <div className="w-full flex items-center justify-between gap-1">
-                  <span style={{ color: tpl.accentHex }}>
-                    <StaffRoleIcon roleId={item.roleId} className="w-3.5 h-3.5 shrink-0" />
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[8.5px] font-mono font-bold text-slate-200">
-                    {activeCount}
-                  </span>
-                </div>
-                <span className="text-[10px] font-extrabold text-white leading-tight truncate w-full">
-                  {item.fullLabel}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
     </div>

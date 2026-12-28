@@ -2038,172 +2038,172 @@ export function AdminDashboardModal({
                 if (items.length === 0) return null;
 
                 return (
-                  <div
-                    key={group.id}
-                    data-testid={group.testId}
-                    style={{ flexGrow: items.length }}
-                    className="flex flex-col justify-between gap-0.5 min-h-0 lg:!flex-none lg:shrink-0 lg:justify-start lg:gap-1.5 lg:pt-2.5 lg:border-t lg:border-[#1E293B] lg:first:pt-0 lg:first:border-t-0"
-                  >
-                    <p
-                      className={`text-[7.5px] lg:text-[11px] font-black uppercase tracking-wider text-slate-400 px-1 lg:px-2 lg:pb-1 truncate shrink-0 ${
-                        sidebarExpanded ? 'text-left' : 'text-center sm:text-left lg:text-center'
-                      }`}
+                  <div key={group.id} className="contents">
+                    <div
+                      data-testid={group.testId}
+                      style={{ flexGrow: items.length }}
+                      className="flex flex-col justify-between gap-0.5 min-h-0 lg:!flex-none lg:shrink-0 lg:justify-start lg:gap-1.5 lg:pt-2.5 lg:border-t lg:border-[#1E293B] lg:first:pt-0 lg:first:border-t-0"
                     >
-                      {group.title}
-                    </p>
-                    <div className="flex-1 flex flex-col justify-between gap-0.5 min-h-0 lg:flex-none lg:justify-start lg:gap-1.5">
-                      {items.map((item) => {
-                        const Icon = item.icon;
-                        const isLayoutTab = item.id === 'layout';
-                        const active = isLayoutTab
-                          ? isLayoutEditMode
-                          : !isLayoutEditMode && !superAdminView && !activeStaffPanelRole && bottomSection === item.id;
-                        const isEditingTargetScreen =
-                          isLayoutEditMode && !isLayoutTab && bottomSection === item.id;
-                        const isTabSelectedInEdit =
-                          isLayoutEditMode && !isLayoutTab && selectedEditItem?.itemId === item.id;
+                      <p
+                        className={`text-[7.5px] lg:text-[11px] font-black uppercase tracking-wider text-slate-400 px-1 lg:px-2 lg:pb-1 truncate shrink-0 ${
+                          sidebarExpanded ? 'text-left' : 'text-center sm:text-left lg:text-center'
+                        }`}
+                      >
+                        {group.title}
+                      </p>
+                      <div className="flex-1 flex flex-col justify-between gap-0.5 min-h-0 lg:flex-none lg:justify-start lg:gap-1.5">
+                        {items.map((item) => {
+                          const Icon = item.icon;
+                          const isLayoutTab = item.id === 'layout';
+                          const active = isLayoutTab
+                            ? isLayoutEditMode
+                            : !isLayoutEditMode && !superAdminView && !activeStaffPanelRole && bottomSection === item.id;
+                          const isEditingTargetScreen =
+                            isLayoutEditMode && !isLayoutTab && bottomSection === item.id;
+                          const isTabSelectedInEdit =
+                            isLayoutEditMode && !isLayoutTab && selectedEditItem?.itemId === item.id;
 
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            data-testid={item.testId}
-                            data-layout-drop-id={!isLayoutTab ? item.id : undefined}
-                            data-layout-drop-surface={!isLayoutTab ? 'bottom_nav' : undefined}
-                            onPointerDown={(e) => {
-                              if (!isLayoutTab) {
-                                longPressDrag.handleTilePointerDown(
-                                  e,
-                                  item.id,
-                                  'bottom_nav',
-                                  item.label
-                                );
-                              }
-                            }}
-                            onClick={() => {
-                              if (longPressDrag.shouldSuppressClick()) return;
-                              if (item.id === 'layout') {
-                                if (!isLayoutEditMode) {
-                                  enterLayoutEditMode();
-                                } else {
-                                  setSelectedEditItem(null);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              data-testid={item.testId}
+                              data-layout-drop-id={!isLayoutTab ? item.id : undefined}
+                              data-layout-drop-surface={!isLayoutTab ? 'bottom_nav' : undefined}
+                              onPointerDown={(e) => {
+                                if (!isLayoutTab) {
+                                  longPressDrag.handleTilePointerDown(
+                                    e,
+                                    item.id,
+                                    'bottom_nav',
+                                    item.label
+                                  );
                                 }
-                                return;
-                              }
-                              if (isLayoutEditMode) {
-                                setSelectedEditItem({
-                                  itemId: item.id,
-                                  surface: 'bottom_nav',
-                                  label: item.label,
-                                });
-                                if (item.id === 'overview' || item.id === 'menu') {
-                                  setBottomSection(item.id);
+                              }}
+                              onClick={() => {
+                                if (longPressDrag.shouldSuppressClick()) return;
+                                if (item.id === 'layout') {
+                                  if (!isLayoutEditMode) {
+                                    enterLayoutEditMode();
+                                  } else {
+                                    setSelectedEditItem(null);
+                                  }
+                                  return;
                                 }
-                                return;
-                              }
-                              if (item.id === 'menu' && bottomSection === 'menu') {
-                                setMenuResetSignal((v) => v + 1);
-                              }
-                              selectBottomSection(item.id);
-                            }}
-                            title={item.label}
-                            className={`wl-drop-slot-shift !min-w-0 w-full flex-1 lg:flex-none lg:shrink-0 min-h-[34px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
-                              sidebarExpanded
-                                ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[46px] lg:px-3.5 lg:py-2.5 lg:gap-3.5'
-                                : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[54px] lg:px-1.5 lg:py-1.5 lg:gap-1 justify-center px-0.5 py-1 gap-0.5'
-                            } ${
-                              active
-                                ? 'wl-nav-active-glow border-l-2 border-amber-400 bg-[#17233B] text-amber-300 font-extrabold'
-                                : isTabSelectedInEdit
-                                  ? 'bg-[#1D283F] border border-[#FACC15] text-yellow-200 font-bold'
-                                  : isEditingTargetScreen
-                                    ? 'bg-[#10233D] border-l-2 border-[#38BDF8] text-sky-200 font-bold'
-                                    : 'text-slate-400 hover:text-slate-100 hover:bg-[#111B2E] font-semibold'
-                            } ${
-                              isLayoutEditMode &&
-                              !isLayoutTab &&
-                              !activeLayout.locked &&
-                              longPressDrag.dragging?.itemId !== item.id
-                                ? 'wl-layout-jiggle'
-                                : ''
-                            }`}
-                          >
-                            <Icon
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                sidebarExpanded ? 'lg:w-6 lg:h-6' : 'lg:w-5 lg:h-5'
-                              }`}
-                            />
-                            <span
-                              className={`truncate ${
+                                if (isLayoutEditMode) {
+                                  setSelectedEditItem({
+                                    itemId: item.id,
+                                    surface: 'bottom_nav',
+                                    label: item.label,
+                                  });
+                                  if (item.id === 'overview' || item.id === 'menu') {
+                                    setBottomSection(item.id);
+                                  }
+                                  return;
+                                }
+                                if (item.id === 'menu' && bottomSection === 'menu') {
+                                  setMenuResetSignal((v) => v + 1);
+                                }
+                                selectBottomSection(item.id);
+                              }}
+                              title={item.label}
+                              className={`wl-drop-slot-shift !min-w-0 w-full flex-1 lg:flex-none lg:shrink-0 min-h-[34px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
                                 sidebarExpanded
-                                  ? 'text-left text-[10px] leading-tight lg:text-[15px] lg:font-bold'
-                                  : 'text-[7.5px] sm:text-[9.5px] leading-tight lg:text-[11px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                                  ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[46px] lg:px-3.5 lg:py-2.5 lg:gap-3.5'
+                                  : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[54px] lg:px-1.5 lg:py-1.5 lg:gap-1 justify-center px-0.5 py-1 gap-0.5'
+                              } ${
+                                active
+                                  ? 'wl-nav-active-glow border-l-2 border-amber-400 bg-[#17233B] text-amber-300 font-extrabold'
+                                  : isTabSelectedInEdit
+                                    ? 'bg-[#1D283F] border border-[#FACC15] text-yellow-200 font-bold'
+                                    : isEditingTargetScreen
+                                      ? 'bg-[#10233D] border-l-2 border-[#38BDF8] text-sky-200 font-bold'
+                                      : 'text-slate-400 hover:text-slate-100 hover:bg-[#111B2E] font-semibold'
+                              } ${
+                                isLayoutEditMode &&
+                                !isLayoutTab &&
+                                !activeLayout.locked &&
+                                longPressDrag.dragging?.itemId !== item.id
+                                  ? 'wl-layout-jiggle'
+                                  : ''
                               }`}
                             >
-                              {item.label}
-                            </span>
-                          </button>
-                        );
-                      })}
+                              <Icon
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  sidebarExpanded ? 'lg:w-6 lg:h-6' : 'lg:w-5 lg:h-5'
+                                }`}
+                              />
+                              <span
+                                className={`truncate ${
+                                  sidebarExpanded
+                                    ? 'text-left text-[10px] leading-tight lg:text-[15px] lg:font-bold'
+                                    : 'text-[7.5px] sm:text-[9.5px] leading-tight lg:text-[11px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                                }`}
+                              >
+                                {item.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
+
+                    {/* Place all 8 Staff Role Panels sequentially right after Əməliyyat (before Sistem) */}
+                    {group.id === 'ops' && (
+                      <div
+                        data-testid="admin-sidebar-group-staff-panels"
+                        className="flex flex-col justify-start gap-0.5 min-h-0 lg:!flex-none lg:shrink-0 lg:gap-1 pt-2 border-t border-[#1E293B]"
+                      >
+                        <p
+                          className={`text-[7.5px] lg:text-[11px] font-black uppercase tracking-wider text-sky-400 px-1 lg:px-2 lg:pb-1 truncate shrink-0 ${
+                            sidebarExpanded ? 'text-left' : 'text-center sm:text-left lg:text-center'
+                          }`}
+                        >
+                          {sidebarExpanded ? 'Vəzifə Panelləri' : 'Panellər'}
+                        </p>
+                        <div className="flex flex-col gap-0.5 lg:gap-1">
+                          {ORDERED_STAFF_PANEL_ITEMS.map((sp) => {
+                            const tpl = STAFF_ROLE_TEMPLATES[sp.roleId];
+                            const isPanelActive = activeStaffPanelRole === sp.roleId;
+                            return (
+                              <button
+                                key={sp.roleId}
+                                type="button"
+                                data-testid={`admin-sidebar-staff-panel-${sp.roleId}`}
+                                onClick={() => openStaffRolePanel(sp.roleId)}
+                                title={sp.fullLabel}
+                                className={`!min-w-0 w-full shrink-0 min-h-[30px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
+                                  sidebarExpanded
+                                    ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[38px] lg:px-3 lg:py-2 lg:gap-2.5'
+                                    : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[46px] lg:px-1 lg:py-1 lg:gap-0.5 justify-center px-0.5 py-1 gap-0.5'
+                                } ${
+                                  isPanelActive
+                                    ? 'wl-nav-active-glow border-l-2 bg-[#17233B] text-white font-extrabold'
+                                    : 'text-slate-300 hover:text-white hover:bg-[#111B2E] font-semibold'
+                                }`}
+                                style={isPanelActive ? { borderColor: tpl.accentHex } : undefined}
+                              >
+                                <span style={{ color: tpl.accentHex }} className="shrink-0">
+                                  <StaffRoleIcon roleId={sp.roleId} className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
+                                </span>
+                                <span
+                                  className={`truncate ${
+                                    sidebarExpanded
+                                      ? 'text-left text-[10px] leading-tight lg:text-[12.5px] lg:font-bold'
+                                      : 'text-[7px] sm:text-[9px] leading-tight lg:text-[9.5px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                                  }`}
+                                >
+                                  {sidebarExpanded ? sp.fullLabel : sp.shortLabel}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
-
-              {/* 4th Sidebar Group: Direct Access to All 8 Staff Role Panels */}
-              <div
-                data-testid="admin-sidebar-group-staff-panels"
-                className="flex flex-col justify-start gap-0.5 min-h-0 lg:!flex-none lg:shrink-0 lg:gap-1.5 pt-2 border-t border-[#1E293B]"
-              >
-                <p
-                  className={`text-[7.5px] lg:text-[11px] font-black uppercase tracking-wider text-sky-400 px-1 lg:px-2 lg:pb-1 truncate shrink-0 ${
-                    sidebarExpanded ? 'text-left' : 'text-center sm:text-left lg:text-center'
-                  }`}
-                >
-                  {sidebarExpanded ? 'Vəzifə Panelləri' : 'Panellər'}
-                </p>
-                <div className="flex flex-col gap-0.5 lg:gap-1">
-                  {ORDERED_STAFF_PANEL_ITEMS.map((sp) => {
-                    const tpl = STAFF_ROLE_TEMPLATES[sp.roleId];
-                    const isPanelActive = activeStaffPanelRole === sp.roleId;
-                    return (
-                      <button
-                        key={sp.roleId}
-                        type="button"
-                        data-testid={`admin-sidebar-staff-panel-${sp.roleId}`}
-                        onClick={() => openStaffRolePanel(sp.roleId)}
-                        title={sp.fullLabel}
-                        className={`!min-w-0 w-full shrink-0 min-h-[30px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
-                          sidebarExpanded
-                            ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[38px] lg:px-3 lg:py-2 lg:gap-2.5'
-                            : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[46px] lg:px-1 lg:py-1 lg:gap-0.5 justify-center px-0.5 py-1 gap-0.5'
-                        } ${
-                          isPanelActive
-                            ? 'wl-nav-active-glow border-l-2 bg-[#17233B] text-white font-extrabold'
-                            : 'text-slate-300 hover:text-white hover:bg-[#111B2E] font-semibold'
-                        }`}
-                        style={isPanelActive ? { borderColor: tpl.accentHex } : undefined}
-                      >
-                        <span style={{ color: tpl.accentHex }} className="shrink-0">
-                          <StaffRoleIcon
-                            roleId={sp.roleId}
-                            className={`w-3.5 h-3.5 ${sidebarExpanded ? 'lg:w-4 lg:h-4' : 'lg:w-4 lg:h-4'}`}
-                          />
-                        </span>
-                        <span
-                          className={`truncate ${
-                            sidebarExpanded
-                              ? 'text-left text-[10px] leading-tight lg:text-[12.5px] lg:font-bold'
-                              : 'text-[7px] sm:text-[9px] leading-tight lg:text-[9.5px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
-                          }`}
-                        >
-                          {sidebarExpanded ? sp.fullLabel : sp.shortLabel}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </nav>
 
             <div className="px-1 lg:px-2 py-1 lg:py-2 border-t border-[#293A57]/80 shrink-0">
@@ -2583,23 +2583,6 @@ export function AdminDashboardModal({
                 )}
               </div>
             )}
-            <AdminOverviewLiveCommandDeck
-              users={users}
-              onlineUsersCount={onlineUsersCount}
-              onlineWorkersCount={onlineWorkers.length}
-              onlineCouriersCount={onlineCouriers.length}
-              jobs={jobs}
-              orders={orders}
-              marketStores={marketStores}
-              marketPromos={marketPromotionsList}
-              staffAccounts={staffAccountsList}
-              onOpenUsersSection={() => selectBottomSection('users')}
-              onOpenJobsSection={(subTab) => {
-                if (subTab) setJobsSubTab(subTab);
-                selectBottomSection('jobs');
-              }}
-              onOpenStaffPanel={openStaffRolePanel}
-            />
             </div>
           );
 
@@ -2759,14 +2742,33 @@ export function AdminDashboardModal({
               />
             ),
             live_metrics: (
-              <AdminLiveMetricsGrid
-                telemetry={liveTelemetry}
-                onSelectMetric={(m) => {
-                  if (isLayoutEditMode) return;
-                  setStatDetailView(null);
-                  setSelectedMetric(m);
-                }}
-              />
+              <div className="space-y-2">
+                <AdminLiveMetricsGrid
+                  telemetry={liveTelemetry}
+                  onSelectMetric={(m) => {
+                    if (isLayoutEditMode) return;
+                    setStatDetailView(null);
+                    setSelectedMetric(m);
+                  }}
+                />
+                <AdminOverviewLiveCommandDeck
+                  users={users}
+                  onlineUsersCount={onlineUsersCount}
+                  onlineWorkersCount={onlineWorkers.length}
+                  onlineCouriersCount={onlineCouriers.length}
+                  jobs={jobs}
+                  orders={orders}
+                  marketStores={marketStores}
+                  marketPromos={marketPromotionsList}
+                  staffAccounts={staffAccountsList}
+                  onOpenUsersSection={() => selectBottomSection('users')}
+                  onOpenJobsSection={(subTab) => {
+                    if (subTab) setJobsSubTab(subTab);
+                    selectBottomSection('jobs');
+                  }}
+                  onOpenStaffPanel={openStaffRolePanel}
+                />
+              </div>
             ),
             event_logs: (
               <AdminLiveEventLogsCard
@@ -2846,6 +2848,12 @@ export function AdminDashboardModal({
                 users={users}
                 marketStores={marketStores}
                 callouts={callouts}
+                companies={companies}
+                orders={orders}
+                onlineUidSet={new Set(users.filter((u) => isOnlineUser(u)).map((u) => u.uid))}
+                onInspectUser={(user) => setInspectorTarget({ kind: 'user', user })}
+                onInspectMarket={(store) => setInspectorTarget({ kind: 'market', store })}
+                onInspectCompany={(entity) => setInspectorTarget({ kind: 'company', entity })}
               />
             </div>
           );
