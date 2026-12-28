@@ -59,6 +59,7 @@ import { AvatarBadge } from '../../shared/components/AvatarBadge.tsx';
 import { OfficialReceiptCard } from '../../shared/components/OfficialReceiptCard.tsx';
 import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { AdminCornerHelp, type AdminCornerHelpKey } from './adminCornerHelp.tsx';
 import { ADMIN_ACTION_HELP_META } from './staffHelpCatalog.ts';
 import { copyTextToClipboard } from '../../shared/utils/clipboard.ts';
 import { DEFAULT_CLOUD_API_BASE, triggerManualCloudRefresh } from '../../services/cloudSync.ts';
@@ -2064,85 +2065,90 @@ export function AdminDashboardModal({
                             isLayoutEditMode && !isLayoutTab && selectedEditItem?.itemId === item.id;
 
                           return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              data-testid={item.testId}
-                              data-layout-drop-id={!isLayoutTab ? item.id : undefined}
-                              data-layout-drop-surface={!isLayoutTab ? 'bottom_nav' : undefined}
-                              onPointerDown={(e) => {
-                                if (!isLayoutTab) {
-                                  longPressDrag.handleTilePointerDown(
-                                    e,
-                                    item.id,
-                                    'bottom_nav',
-                                    item.label
-                                  );
-                                }
-                              }}
-                              onClick={() => {
-                                if (longPressDrag.shouldSuppressClick()) return;
-                                if (item.id === 'layout') {
-                                  if (!isLayoutEditMode) {
-                                    enterLayoutEditMode();
-                                  } else {
-                                    setSelectedEditItem(null);
+                            <div key={item.id} className="relative w-full flex-1 lg:flex-none lg:shrink-0">
+                              <button
+                                type="button"
+                                data-testid={item.testId}
+                                data-layout-drop-id={!isLayoutTab ? item.id : undefined}
+                                data-layout-drop-surface={!isLayoutTab ? 'bottom_nav' : undefined}
+                                onPointerDown={(e) => {
+                                  if (!isLayoutTab) {
+                                    longPressDrag.handleTilePointerDown(
+                                      e,
+                                      item.id,
+                                      'bottom_nav',
+                                      item.label
+                                    );
                                   }
-                                  return;
-                                }
-                                if (isLayoutEditMode) {
-                                  setSelectedEditItem({
-                                    itemId: item.id,
-                                    surface: 'bottom_nav',
-                                    label: item.label,
-                                  });
-                                  if (item.id === 'overview' || item.id === 'menu') {
-                                    setBottomSection(item.id);
+                                }}
+                                onClick={() => {
+                                  if (longPressDrag.shouldSuppressClick()) return;
+                                  if (item.id === 'layout') {
+                                    if (!isLayoutEditMode) {
+                                      enterLayoutEditMode();
+                                    } else {
+                                      setSelectedEditItem(null);
+                                    }
+                                    return;
                                   }
-                                  return;
-                                }
-                                if (item.id === 'menu' && bottomSection === 'menu') {
-                                  setMenuResetSignal((v) => v + 1);
-                                }
-                                selectBottomSection(item.id);
-                              }}
-                              title={item.label}
-                              className={`wl-drop-slot-shift !min-w-0 w-full flex-1 lg:flex-none lg:shrink-0 min-h-[34px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
-                                sidebarExpanded
-                                  ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[46px] lg:px-3.5 lg:py-2.5 lg:gap-3.5'
-                                  : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[54px] lg:px-1.5 lg:py-1.5 lg:gap-1 justify-center px-0.5 py-1 gap-0.5'
-                              } ${
-                                active
-                                  ? 'wl-nav-active-glow border-l-2 border-amber-400 bg-[#17233B] text-amber-300 font-extrabold'
-                                  : isTabSelectedInEdit
-                                    ? 'bg-[#1D283F] border border-[#FACC15] text-yellow-200 font-bold'
-                                    : isEditingTargetScreen
-                                      ? 'bg-[#10233D] border-l-2 border-[#38BDF8] text-sky-200 font-bold'
-                                      : 'text-slate-400 hover:text-slate-100 hover:bg-[#111B2E] font-semibold'
-                              } ${
-                                isLayoutEditMode &&
-                                !isLayoutTab &&
-                                !activeLayout.locked &&
-                                longPressDrag.dragging?.itemId !== item.id
-                                  ? 'wl-layout-jiggle'
-                                  : ''
-                              }`}
-                            >
-                              <Icon
-                                className={`w-3.5 h-3.5 shrink-0 ${
-                                  sidebarExpanded ? 'lg:w-6 lg:h-6' : 'lg:w-5 lg:h-5'
-                                }`}
-                              />
-                              <span
-                                className={`truncate ${
+                                  if (isLayoutEditMode) {
+                                    setSelectedEditItem({
+                                      itemId: item.id,
+                                      surface: 'bottom_nav',
+                                      label: item.label,
+                                    });
+                                    if (item.id === 'overview' || item.id === 'menu') {
+                                      setBottomSection(item.id);
+                                    }
+                                    return;
+                                  }
+                                  if (item.id === 'menu' && bottomSection === 'menu') {
+                                    setMenuResetSignal((v) => v + 1);
+                                  }
+                                  selectBottomSection(item.id);
+                                }}
+                                title={item.label}
+                                className={`wl-drop-slot-shift !min-w-0 w-full min-h-[34px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
                                   sidebarExpanded
-                                    ? 'text-left text-[10px] leading-tight lg:text-[15px] lg:font-bold'
-                                    : 'text-[7.5px] sm:text-[9.5px] leading-tight lg:text-[11px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                                    ? 'flex-row justify-start pl-4 pr-2 py-1 gap-2 lg:min-h-[44px] lg:pl-4 lg:pr-3 lg:py-2 lg:gap-2.5'
+                                    : 'flex-col sm:flex-row sm:justify-start sm:pl-3.5 sm:pr-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[54px] lg:px-1.5 lg:py-1.5 lg:gap-1 justify-center px-0.5 py-1 gap-0.5'
+                                } ${
+                                  active
+                                    ? 'wl-nav-active-glow border-l-2 border-amber-400 bg-[#17233B] text-amber-300 font-extrabold'
+                                    : isTabSelectedInEdit
+                                      ? 'bg-[#1D283F] border border-[#FACC15] text-yellow-200 font-bold'
+                                      : isEditingTargetScreen
+                                        ? 'bg-[#10233D] border-l-2 border-[#38BDF8] text-sky-200 font-bold'
+                                        : 'text-slate-400 hover:text-slate-100 hover:bg-[#111B2E] font-semibold'
+                                } ${
+                                  isLayoutEditMode &&
+                                  !isLayoutTab &&
+                                  !activeLayout.locked &&
+                                  longPressDrag.dragging?.itemId !== item.id
+                                    ? 'wl-layout-jiggle'
+                                    : ''
                                 }`}
                               >
-                                {item.label}
-                              </span>
-                            </button>
+                                <Icon
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    sidebarExpanded ? 'lg:w-5 lg:h-5' : 'lg:w-5 lg:h-5'
+                                  }`}
+                                />
+                                <span
+                                  className={`truncate ${
+                                    sidebarExpanded
+                                      ? 'text-left text-[10px] leading-tight lg:text-[14px] lg:font-bold'
+                                      : 'text-[7.5px] sm:text-[9.5px] leading-tight lg:text-[10.5px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                                  }`}
+                                >
+                                  {item.label}
+                                </span>
+                              </button>
+                              <AdminCornerHelp
+                                k={`tab_${item.id}` as AdminCornerHelpKey}
+                                className="top-0.5 left-0.5"
+                              />
+                            </div>
                           );
                         })}
                       </div>
@@ -2166,36 +2172,41 @@ export function AdminDashboardModal({
                             const tpl = STAFF_ROLE_TEMPLATES[sp.roleId];
                             const isPanelActive = activeStaffPanelRole === sp.roleId;
                             return (
-                              <button
-                                key={sp.roleId}
-                                type="button"
-                                data-testid={`admin-sidebar-staff-panel-${sp.roleId}`}
-                                onClick={() => openStaffRolePanel(sp.roleId)}
-                                title={sp.fullLabel}
-                                className={`!min-w-0 w-full shrink-0 min-h-[30px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
-                                  sidebarExpanded
-                                    ? 'flex-row justify-start px-2 py-1 gap-2 lg:min-h-[38px] lg:px-3 lg:py-2 lg:gap-2.5'
-                                    : 'flex-col sm:flex-row sm:justify-start sm:px-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[46px] lg:px-1 lg:py-1 lg:gap-0.5 justify-center px-0.5 py-1 gap-0.5'
-                                } ${
-                                  isPanelActive
-                                    ? 'wl-nav-active-glow border-l-2 bg-[#17233B] text-white font-extrabold'
-                                    : 'text-slate-300 hover:text-white hover:bg-[#111B2E] font-semibold'
-                                }`}
-                                style={isPanelActive ? { borderColor: tpl.accentHex } : undefined}
-                              >
-                                <span style={{ color: tpl.accentHex }} className="shrink-0">
-                                  <StaffRoleIcon roleId={sp.roleId} className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
-                                </span>
-                                <span
-                                  className={`truncate ${
+                              <div key={sp.roleId} className="relative w-full shrink-0">
+                                <button
+                                  type="button"
+                                  data-testid={`admin-sidebar-staff-panel-${sp.roleId}`}
+                                  onClick={() => openStaffRolePanel(sp.roleId)}
+                                  title={sp.fullLabel}
+                                  className={`!min-w-0 w-full min-h-[30px] relative flex items-center rounded-lg lg:rounded-xl transition-colors cursor-pointer ${
                                     sidebarExpanded
-                                      ? 'text-left text-[10px] leading-tight lg:text-[12.5px] lg:font-bold'
-                                      : 'text-[7px] sm:text-[9px] leading-tight lg:text-[9.5px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                                      ? 'flex-row justify-start pl-4 pr-2 py-1 gap-2 lg:min-h-[38px] lg:pl-4 lg:pr-3 lg:py-2 lg:gap-2'
+                                      : 'flex-col sm:flex-row sm:justify-start sm:pl-3.5 sm:pr-2 sm:gap-2 lg:flex-col lg:justify-center lg:min-h-[46px] lg:px-1 lg:py-1 lg:gap-0.5 justify-center px-0.5 py-1 gap-0.5'
+                                  } ${
+                                    isPanelActive
+                                      ? 'wl-nav-active-glow border-l-2 bg-[#17233B] text-white font-extrabold'
+                                      : 'text-slate-300 hover:text-white hover:bg-[#111B2E] font-semibold'
                                   }`}
+                                  style={isPanelActive ? { borderColor: tpl.accentHex } : undefined}
                                 >
-                                  {sidebarExpanded ? sp.fullLabel : sp.shortLabel}
-                                </span>
-                              </button>
+                                  <span style={{ color: tpl.accentHex }} className="shrink-0">
+                                    <StaffRoleIcon roleId={sp.roleId} className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
+                                  </span>
+                                  <span
+                                    className={`truncate ${
+                                      sidebarExpanded
+                                        ? 'text-left text-[10px] leading-tight lg:text-[12px] lg:font-bold'
+                                        : 'text-[7px] sm:text-[9px] leading-tight lg:text-[9.5px] lg:leading-snug lg:font-bold text-center sm:text-left lg:text-center w-full'
+                                    }`}
+                                  >
+                                    {sidebarExpanded ? sp.fullLabel : sp.shortLabel}
+                                  </span>
+                                </button>
+                                <AdminCornerHelp
+                                  k={`panel_${sp.roleId}` as AdminCornerHelpKey}
+                                  className="top-0.5 left-0.5"
+                                />
+                              </div>
                             );
                           })}
                         </div>
@@ -2735,21 +2746,14 @@ export function AdminDashboardModal({
           const overviewBlocksMap: Record<string, ReactNode> = {
             speedometer: speedometerNode,
             topology: (
-              <AdminLiveTopologyCard
-                telemetry={liveTelemetry}
-                registeredUsersCount={users.length}
-                onlineUsersCount={onlineUsersCount}
-              />
-            ),
-            live_metrics: (
               <div className="space-y-2">
-                <AdminLiveMetricsGrid
+                <AdminLiveTopologyCard
                   telemetry={liveTelemetry}
-                  onSelectMetric={(m) => {
-                    if (isLayoutEditMode) return;
-                    setStatDetailView(null);
-                    setSelectedMetric(m);
-                  }}
+                  registeredUsersCount={users.length}
+                  onlineUsersCount={onlineUsersCount}
+                  unresolvedErrorsCount={totalSystemErrorsCount}
+                  missingReceiptsCount={missingReceipts.length}
+                  onOpenErrors={() => setStatDetailView('system_errors')}
                 />
                 <AdminOverviewLiveCommandDeck
                   users={users}
@@ -2769,6 +2773,16 @@ export function AdminDashboardModal({
                   onOpenStaffPanel={openStaffRolePanel}
                 />
               </div>
+            ),
+            live_metrics: (
+              <AdminLiveMetricsGrid
+                telemetry={liveTelemetry}
+                onSelectMetric={(m) => {
+                  if (isLayoutEditMode) return;
+                  setStatDetailView(null);
+                  setSelectedMetric(m);
+                }}
+              />
             ),
             event_logs: (
               <AdminLiveEventLogsCard
@@ -5448,6 +5462,24 @@ export function AdminDashboardModal({
           data-testid="admin-staff-panel-overlay"
           className="fixed inset-0 z-[65] bg-[#060B15]"
         >
+          <div className="fixed top-0 left-0 right-0 h-7 z-[75] bg-[#07101C] border-b border-slate-800/90 px-2 flex items-center justify-between">
+            <div className="relative inline-flex items-center">
+              <button
+                type="button"
+                data-testid="admin-staff-panel-back-btn"
+                onClick={() => setActiveStaffPanelRole(null)}
+                title="Admin Panelinə Qayıt"
+                className="!min-w-0 !min-h-0 h-5 pl-4 pr-2 rounded-full bg-amber-500/95 hover:bg-amber-400 text-slate-950 text-[9px] font-black border border-amber-200/80 inline-flex items-center gap-1 cursor-pointer leading-none"
+              >
+                <ArrowLeft className="w-2.5 h-2.5 shrink-0" />
+                <span>Admin</span>
+              </button>
+              <AdminCornerHelp k="back_to_admin" className="top-1 left-1" />
+            </div>
+            <span className="text-[9.5px] font-bold text-slate-400 truncate pr-1">
+              {STAFF_ROLE_TEMPLATES[activeStaffPanelRole].title}
+            </span>
+          </div>
           <StaffRolePortalView
             staffAccount={resolveStaffAccountForRole(activeStaffPanelRole)}
             isPreviewMode
@@ -5455,15 +5487,6 @@ export function AdminDashboardModal({
             onClose={() => setActiveStaffPanelRole(null)}
             onShowToast={onShowToast}
           />
-          <button
-            type="button"
-            data-testid="admin-staff-panel-back-btn"
-            onClick={() => setActiveStaffPanelRole(null)}
-            className="fixed top-2 left-1/2 -translate-x-1/2 z-[75] !min-w-0 h-8 px-3.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black shadow-lg border border-amber-200 inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Admin Panelinə Qayıt
-          </button>
         </div>
       )}
     </div>

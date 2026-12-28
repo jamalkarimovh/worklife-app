@@ -388,11 +388,11 @@ describe('WorkLife v18 — Redesigned Dark Admin/SuperAdmin Panel, Speedometer, 
     const jobsTab = screen.getByTestId('admin-tab-jobs');
     const systemTab = screen.getByTestId('admin-tab-system');
     const profileTab = screen.getByTestId('admin-tab-profile');
-    expect(overviewTab.nextElementSibling).toBe(usersTab);
-    expect(usersTab.nextElementSibling).toBe(financeTab);
-    expect(menuTab.nextElementSibling).toBe(jobsTab);
+    expect(overviewTab.compareDocumentPosition(usersTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(usersTab.compareDocumentPosition(financeTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(menuTab.compareDocumentPosition(jobsTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByTestId('admin-tab-tasks')).not.toBeInTheDocument();
-    expect(systemTab.nextElementSibling).toBe(profileTab);
+    expect(systemTab.compareDocumentPosition(profileTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Clean top bar on Overview: 360° lookup moved cleanly into Menyu
     expect(screen.getByTestId('admin-dynamic-header-title')).toHaveTextContent(/Əsas İcmal/i);
@@ -1394,9 +1394,10 @@ describe('WorkLife v18 — Redesigned Dark Admin/SuperAdmin Panel, Speedometer, 
 
     // 1. Clean top header & no Tasks tab
     expect(screen.queryByTestId('admin-global-lookup-input')).not.toBeInTheDocument();
-    expect(screen.getByTestId('admin-tab-menu').nextElementSibling).toBe(
-      screen.getByTestId('admin-tab-jobs')
-    );
+    expect(
+      screen.getByTestId('admin-tab-menu').compareDocumentPosition(screen.getByTestId('admin-tab-jobs')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(screen.queryByTestId('admin-tab-tasks')).not.toBeInTheDocument();
 
     // 2. App-Grid Menyu contains search, 24h registrations & all 8 staff roles

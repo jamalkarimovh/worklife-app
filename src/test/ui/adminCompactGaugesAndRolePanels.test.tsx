@@ -84,9 +84,20 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
       expect(deck).toBeInTheDocument();
       expect(deck).toHaveTextContent('Bakı elektrik təmiri');
 
-      // 3. Modern compact topology card
+      // 3. Modern blueprint topology card positioned directly below live_metrics and above command deck
+      const liveMetrics = screen.getByTestId('admin-live-metrics-grid');
       const topo = screen.getByTestId('admin-live-topology-card');
       expect(topo).toHaveTextContent(/Canlı Sistem Topologiyası/i);
+      expect(topo).toHaveTextContent('Gateway Throughput');
+      expect(topo).toHaveTextContent('Xəta / 5xx Dərəcəsi');
+      expect(topo).toHaveTextContent('Uptime & Yük');
+      expect(liveMetrics.compareDocumentPosition(topo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(topo.compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      // 3b. Non-obstructive white ? icons on sidebar tabs, role panels, and overview sections
+      expect(screen.getByTestId('admin-help-tab_overview')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-panel_director')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-topology_section')).toBeInTheDocument();
 
       // 4. Left sidebar renders staff panels sequentially BEFORE Sistem group
       const staffGroup = screen.getByTestId('admin-sidebar-group-staff-panels');
@@ -116,13 +127,31 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
       expect(screen.getByTestId('admin-inspector-modal')).toBeInTheDocument();
       fireEvent.click(screen.getByTestId('admin-inspector-close-btn'));
 
-      // 6. Panel switching works smoothly
+      // 6. All 8 role panels + researched Pro Helpers work smoothly
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-director'));
-      expect(screen.getByTestId('admin-inline-staff-panel')).toBeInTheDocument();
-      expect(screen.getByTestId('staff-role-portal')).toHaveAttribute('data-staff-role', 'director');
+      expect(screen.getByTestId('pro-helper-director')).toHaveTextContent(/Match Rate/i);
+
+      fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-finance_accounting'));
+      expect(screen.getByTestId('pro-helper-finance')).toHaveTextContent(/2026 AR Vergi/i);
+      fireEvent.change(screen.getByTestId('finance-voen-input'), { target: { value: '1400123452' } });
+      expect(screen.getByTestId('pro-helper-finance')).toHaveTextContent('Fərdi sahibkar');
+
+      fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-partner_kyc'));
+      expect(screen.getByTestId('pro-helper-kyc')).toHaveTextContent(/Risk Təsnifatı/i);
+
+      fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-moderation_safety'));
+      expect(screen.getByTestId('pro-helper-moderation')).toHaveTextContent(/Trust Score/i);
+
+      fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-dispute_legal'));
+      expect(screen.getByTestId('pro-helper-disputes')).toHaveTextContent(/Sübut Paketi/i);
+
+      fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-hr_manager'));
+      expect(screen.getByTestId('pro-helper-hr')).toHaveTextContent(/Növbə Planlaması/i);
 
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-operator_dispatch_tech'));
       expect(screen.getByTestId('admin-staff-panel-overlay')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-back_to_admin')).toBeInTheDocument();
+      expect(screen.getByTestId('operator-sla-badge')).toBeInTheDocument();
       fireEvent.click(screen.getByTestId('admin-staff-panel-back-btn'));
       expect(screen.queryByTestId('admin-staff-panel-overlay')).not.toBeInTheDocument();
     }

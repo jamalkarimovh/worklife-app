@@ -22,6 +22,7 @@ import {
 } from '../../services/worklifeStore.ts';
 import type { PublicUserDirectoryEntry } from '../auth/AuthContext.tsx';
 import { formatJobStatusAz, formatOrderStatusAz } from './adminLabels.ts';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 
 export const ORDERED_STAFF_PANEL_ITEMS: Array<{
   roleId: StaffRoleId;
@@ -166,10 +167,11 @@ export function AdminOverviewLiveCommandDeck({
   return (
     <div
       data-testid="admin-overview-live-command-deck"
-      className="space-y-2.5"
+      className="relative space-y-2.5 pt-1"
     >
+      <AdminCornerHelp k="command_deck_section" className="top-0 left-0.5" />
       {/* 1. 4-Portal & Live Operational Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5 pl-3">
         {summaryTiles.map((tile) => {
           const Icon = tile.icon;
           return (

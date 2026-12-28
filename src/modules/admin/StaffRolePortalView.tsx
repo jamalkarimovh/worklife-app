@@ -28,8 +28,16 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { readAuditEvents } from '../../core/security.ts';
+import { readAuditEvents, verifyAuditChain } from '../../core/security.ts';
 import { getLiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
+import {
+  DirectorExecutiveProHelper,
+  DisputeEvidenceProHelper,
+  FinanceAccountingProHelper,
+  HrWorkforceProHelper,
+  ModerationTrustProHelper,
+  PartnerKycProHelper,
+} from './StaffRoleProHelpers.tsx';
 import {
   adminApplyUserSanction,
   adminDeleteJobListing,
@@ -983,6 +991,14 @@ function StandardStaffRolePortalView({
                 <AdminInfoHelpButton size="xs" content={STAFF_MODULE_HELP_META.kyc} />
               </div>
 
+              <PartnerKycProHelper
+                users={users}
+                companies={companies}
+                stores={stores}
+                kycMap={kycMap}
+                sanctions={sanctions}
+              />
+
               <div className="flex flex-wrap gap-1.5">
                 {(['all', 'pending', 'approved', 'rejected'] as const).map((f) => (
                   <button
@@ -1430,6 +1446,14 @@ function StandardStaffRolePortalView({
                 <AdminInfoHelpButton size="xs" content={STAFF_MODULE_HELP_META.finance} />
               </div>
 
+              <FinanceAccountingProHelper
+                wallet={wallet}
+                receipts={receipts}
+                orders={orders}
+                missingReceipts={missingReceipts}
+                onShowToast={onShowToast}
+              />
+
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -1545,6 +1569,14 @@ function StandardStaffRolePortalView({
                 </h2>
                 <AdminInfoHelpButton size="xs" content={STAFF_MODULE_HELP_META.moderation} />
               </div>
+
+              <ModerationTrustProHelper
+                users={users}
+                jobs={jobs}
+                reviews={reviews}
+                sanctions={sanctions}
+                kycMap={kycMap}
+              />
 
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -1687,6 +1719,15 @@ function StandardStaffRolePortalView({
                 <AdminInfoHelpButton size="xs" content={STAFF_MODULE_HELP_META.disputes} />
               </div>
 
+              <DisputeEvidenceProHelper
+                jobs={jobs}
+                orders={orders}
+                reviews={reviews}
+                receipts={receipts}
+                audits={audits}
+                onShowToast={onShowToast}
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
@@ -1802,6 +1843,8 @@ function StandardStaffRolePortalView({
                   <AdminInfoHelpButton size="xs" content={STAFF_MODULE_HELP_META.hr} />
                 </div>
               </div>
+
+              <HrWorkforceProHelper allStaff={allStaff} onShowToast={onShowToast} />
 
               <div className="space-y-2">
                 {filteredStaffHr.map((s) => {
@@ -1968,6 +2011,15 @@ function StandardStaffRolePortalView({
                   <AdminInfoHelpButton size="xs" content={STAFF_MODULE_HELP_META.executive} />
                 </div>
               </div>
+
+              <DirectorExecutiveProHelper
+                users={users}
+                jobs={jobs}
+                stores={stores}
+                allStaff={allStaff}
+                unresolvedErrorsCount={unresolvedErrors.length}
+                auditChainValid={verifyAuditChain(readAuditEvents()).valid}
+              />
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
                 <div className="p-2.5 rounded-xl bg-[#0E1729] border border-[#10B981]/60">

@@ -139,6 +139,7 @@ import {
   formatPortalLabelAz,
 } from './adminLabels.ts';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 import { OPERATOR_HELP_CATALOG, type OperatorHelpKey } from './operatorHelpCatalog.ts';
 import { OperatorCommandHubView, type CommandHubTab } from './OperatorCommandHubView.tsx';
 import { OperatorLiveLeafletMap } from './OperatorLiveLeafletMap.tsx';
@@ -2110,6 +2111,22 @@ export function OperatorDispatchPortalView({
                 <OpHelp k="btn_sos_trigger" className="top-0.5 left-1.5" />
               </div>
             )}
+
+            <div className="relative shrink-0">
+              <span
+                data-testid="operator-sla-badge"
+                className={`h-8 pl-4 pr-2.5 rounded-full border text-[10px] font-extrabold inline-flex items-center gap-1 tabular-nums ${
+                  urgentTotalCount >= 5
+                    ? 'bg-[#2A1519] border-[#EF4444]/70 text-[#FCA5A5]'
+                    : urgentTotalCount >= 2
+                      ? 'bg-[#2A200E] border-[#F59E0B]/70 text-[#FCD34D]'
+                      : 'bg-[#0B2E26] border-[#10B981]/70 text-[#34D399]'
+                }`}
+              >
+                SLA: {urgentTotalCount >= 5 ? 'Kritik' : urgentTotalCount >= 2 ? 'Diqqət' : 'Optimal'}
+              </span>
+              <AdminCornerHelp k="pro_operator_sla" className="top-0.5 left-1" />
+            </div>
 
             <div className="relative shrink-0">
               <button

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { formatTransferRate, type LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
 import { useViewportMode } from '../../hooks/useViewportMode.ts';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 import {
   AdaptiveTelemetryVisual,
   GaugeModeSwitcherStrip,
@@ -216,8 +217,9 @@ export function AdminSpeedometerGauge({
       data-testid="admin-speedometer-gauge"
       className="rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2.5 lg:p-3 space-y-2 relative overflow-hidden"
     >
+      <AdminCornerHelp k="speedometer_section" className="top-1.5 left-1.5" />
       {/* Header Row */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 pl-4">
         <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
           <span className="w-5 h-5 rounded-md bg-[#1E293B] border border-[#FACC15] text-yellow-400 flex items-center justify-center shrink-0">
             <Zap className="w-3 h-3" />

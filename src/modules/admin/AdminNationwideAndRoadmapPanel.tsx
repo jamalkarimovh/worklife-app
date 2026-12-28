@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AZERBAIJAN_REGIONS } from '../../core/countryConfig.ts';
 import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 import type {
   CompanyEntityRecord,
   CourierCallout,
@@ -380,8 +381,9 @@ export function AdminNationwideAndRoadmapPanel({
       {/* Active Nationwide 40-City Statistics & Branched 5-Status Directory */}
       <div
         data-testid="admin-nationwide-stats"
-        className="p-3.5 rounded-2xl wl-cockpit-card border-teal-500/35 space-y-3"
+        className="relative p-3.5 pl-5 rounded-2xl wl-cockpit-card border-teal-500/35 space-y-3"
       >
+        <AdminCornerHelp k="nationwide_40_section" className="top-1.5 left-1.5" />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-teal-400 shrink-0" />

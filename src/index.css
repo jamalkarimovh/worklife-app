@@ -1232,3 +1232,8 @@
 .wl-operator-panel[data-op-density="comfortable"] [data-testid^="operator-ticket-card-"] {
   padding: 14px !important;
 }
+
+/* Reserve razor-slim 28px top strip for ← Admin return bar when Operator/Marketing opens inside Admin */
+[data-testid="admin-staff-panel-overlay"] .wl-operator-panel {
+  top: 28px !important;
+}

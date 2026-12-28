@@ -19,6 +19,7 @@ import {
   type GaugeDisplayMode,
   type MetricDetailId,
 } from './MatteSpeedometerPrimitives.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 
 interface AdminLiveMetricsGridProps {
   telemetry: LiveTelemetrySnapshot;
@@ -125,9 +126,10 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
   return (
     <div
       data-testid="admin-live-metrics-grid"
-      className="rounded-2xl bg-[#111B2E] border border-[#293A57] p-2.5 lg:p-3 space-y-2"
+      className="relative rounded-2xl bg-[#111B2E] border border-[#293A57] p-2.5 lg:p-3 space-y-2"
     >
-      <div className="flex items-center justify-between gap-2">
+      <AdminCornerHelp k="live_metrics_section" className="top-1.5 left-1.5" />
+      <div className="flex items-center justify-between gap-2 pl-4">
         <div className="flex items-center gap-1.5 min-w-0">
           <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <h3 className="font-display text-[10px] lg:text-xs font-black uppercase tracking-wider text-white truncate">

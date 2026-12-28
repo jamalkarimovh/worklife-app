@@ -811,8 +811,8 @@ export function MarketingAnalyticsPortalView({
           </div>
 
           <div className="relative flex-1 min-w-[180px] max-w-[320px]">
-            <MktHelp k="mkt_header_search" className="top-0.5 left-1.5" />
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            <MktHelp k="mkt_header_search" className="top-1/2 -translate-y-1/2 left-2" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-5.5 top-1/2 -translate-y-1/2" />
             <input
               ref={searchInputRef}
               type="text"
@@ -820,7 +820,7 @@ export function MarketingAnalyticsPortalView({
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
               placeholder="Rayon, kampaniya, reklam axtar... (Ctrl+K)"
-              className="w-full h-8 pl-9 pr-3 rounded-full bg-[#08121B] border border-[#1E3A4E] focus:border-[#14B8A6] text-[11px] text-slate-100 placeholder:text-slate-500 outline-none"
+              className="w-full h-8 pl-11 pr-3 rounded-full bg-[#08121B] border border-[#1E3A4E] focus:border-[#14B8A6] text-[11px] text-slate-100 placeholder:text-slate-500 outline-none"
             />
           </div>
 
@@ -1412,6 +1412,23 @@ export function MarketingAnalyticsPortalView({
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300">{c.body}</p>
+                        {(() => {
+                          const cKey = (c.city || '').toLowerCase();
+                          const cityUsers = users.filter((u) => {
+                            const uc = (u.cityAddress || '').toLowerCase();
+                            return cKey === 'hamısı' || uc.includes(cKey) || (cKey === 'bakı' && !uc);
+                          }).length;
+                          const cityJobs = jobs.filter((j) =>
+                            cKey === 'hamısı' ? true : (j.exactAddressNote || '').toLowerCase().includes(cKey)
+                          ).length;
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5 text-[9.5px]">
+                              <span className="px-2 py-0.5 rounded-full bg-[#0B2E26] border border-[#10B981]/50 text-[#34D399] font-bold">
+                                Çatdırılma: {cityUsers} üzv · {cityJobs} elan
+                              </span>
+                            </div>
+                          );
+                        })()}
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                           <p className="text-[9.5px] text-slate-500">
                             Hədəf: {c.targetRole} · {c.createdAtIso.slice(0, 10)}
