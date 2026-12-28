@@ -149,9 +149,20 @@ export function ProfileScreen({
 
   return (
     <div className="p-4 lg:px-6 lg:py-4 space-y-4">
-      <h1 className="font-display text-lg lg:text-2xl font-extrabold text-slate-900 dark:text-white">
-        {t('profile.heading')}
-      </h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="font-display text-lg lg:text-2xl font-extrabold text-slate-900 dark:text-white">
+          {t('profile.heading')}
+        </h1>
+        <button
+          type="button"
+          data-testid="profile-top-signout-btn"
+          onClick={signOut}
+          className="!min-h-8 h-8 px-3 rounded-xl border border-rose-300 dark:border-rose-800/80 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>{t('auth.signOut')}</span>
+        </button>
+      </div>
 
       {(account.accountType === 'admin' || account.accountType === 'super_admin') && (
         <button

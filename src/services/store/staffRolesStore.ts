@@ -537,7 +537,10 @@ function normalizeStaffAccount(raw: Partial<StaffMemberAccount>): StaffMemberAcc
     const isLegacyDefaultOperator = isDefaultOperatorRecord && rawLogin === '*operator1*';
     const isDefaultMarketingRecord =
       roleId === 'marketing_analytics' &&
-      (raw.id === 'stf_default_marketing_analytics' || !raw.id);
+      (raw.id === 'stf_default_marketing_analytics' ||
+        !raw.id ||
+        rawLogin === '*marketinq1*' ||
+        rawPwd === 'sha256$290ef2fe67e596cb578d7a75345c1eaa724a9e4e43c2bd16b3d3a9a4b003e5d0');
     const isLegacyDefaultMarketing =
       isDefaultMarketingRecord &&
       (rawLogin === '*marketinq1*' ||
@@ -587,12 +590,20 @@ function normalizeStaffAccount(raw: Partial<StaffMemberAccount>): StaffMemberAcc
 
 export function loadStaffAccounts(): StaffMemberAccount[] {
   const raw = storageGet<unknown>(STAFF_ACCOUNTS_KEY, null);
+  const seed = createSeedStaffAccounts();
   if (!Array.isArray(raw) || raw.length === 0) {
-    return createSeedStaffAccounts();
+    return seed;
   }
-  return raw
+  const normalized = raw
     .filter((x): x is Partial<StaffMemberAccount> => Boolean(x && typeof x === 'object'))
     .map(normalizeStaffAccount);
+  const existingRoles = new Set<StaffRoleId>(normalized.map((s) => s.roleId));
+  for (const s of seed) {
+    if (!existingRoles.has(s.roleId)) {
+      normalized.push(s);
+    }
+  }
+  return normalized;
 }
 
 export function saveStaffAccounts(accounts: StaffMemberAccount[]): void {
@@ -600,10 +611,24 @@ export function saveStaffAccounts(accounts: StaffMemberAccount[]): void {
   notifyStateChange();
 }
 
+const STAFF_LOGIN_ALIASES: Record<string, StaffRoleId> = {
+  '*marketinqanalitika*': 'marketing_analytics',
+  marketinganalitika: 'marketing_analytics',
+  marketinqanalitika: 'marketing_analytics',
+  '*marketinq1*': 'marketing_analytics',
+};
+
 export function findStaffAccountByLogin(login: string): StaffMemberAccount | null {
   const clean = login.trim().toLowerCase();
   if (!clean) return null;
-  return loadStaffAccounts().find((s) => s.login === clean) ?? null;
+  const accounts = loadStaffAccounts();
+  const exact = accounts.find((s) => s.login === clean);
+  if (exact) return exact;
+  const aliasRole = STAFF_LOGIN_ALIASES[clean];
+  if (aliasRole) {
+    return accounts.find((s) => s.roleId === aliasRole) ?? null;
+  }
+  return null;
 }
 
 export function upsertStaffAccount(

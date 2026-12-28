@@ -10,6 +10,7 @@ import {
   Headphones,
   KeyRound,
   Lock,
+  LogOut,
   Mail,
   MessageCircle,
   Pencil,
@@ -17,6 +18,7 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
+  Trash2,
   Upload,
   UserRound,
 } from 'lucide-react';
@@ -67,8 +69,17 @@ export function AccountScreen({
   onShowToast,
 }: AccountScreenProps) {
   const { t, locale } = useI18n();
-  const { account, contactPhone, whatsappBusinessPhone, email, maskedPhone } = useAuth();
+  const {
+    account,
+    contactPhone,
+    whatsappBusinessPhone,
+    email,
+    maskedPhone,
+    signOut,
+    deleteAccount,
+  } = useAuth();
   const [profileLaunchIntent, setProfileLaunchIntent] = useState<'default' | 'edit' | 'avatar'>('default');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const openProfileWith = (intent: 'default' | 'edit' | 'avatar') => {
     setProfileLaunchIntent(intent);
     onChangeSubView('profile');
@@ -497,6 +508,15 @@ export function AccountScreen({
                   <Pencil className="w-3.5 h-3.5" />
                   <span>Düzəliş et</span>
                 </button>
+                <button
+                  type="button"
+                  data-testid="desktop-account-signout-btn"
+                  onClick={() => void signOut()}
+                  className="!min-h-8 h-8 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 border border-rose-300 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Hesabdan Çıxış</span>
+                </button>
               </div>
             </div>
           </div>
@@ -903,6 +923,66 @@ export function AccountScreen({
           })}
         </div>
       </div>
+      {/* Direct Sign Out & Account Deletion Actions (Visible on both Mobile & Desktop) */}
+      {account && (
+        <div
+          data-testid="account-hub-session-actions"
+          className="pt-1 space-y-2.5"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              data-testid="account-hub-signout-btn"
+              onClick={() => void signOut()}
+              className="w-full min-h-11 rounded-2xl border border-rose-300 dark:border-rose-800/80 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{t('auth.signOut')}</span>
+            </button>
+
+            {!confirmDeleteOpen ? (
+              <button
+                type="button"
+                data-testid="account-hub-delete-btn"
+                onClick={() => setConfirmDeleteOpen(true)}
+                className="w-full min-h-11 rounded-2xl border border-rose-400/70 dark:border-rose-800/80 bg-white dark:bg-[#1A1016] hover:bg-rose-600 text-rose-700 dark:text-rose-400 hover:text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{t('acc.deleteAccount')}</span>
+              </button>
+            ) : (
+              <div
+                data-testid="account-hub-delete-confirm"
+                className="p-3 rounded-2xl border border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 flex flex-wrap items-center justify-between gap-2"
+              >
+                <span className="text-[11px] font-bold text-rose-900 dark:text-rose-200">
+                  Hesabınız silinsin?
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteOpen(false)}
+                    className="min-h-8 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111A2B] text-slate-800 dark:text-slate-200 text-[11px] font-bold cursor-pointer"
+                  >
+                    Ləğv et
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="account-hub-delete-confirm-btn"
+                    onClick={() => {
+                      setConfirmDeleteOpen(false);
+                      deleteAccount();
+                    }}
+                    className="min-h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer"
+                  >
+                    Bəli, sil
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

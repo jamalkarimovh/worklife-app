@@ -5,6 +5,7 @@ import {
   Building2,
   ChevronDown,
   Lock,
+  LogOut,
   MessageSquare,
   Moon,
   RefreshCw,
@@ -79,9 +80,8 @@ export function DesktopTopHeader({
   userDisplayName,
   userIdCode,
   avatarUrl,
-  onSignOut: _onSignOut,
+  onSignOut,
 }: DesktopTopHeaderProps) {
-  void _onSignOut;
   const { t, locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
@@ -512,6 +512,18 @@ export function DesktopTopHeader({
               >
                 <UserRound className="w-4 h-4 text-[#0D9488]" />
                 <span>{t('nav.account')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="desktop-header-signout-btn"
+                onClick={() => {
+                  setProfileOpen(false);
+                  onSignOut();
+                }}
+                className="w-full px-3 py-2 rounded-xl flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>{t('auth.signOut')}</span>
               </button>
             </div>
           )}

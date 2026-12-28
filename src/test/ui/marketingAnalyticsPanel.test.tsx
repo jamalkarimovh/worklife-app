@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../core/locales/i18n.tsx';
 import { AuthProvider, useAuth } from '../../modules/auth/AuthContext.tsx';
 import { StaffRolePortalView } from '../../modules/admin/StaffRolePortalView.tsx';
+import { AccountScreen } from '../../modules/menu/AccountHubScreen.tsx';
 import {
   buildMarketingAnalyticsCsv,
   createJobListing,
@@ -14,6 +15,7 @@ import {
   loadMarketOrders,
   loadMarketPromotions,
   loadStaffAccounts,
+  loadWallet,
 } from '../../services/worklifeStore.ts';
 
 function MarketingLoginHarness() {
@@ -198,5 +200,97 @@ describe('Dedicated Marketinq & Analitika Panel (*marketinganalitika* / marketin
       regionStats: [],
     });
     expect(csv).toContain('Ümumi İstifadəçilər');
+  });
+
+  it('handles trailing spaces, aliases, partial staff arrays, unknown *role* rejection, and AccountHub sign-out', async () => {
+    // Seed partial staff array missing marketing_analytics
+    localStorage.setItem(
+      'worklife_staff_accounts_v1',
+      JSON.stringify([
+        {
+          id: 'stf_default_operator_dispatch_tech',
+          roleId: 'operator_dispatch_tech',
+          fullName: 'Operator & Dispetçer',
+          login: '*operator*',
+          password: 'sha256$2aaceb8af5cb5063a078cbe3d1f40906db88d119e9ff93761029768ed97c29ec',
+          status: 'active',
+        },
+      ])
+    );
+
+    let capturedError = '';
+    function EdgeAuthHarness() {
+      const { account, signInWithCredentials } = useAuth();
+      return (
+        <div>
+          <span data-testid="edge-uid">{account?.uid || ''}</span>
+          <span data-testid="edge-role">{account?.staffRoleId || ''}</span>
+          <button
+            type="button"
+            data-testid="edge-login-alias"
+            onClick={() =>
+              void signInWithCredentials({
+                identifier: '*marketinqanalitika*',
+                password: 'marketinganalitika1 ',
+              })
+            }
+          >
+            Alias
+          </button>
+          <button
+            type="button"
+            data-testid="edge-login-unknown"
+            onClick={async () => {
+              const r = await signInWithCredentials({
+                identifier: '*unknownrole*',
+                password: 'wrong',
+              });
+              capturedError = r.error || '';
+            }}
+          >
+            Unknown
+          </button>
+          {account && (
+            <AccountScreen
+              subView="hub"
+              onChangeSubView={vi.fn()}
+              activePortal="employer"
+              wallet={loadWallet()}
+              onChangePortal={vi.fn()}
+              onShowToast={vi.fn()}
+            />
+          )}
+        </div>
+      );
+    }
+
+    render(
+      <I18nProvider>
+        <AuthProvider>
+          <EdgeAuthHarness />
+        </AuthProvider>
+      </I18nProvider>
+    );
+
+    // Unknown *role* must fail with clear error instead of logging in as individual
+    fireEvent.click(screen.getByTestId('edge-login-unknown'));
+    await waitFor(() => {
+      expect(capturedError).toContain('tapılmadı');
+    });
+    expect(screen.getByTestId('edge-uid')).toHaveTextContent('');
+
+    // Alias + trailing whitespace + auto-restored marketing_analytics account succeeds
+    fireEvent.click(screen.getByTestId('edge-login-alias'));
+    await waitFor(() => {
+      expect(screen.getByTestId('edge-role')).toHaveTextContent('marketing_analytics');
+    });
+
+    // AccountHubScreen shows BOTH hero and bottom sign-out buttons and signs out cleanly
+    expect(screen.getByTestId('desktop-account-signout-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('account-hub-signout-btn')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('account-hub-signout-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('edge-uid')).toHaveTextContent('');
+    });
   });
 });

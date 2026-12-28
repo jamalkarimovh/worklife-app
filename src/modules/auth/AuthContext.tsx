@@ -617,6 +617,7 @@ export function AuthProvider({
         !matchedSubAdmin && cleanIdentifier !== '*admin*' && cleanIdentifier !== '*superadmin*'
           ? findStaffAccountByLogin(cleanIdentifier)
           : null;
+      const cleanSecret = (password ?? '').trim();
       if (matchedSubAdmin) {
         if (matchedSubAdmin.status === 'suspended') {
           return { ok: false, error: 'Bu admin hesabı Super Admin tərəfindən dayandırılıb.' };
@@ -627,22 +628,27 @@ export function AuthProvider({
             error: `Bu admin hesabı ban edilib (${matchedSubAdmin.banDurationLabel || 'Məhdud'}): ${matchedSubAdmin.banReason || 'Super Admin qərarı'}`,
           };
         }
-        if (!verifyScopedSecret(matchedSubAdmin.login, password ?? '', matchedSubAdmin.password)) {
+        if (!verifyScopedSecret(matchedSubAdmin.login, cleanSecret, matchedSubAdmin.password)) {
           return { ok: false, error: 'İdarə heyəti loqini və ya parol yanlışdır.' };
         }
         touchSubAdminLastLogin(matchedSubAdmin.id);
       } else if (cleanIdentifier === '*admin*' || cleanIdentifier === '*superadmin*') {
-        if (!verifyScopedSecret(cleanIdentifier, password ?? '', MGMT_SECRET_DIGESTS[cleanIdentifier])) {
+        if (!verifyScopedSecret(cleanIdentifier, cleanSecret, MGMT_SECRET_DIGESTS[cleanIdentifier])) {
           return { ok: false, error: 'İdarə heyəti loqini və ya parol yanlışdır.' };
         }
       } else if (matchedStaff) {
         if (matchedStaff.status === 'suspended') {
           return { ok: false, error: 'Bu vəzifə hesabı İdarə Heyəti tərəfindən dayandırılıb.' };
         }
-        if (!verifyScopedSecret(matchedStaff.login, password ?? '', matchedStaff.password)) {
+        if (!verifyScopedSecret(matchedStaff.login, cleanSecret, matchedStaff.password)) {
           return { ok: false, error: 'Vəzifə loqini və ya parol yanlışdır.' };
         }
         touchStaffLastLogin(matchedStaff.id);
+      } else if (!isRegister && cleanIdentifier.startsWith('*') && cleanIdentifier.endsWith('*')) {
+        return {
+          ok: false,
+          error: 'Bu vəzifə loqini tapılmadı. Zəhmət olmasa düzgün loqini daxil edin.',
+        };
       }
 
       let matchedCred: StoredCredentialRecord | undefined;
