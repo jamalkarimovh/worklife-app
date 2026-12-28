@@ -12,3 +12,4 @@ export * from './store/receiptsStore.ts';
 export * from './store/staffRolesStore.ts';
 export * from './store/operatorDeskStore.ts';
 export * from './store/operatorProOpsStore.ts';
+export * from './store/marketingAnalyticsStore.ts';

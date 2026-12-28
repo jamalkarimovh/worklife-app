@@ -77,6 +77,7 @@ import { downloadDailyAdminReportPdf, downloadReceiptAsPdf } from '../../shared/
 import { loadOnlinePresenceMap, loadRegisteredUserDirectory } from '../auth/AuthContext.tsx';
 import { formatCalloutStatusAz, formatJobStatusAz, formatPortalLabelAz } from './adminLabels.ts';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { MarketingAnalyticsPortalView } from './MarketingAnalyticsPortalView.tsx';
 import { OperatorDispatchPortalView } from './OperatorDispatchPortalView.tsx';
 import {
   ADMIN_ACTION_HELP_META,
@@ -134,6 +135,18 @@ export function StaffRolePortalView({
   if (staffAccount.roleId === 'operator_dispatch_tech') {
     return (
       <OperatorDispatchPortalView
+        staffAccount={staffAccount}
+        isPreviewMode={isPreviewMode}
+        onExitPreview={onExitPreview}
+        onClose={onClose}
+        onSignOut={onSignOut}
+        onShowToast={onShowToast}
+      />
+    );
+  }
+  if (staffAccount.roleId === 'marketing_analytics') {
+    return (
+      <MarketingAnalyticsPortalView
         staffAccount={staffAccount}
         isPreviewMode={isPreviewMode}
         onExitPreview={onExitPreview}

@@ -280,8 +280,8 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     mergedFrom: 'Marketinq & Bildiriş Meneceri + Analitik & Hesabat Mütəxəssisi',
     summary:
       'Şəhər/peşə statistikasını analiz edir, hədəfli kampaniya bildirişləri göndərir və PDF analitik hesabatlar ixrac edir.',
-    defaultLogin: '*marketinq1*',
-    defaultPasswordHash: 'sha256$290ef2fe67e596cb578d7a75345c1eaa724a9e4e43c2bd16b3d3a9a4b003e5d0',
+    defaultLogin: '*marketinganalitika*',
+    defaultPasswordHash: 'sha256$aae4c9c2670e70a49764c115e87e1f3d703fb02f815c25cbc272f5e04505990e',
     defaultFullName: 'Marketinq & Analitika Meneceri',
     defaultShift: '10:00–19:00',
     defaultPerms: [
@@ -535,13 +535,27 @@ function normalizeStaffAccount(raw: Partial<StaffMemberAccount>): StaffMemberAcc
       roleId === 'operator_dispatch_tech' &&
       (raw.id === 'stf_default_operator_dispatch_tech' || !raw.id);
     const isLegacyDefaultOperator = isDefaultOperatorRecord && rawLogin === '*operator1*';
-    const normalizedLogin = isLegacyDefaultOperator ? '*operator*' : rawLogin;
+    const isDefaultMarketingRecord =
+      roleId === 'marketing_analytics' &&
+      (raw.id === 'stf_default_marketing_analytics' || !raw.id);
+    const isLegacyDefaultMarketing =
+      isDefaultMarketingRecord &&
+      (rawLogin === '*marketinq1*' ||
+        rawPwd === 'sha256$290ef2fe67e596cb578d7a75345c1eaa724a9e4e43c2bd16b3d3a9a4b003e5d0' ||
+        !isHashedSecret(rawPwd));
+    const normalizedLogin = isLegacyDefaultOperator
+      ? '*operator*'
+      : isLegacyDefaultMarketing
+        ? '*marketinganalitika*'
+        : rawLogin;
     const shouldUpgradeDefaultOpPwd =
       isDefaultOperatorRecord &&
       (isLegacyDefaultOperator || !isHashedSecret(rawPwd) || LEGACY_OP_HASHES.has(rawPwd));
     const upgradedPwd = shouldUpgradeDefaultOpPwd
       ? STAFF_ROLE_TEMPLATES.operator_dispatch_tech.defaultPasswordHash
-      : rawPwd;
+      : isLegacyDefaultMarketing
+        ? STAFF_ROLE_TEMPLATES.marketing_analytics.defaultPasswordHash
+        : rawPwd;
     const rawFullName = sanitizeText(raw.fullName || STAFF_ROLE_TEMPLATES[roleId].defaultFullName, 80);
     const resolvedFullName =
       rawFullName in LEGACY_DEMO_STAFF_NAMES

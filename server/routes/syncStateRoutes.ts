@@ -77,6 +77,8 @@ export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_operator_sos_v1',
   'worklife_operator_broadcasts_v1',
   'worklife_operator_callbacks_v1',
+  'worklife_marketing_goals_v1',
+  'worklife_marketing_prefs_v1',
   'worklife_staff_accounts_v1',
   'worklife_system_errors_v1',
   'worklife_audit_ledger_v3',
