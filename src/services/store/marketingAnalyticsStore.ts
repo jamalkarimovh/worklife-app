@@ -113,16 +113,45 @@ export function deleteMarketingGoal(id: string, actorUid: string): MarketingGrow
 // 2. MARKETING PANEL PREFERENCES & 4 THEMES
 // =========================================================================
 
+export type MarketingPeriodId = 'all' | 'today' | '7d' | '30d';
+
+export function isWithinMarketingPeriod(
+  iso: string | undefined,
+  period: MarketingPeriodId
+): boolean {
+  if (period === 'all') return true;
+  if (!iso) return false;
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return false;
+  const now = new Date();
+  if (period === 'today') {
+    const d = new Date(ts);
+    return (
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate()
+    );
+  }
+  const days = period === '7d' ? 7 : 30;
+  return now.getTime() - ts <= days * 24 * 60 * 60 * 1000;
+}
+
 export interface MarketingPanelPrefs {
   themeId: OperatorThemeId;
   defaultCity: string;
   autoSync: boolean;
+  density: 'comfortable' | 'compact';
+  campaignAlerts: boolean;
+  weeklyReportReminder: boolean;
 }
 
 export const DEFAULT_MARKETING_PREFS: MarketingPanelPrefs = {
   themeId: 'deep-teal',
   defaultCity: 'Bakı',
   autoSync: true,
+  density: 'comfortable',
+  campaignAlerts: true,
+  weeklyReportReminder: true,
 };
 
 const VALID_MKT_THEMES = new Set<OperatorThemeId>([
@@ -145,6 +174,10 @@ export function loadMarketingPrefs(): MarketingPanelPrefs {
         ? sanitizeText(raw.defaultCity, 60)
         : DEFAULT_MARKETING_PREFS.defaultCity,
     autoSync: typeof raw.autoSync === 'boolean' ? raw.autoSync : true,
+    density: raw.density === 'compact' ? 'compact' : 'comfortable',
+    campaignAlerts: typeof raw.campaignAlerts === 'boolean' ? raw.campaignAlerts : true,
+    weeklyReportReminder:
+      typeof raw.weeklyReportReminder === 'boolean' ? raw.weeklyReportReminder : true,
   };
 }
 
@@ -159,6 +192,10 @@ export function saveMarketingPrefs(partial: Partial<MarketingPanelPrefs>): Marke
       typeof partial.defaultCity === 'string'
         ? sanitizeText(partial.defaultCity, 60) || cur.defaultCity
         : cur.defaultCity,
+    density:
+      partial.density === 'compact' || partial.density === 'comfortable'
+        ? partial.density
+        : cur.density,
   };
   storageSet(MARKETING_PREFS_KEY, next);
   notifyStateChange();
@@ -173,8 +210,18 @@ export function resetMarketingPrefs(): MarketingPanelPrefs {
 }
 
 // =========================================================================
-// 3. REAL-DATA ANALYTICS ENGINES (FUNNEL, 40 REGIONS, PROFESSIONS, CSV)
+// 3. REAL-DATA ANALYTICS ENGINES (FUNNEL, 40 REGIONS, PROFESSIONS, CHURN, ROI, CSV)
 // =========================================================================
+
+const KARABAKH_REGION_IDS = new Set([
+  'shusha',
+  'khankandi',
+  'aghdam',
+  'fuzuli',
+  'zangilan',
+  'lachin',
+  'kalbajar',
+]);
 
 export interface FunnelStageMetric {
   id: string;
@@ -216,8 +263,10 @@ export interface RegionalBalanceMetric {
   regionNameAz: string;
   demandJobs: number;
   supplyWorkers: number;
+  courierCount: number;
   marketCount: number;
   gapScore: number;
+  isKarabakh: boolean;
   status: 'shortage' | 'balanced' | 'growing';
 }
 
@@ -242,6 +291,13 @@ export function computeRegionalDemandSupply(params: {
       return city.includes(key) || (region.id === 'baku' && !city);
     }).length;
 
+    const courierCount = params.users.filter((u) => {
+      const portals = u.ownedPortals ?? (u.activePortal ? [u.activePortal] : []);
+      if (!portals.includes('delivery')) return false;
+      const city = (u.cityAddress || '').toLowerCase();
+      return city.includes(key) || (region.id === 'baku' && !city);
+    }).length;
+
     const marketCount = params.stores.filter((s) => {
       const addr = (s.address || '').toLowerCase();
       if (addr.includes(key)) return true;
@@ -253,7 +309,7 @@ export function computeRegionalDemandSupply(params: {
     const status: RegionalBalanceMetric['status'] =
       demandJobs > supplyWorkers && demandJobs > 0
         ? 'shortage'
-        : supplyWorkers > 0 || marketCount > 0
+        : supplyWorkers > 0 || marketCount > 0 || courierCount > 0
           ? 'balanced'
           : 'growing';
 
@@ -262,11 +318,144 @@ export function computeRegionalDemandSupply(params: {
       regionNameAz: region.nameAz,
       demandJobs,
       supplyWorkers,
+      courierCount,
       marketCount,
       gapScore,
+      isKarabakh: KARABAKH_REGION_IDS.has(region.id),
       status,
     };
   });
+}
+
+export interface ChurnDropoffSummary {
+  openUnassignedJobs: number;
+  cancelledJobs: number;
+  rejectedOrders: number;
+  totalEvents: number;
+  dropoffRatePct: number;
+}
+
+export function computeChurnAndDropoffMetrics(params: {
+  jobs: JobListing[];
+  orders: MaterialOrder[];
+}): ChurnDropoffSummary {
+  const openUnassignedJobs = params.jobs.filter(
+    (j) => j.status === 'open' && !j.selectedWorkerId
+  ).length;
+  const cancelledJobs = params.jobs.filter((j) => j.status === 'cancelled').length;
+  const rejectedOrders = params.orders.filter((o) => o.status === 'rejected').length;
+  const totalEvents = params.jobs.length + params.orders.length;
+  const dropoffCount = cancelledJobs + rejectedOrders;
+  const dropoffRatePct =
+    totalEvents > 0 ? Math.min(100, Math.round((dropoffCount / totalEvents) * 100)) : 0;
+
+  return {
+    openUnassignedJobs,
+    cancelledJobs,
+    rejectedOrders,
+    totalEvents,
+    dropoffRatePct,
+  };
+}
+
+export interface RatingFeedbackSummary {
+  totalReviews: number;
+  avgRating: number;
+  fiveStarSharePct: number;
+  suggestionsCount: number;
+}
+
+export function computeRatingAndFeedbackSummary(params: {
+  reviews: Array<{ stars: number }>;
+  suggestions: Array<{ id: string }>;
+}): RatingFeedbackSummary {
+  const totalReviews = params.reviews.length;
+  const avgRating =
+    totalReviews > 0
+      ? Number(
+          (params.reviews.reduce((sum, r) => sum + (Number(r.stars) || 0), 0) / totalReviews).toFixed(1)
+        )
+      : 0;
+  const fiveStarCount = params.reviews.filter((r) => Number(r.stars) >= 5).length;
+  const fiveStarSharePct =
+    totalReviews > 0 ? Math.round((fiveStarCount / totalReviews) * 100) : 0;
+  return {
+    totalReviews,
+    avgRating,
+    fiveStarSharePct,
+    suggestionsCount: params.suggestions.length,
+  };
+}
+
+export interface StoreMarketingPerf {
+  storeId: string;
+  storeName: string;
+  activePromos: number;
+  totalPromos: number;
+  totalOrders: number;
+  deliveredOrders: number;
+  rejectedOrders: number;
+  completionPct: number;
+}
+
+export function computeStoreMarketingPerformance(params: {
+  stores: MarketStoreItem[];
+  promos: MarketPromotion[];
+  orders: MaterialOrder[];
+}): StoreMarketingPerf[] {
+  return params.stores
+    .map((store) => {
+      const storePromos = params.promos.filter((p) => p.storeId === store.id);
+      const storeOrders = params.orders.filter((o) => o.storeId === store.id);
+      const deliveredOrders = storeOrders.filter((o) => o.status === 'delivered').length;
+      const rejectedOrders = storeOrders.filter((o) => o.status === 'rejected').length;
+      const completionPct =
+        storeOrders.length > 0 ? Math.round((deliveredOrders / storeOrders.length) * 100) : 0;
+      return {
+        storeId: store.id,
+        storeName: store.name,
+        activePromos: storePromos.filter((p) => p.active).length,
+        totalPromos: storePromos.length,
+        totalOrders: storeOrders.length,
+        deliveredOrders,
+        rejectedOrders,
+        completionPct,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.activePromos - a.activePromos ||
+        b.totalOrders - a.totalOrders ||
+        a.storeName.localeCompare(b.storeName)
+    );
+}
+
+export function computeLiveGoalCount(
+  goal: MarketingGrowthGoal,
+  params: {
+    users: Array<{ uid: string; cityAddress?: string; activePortal?: string; ownedPortals?: string[] }>;
+    stores: MarketStoreItem[];
+  }
+): number {
+  const key = goal.regionNameAz.trim().toLowerCase();
+  const region = AZERBAIJAN_REGIONS.find((r) => r.nameAz.toLowerCase() === key);
+  if (goal.portal === 'market') {
+    const storeCount = params.stores.filter((s) => {
+      const addr = (s.address || '').toLowerCase();
+      if (addr.includes(key)) return true;
+      if (region) {
+        return Math.hypot(s.coords.lat - region.coords.lat, s.coords.lng - region.coords.lng) < 0.25;
+      }
+      return false;
+    }).length;
+    return storeCount;
+  }
+  return params.users.filter((u) => {
+    const portals = u.ownedPortals ?? (u.activePortal ? [u.activePortal] : []);
+    if (!portals.includes(goal.portal)) return false;
+    const city = (u.cityAddress || '').toLowerCase();
+    return city.includes(key) || (region?.id === 'baku' && !city);
+  }).length;
 }
 
 export interface ProfessionDemandMetric {
@@ -364,18 +553,36 @@ export function buildMarketingAnalyticsCsv(params: {
   campaigns: MarketingCampaignRecord[];
   promos: MarketPromotion[];
   regionStats: RegionalBalanceMetric[];
+  periodLabel?: string;
+  churn?: ChurnDropoffSummary;
+  feedback?: RatingFeedbackSummary;
 }): string {
   const lines = [
     ['Bölmə', 'Göstərici', 'Əlavə'].map(csvEsc).join(','),
+    ...(params.periodLabel
+      ? [['Seçilmiş Dövr', params.periodLabel, new Date().toISOString()].map(csvEsc).join(',')]
+      : []),
     ['Ümumi İstifadəçilər', params.usersCount, new Date().toISOString()].map(csvEsc).join(','),
     ['Aktiv & Keçmiş Elanlar', params.jobs.length, `Tamamlanmış: ${params.jobs.filter((j) => j.status === 'completed').length}`].map(csvEsc).join(','),
     ['Material Sifarişləri', params.orders.length, `Çatdırılıb: ${params.orders.filter((o) => o.status === 'delivered').length}`].map(csvEsc).join(','),
     ['Tikinti Marketləri', params.stores.length, `Aktiv reklam: ${params.promos.filter((p) => p.active).length}`].map(csvEsc).join(','),
     ['Göndərilmiş Kampaniyalar', params.campaigns.length, ''].map(csvEsc).join(','),
+    ...(params.churn
+      ? [
+          ['Ustasız Açıq Elanlar', params.churn.openUnassignedJobs, `Ləğv edilən elan: ${params.churn.cancelledJobs}`].map(csvEsc).join(','),
+          ['İmtina Market Sifarişləri', params.churn.rejectedOrders, `İtki faizi: ${params.churn.dropoffRatePct}%`].map(csvEsc).join(','),
+        ]
+      : []),
+    ...(params.feedback
+      ? [
+          ['Orta Müştəri Reytinqi', params.feedback.avgRating, `5★ payı: ${params.feedback.fiveStarSharePct}%, Rəy: ${params.feedback.totalReviews}`].map(csvEsc).join(','),
+          ['İstifadəçi Təklifləri', params.feedback.suggestionsCount, ''].map(csvEsc).join(','),
+        ]
+      : []),
     ['', '', ''].map(csvEsc).join(','),
-    ['Şəhər/Rayon', 'Tələb (Elan)', 'Təklif (Usta) / Market'].map(csvEsc).join(','),
+    ['Şəhər/Rayon', 'Tələb (Elan)', 'Təklif (Usta) / Kuryer / Market'].map(csvEsc).join(','),
     ...params.regionStats.map((r) =>
-      [r.regionNameAz, r.demandJobs, `Usta: ${r.supplyWorkers}, Market: ${r.marketCount}`].map(csvEsc).join(',')
+      [r.regionNameAz, r.demandJobs, `Usta: ${r.supplyWorkers}, Kuryer: ${r.courierCount ?? 0}, Market: ${r.marketCount}`].map(csvEsc).join(',')
     ),
   ];
   return `\uFEFF${lines.join('\r\n')}`;

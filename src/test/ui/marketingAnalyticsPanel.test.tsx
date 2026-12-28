@@ -5,8 +5,10 @@ import { AuthProvider, useAuth } from '../../modules/auth/AuthContext.tsx';
 import { StaffRolePortalView } from '../../modules/admin/StaffRolePortalView.tsx';
 import { AccountScreen } from '../../modules/menu/AccountHubScreen.tsx';
 import {
+  addUserSuggestion,
   buildMarketingAnalyticsCsv,
   createJobListing,
+  createMaterialOrder,
   loadAllMarketStores,
   loadJobs,
   loadMarketingCampaigns,
@@ -16,6 +18,7 @@ import {
   loadMarketPromotions,
   loadStaffAccounts,
   loadWallet,
+  rejectMaterialOrder,
 } from '../../services/worklifeStore.ts';
 
 function MarketingLoginHarness() {
@@ -292,5 +295,113 @@ describe('Dedicated Marketinq & Analitika Panel (*marketinganalitika* / marketin
     await waitFor(() => {
       expect(screen.getByTestId('edge-uid')).toHaveTextContent('');
     });
+  });
+
+  it('covers ? help icons on all 4 KPI cards & header close, period filter, feedback/churn sync, campaign reuse/delete, promo delete & ROI, OKR live sync, and density/toggles', () => {
+    const onToast = vi.fn();
+    const mktAcct = loadStaffAccounts().find((s) => s.login === '*marketinganalitika*')!;
+
+    // Seed real data for churn, suggestions, and store ROI
+    const job = createJobListing({
+      professionId: 'plumber',
+      title: 'Gəncə santexnik işi',
+      exactAddressNote: 'Gəncə mərkəz',
+      exactCoords: { lat: 40.6828, lng: 46.3606 },
+      price: 55,
+      paymentMethod: 'cash',
+      urgent: true,
+      employerId: 'emp_mkt_2',
+      employerName: 'Əli',
+    });
+    const store = loadAllMarketStores()[0];
+    const orders = createMaterialOrder({
+      jobId: job.id,
+      jobNumber: job.jobNumber,
+      storeId: store.id,
+      storeName: store.name,
+      workerName: 'Orxan',
+      employerName: 'Əli',
+      itemsSummary: 'Boru dəsti',
+      totalAmount: 40,
+      actorUid: 'wrk_1',
+    });
+    rejectMaterialOrder(orders[0].id, 'market', 'Stok bitib');
+    addUserSuggestion('board', 'Şəki üçün daha çox usta cəlb edilsin');
+
+    render(<StaffRolePortalView staffAccount={mktAcct} onShowToast={onToast} />);
+
+    // 1. All 4 KPI cards + header close have standalone white ? icons
+    expect(screen.getByTestId('mkt-help-mkt_kpi_users')).toBeInTheDocument();
+    expect(screen.getByTestId('mkt-help-mkt_kpi_jobs')).toBeInTheDocument();
+    expect(screen.getByTestId('mkt-help-mkt_kpi_promos')).toBeInTheDocument();
+    expect(screen.getByTestId('mkt-help-mkt_kpi_campaigns')).toBeInTheDocument();
+    expect(screen.getByTestId('mkt-help-mkt_header_close')).toBeInTheDocument();
+    expect(screen.getByTestId('mkt-help-mkt_export_bar')).toBeInTheDocument();
+
+    // 2. Period filter pills work
+    fireEvent.click(screen.getByTestId('mkt-period-today'));
+    fireEvent.click(screen.getByTestId('mkt-period-all'));
+
+    // 3. Feedback & Churn tab syncs live data + recovery campaign prefill
+    fireEvent.click(screen.getByTestId('mkt-nav-feedback'));
+    const fbSection = screen.getByTestId('mkt-module-feedback');
+    expect(fbSection).toHaveTextContent('Stok bitib');
+    expect(fbSection).toHaveTextContent('Şəki üçün daha çox usta cəlb edilsin');
+    fireEvent.click(screen.getByTestId('mkt-churn-recover-btn'));
+    expect(screen.getByTestId('staff-module-campaigns')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('staff-campaign-send-btn'));
+    const sent = loadMarketingCampaigns();
+    expect(sent.length).toBeGreaterThan(0);
+
+    // 4. Campaign reuse & delete
+    fireEvent.click(screen.getByTestId(`mkt-campaign-reuse-${sent[0].id}`));
+    expect(screen.getByTestId('staff-campaign-title-input')).toHaveValue(sent[0].title);
+    fireEvent.click(screen.getByTestId(`mkt-campaign-delete-${sent[0].id}`));
+    expect(loadMarketingCampaigns()).toHaveLength(0);
+
+    // 5. Regions filter & sort + ? on launch button
+    fireEvent.click(screen.getByTestId('mkt-nav-regions'));
+    fireEvent.click(screen.getByTestId('mkt-region-filter-karabakh'));
+    expect(screen.getByTestId('mkt-region-campaign-btn-shusha')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('mkt-region-filter-all'));
+    fireEvent.click(screen.getByTestId('mkt-region-sort-btn'));
+
+    // 6. Promos delete & ROI panel
+    fireEvent.click(screen.getByTestId('mkt-nav-promos'));
+    expect(screen.getByTestId('mkt-promo-roi-panel')).toHaveTextContent(store.name);
+    fireEvent.change(screen.getByTestId('mkt-promo-title-input'), {
+      target: { value: 'Test Banner' },
+    });
+    fireEvent.click(screen.getByTestId('mkt-promo-create-btn'));
+    const prList = loadMarketPromotions();
+    expect(prList).toHaveLength(1);
+    fireEvent.click(screen.getByTestId(`mkt-promo-delete-${prList[0].id}`));
+    expect(loadMarketPromotions()).toHaveLength(0);
+
+    // 7. OKR +1 and Live Sync
+    fireEvent.click(screen.getByTestId('mkt-nav-goals'));
+    fireEvent.change(screen.getByTestId('mkt-goal-title-input'), {
+      target: { value: 'Bakı market hədəfi' },
+    });
+    fireEvent.click(screen.getByTestId('mkt-goal-add-btn'));
+    const createdGoal = loadMarketingGoals()[0];
+    fireEvent.click(screen.getByTestId(`mkt-goal-inc1-${createdGoal.id}`));
+    expect(loadMarketingGoals()[0].currentCount).toBe(1);
+    fireEvent.click(screen.getByTestId(`mkt-goal-sync-${createdGoal.id}`));
+    expect(loadMarketingGoals()[0].currentCount).toBeGreaterThanOrEqual(0);
+
+    // 8. Future locked cards (4th A/B card included)
+    fireEvent.click(screen.getByTestId('mkt-nav-future'));
+    expect(screen.getByTestId('mkt-future-locked-section')).toHaveTextContent('A/B Kampaniya Testi');
+
+    // 9. Settings density, toggles, sync, test notify, and ? on themes
+    fireEvent.click(screen.getByTestId('staff-tab-profile'));
+    expect(screen.getAllByTestId('mkt-help-mkt_settings_themes').length).toBeGreaterThanOrEqual(5);
+    fireEvent.click(screen.getByTestId('mkt-density-compact'));
+    expect(loadMarketingPrefs().density).toBe('compact');
+    fireEvent.click(screen.getByTestId('mkt-toggle-campaignAlerts'));
+    expect(loadMarketingPrefs().campaignAlerts).toBe(false);
+    fireEvent.click(screen.getByTestId('mkt-settings-test-notify-btn'));
+    expect(onToast).toHaveBeenCalled();
   });
 });

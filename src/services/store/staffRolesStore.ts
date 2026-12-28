@@ -820,6 +820,19 @@ export function createMarketingCampaign(params: {
   return next;
 }
 
+export function deleteMarketingCampaign(id: string, actorUid: string): MarketingCampaignRecord[] {
+  const next = loadMarketingCampaigns().filter((c) => c.id !== id);
+  storageSet(STAFF_CAMPAIGNS_KEY, next);
+  notifyStateChange();
+  recordAuditEvent({
+    actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: id,
+    summary: `Marketinq kampaniyası silindi (${id})`,
+  });
+  return next;
+}
+
 export function loadDisputeResolutions(): DisputeResolutionRecord[] {
   const raw = storageGet<unknown>(STAFF_DISPUTES_KEY, []);
   return Array.isArray(raw) ? (raw as DisputeResolutionRecord[]) : [];

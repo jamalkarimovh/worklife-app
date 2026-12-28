@@ -7,33 +7,65 @@ export type MarketingHelpKey =
   | 'mkt_nav_campaigns'
   | 'mkt_nav_promos'
   | 'mkt_nav_goals'
+  | 'mkt_nav_feedback'
   | 'mkt_nav_future'
   | 'mkt_nav_profile'
   | 'mkt_nav_signout'
   | 'mkt_header_search'
   | 'mkt_header_refresh'
+  | 'mkt_header_close'
+  | 'mkt_period_filter'
   | 'mkt_kpi_users'
   | 'mkt_kpi_jobs'
   | 'mkt_kpi_promos'
   | 'mkt_kpi_campaigns'
-  | 'mkt_funnel'
-  | 'mkt_portals'
-  | 'mkt_professions'
+  | 'mkt_export_bar'
   | 'mkt_export_pdf'
   | 'mkt_export_csv'
   | 'mkt_export_json'
+  | 'mkt_funnel'
+  | 'mkt_funnel_recover'
+  | 'mkt_portals'
+  | 'mkt_professions'
+  | 'mkt_professions_toggle'
+  | 'mkt_professions_campaign'
   | 'mkt_regions_table'
+  | 'mkt_region_filter'
+  | 'mkt_region_sort'
   | 'mkt_region_launch'
   | 'mkt_campaign_presets'
+  | 'mkt_campaign_audience'
   | 'mkt_campaign_send'
+  | 'mkt_campaign_history'
+  | 'mkt_campaign_reuse'
+  | 'mkt_campaign_delete'
   | 'mkt_promo_create'
   | 'mkt_promo_toggle'
+  | 'mkt_promo_delete'
+  | 'mkt_promo_roi'
   | 'mkt_goal_add'
+  | 'mkt_goal_inc_one'
   | 'mkt_goal_progress'
+  | 'mkt_goal_sync'
   | 'mkt_goal_delete'
+  | 'mkt_churn_summary'
+  | 'mkt_churn_recover_btn'
+  | 'mkt_reviews_summary'
+  | 'mkt_suggestions_list'
+  | 'mkt_suggestion_campaign_btn'
   | 'mkt_future_locked'
+  | 'mkt_future_referral'
+  | 'mkt_future_ai'
+  | 'mkt_future_budget'
+  | 'mkt_future_abtest'
   | 'mkt_settings_themes'
+  | 'mkt_settings_density'
+  | 'mkt_settings_toggles'
   | 'mkt_settings_shift'
+  | 'mkt_settings_save'
+  | 'mkt_settings_sync'
+  | 'mkt_settings_test_notify'
+  | 'mkt_settings_reset'
   | 'mkt_settings_permissions';
 
 const A = '#EC4899';
@@ -276,5 +308,229 @@ export const MARKETING_HELP_CATALOG: Record<MarketingHelpKey, AdminHelpModalCont
     accentHex: A,
     whatItDoes: 'Bu hesab üçün açıq və məhdudlaşdırılmış bütün 20 sistem icazəsini şəffaf göstərir.',
     usageExample: 'Səlahiyyət dəyişikliyi yalnız Admin / Super Admin tərəfindən edilir.',
+  },
+  mkt_header_close: {
+    title: 'Paneli / Bölməni Bağla (X)',
+    badge: 'Üst Panel',
+    accentHex: A,
+    whatItDoes: 'Alt bölmədəsinizsə əsas Analitika İcmalına qaytarır; əsas bölmədəsinizsə paneli bağlayır.',
+    usageExample: 'İşiniz bitdikdə və ya əsas ekrana qayıtmaq üçün klikləyin.',
+  },
+  mkt_period_filter: {
+    title: 'Dövr Filtri',
+    badge: 'Analitika',
+    accentHex: A,
+    whatItDoes: 'Elan, sifariş, konversiya qıfı, itki faizi və peşə sıralamasını seçilmiş vaxt intervalına görə filtrləyir.',
+    usageExample: '“Bugün” və ya “7 gün” seçərək son kampaniyanın effektini yoxlayın.',
+  },
+  mkt_export_bar: {
+    title: 'Hesabat İxracı Paneli',
+    badge: 'İxrac',
+    accentHex: A,
+    whatItDoes: 'İnvestor və rəhbərlik üçün canlı baza göstəricilərini PDF, CSV və JSON formatında ixrac edir.',
+    usageExample: 'Aylıq iclasdan öncə Excel (CSV) və PDF hesabatı yükləyin.',
+  },
+  mkt_funnel_recover: {
+    title: 'İtki Üçün Kampaniya',
+    badge: 'Geri Qazanma',
+    accentHex: '#F59E0B',
+    whatItDoes: 'Ləğv edilən və ya ustasız qalan elanlar üçün hazır geri qazanma kampaniyasını doldurub Kampaniyalar bölməsini açır.',
+    usageExample: 'İtki faizi artdıqda bir kliklə istifadəçilərə aktivləşdirmə bildirişi göndərin.',
+  },
+  mkt_professions_toggle: {
+    title: 'Bütün Peşələri Göstər',
+    badge: 'Kateqoriya',
+    accentHex: A,
+    whatItDoes: 'Peşələr üzrə tələbat siyahısını Top 9 və ya bütün 18 ixtisas arasında dəyişir.',
+    usageExample: 'Bütün kateqoriyalardakı elan tələbatını tam görmək üçün açın.',
+  },
+  mkt_professions_campaign: {
+    title: 'Bu Peşə Üçün Kampaniya',
+    badge: 'Sürətli Əməliyyat',
+    accentHex: A,
+    whatItDoes: 'Seçilmiş peşə üzrə usta və ya işsahibi kampaniya mətnini avtomatik doldurur.',
+    usageExample: 'Təcili elanları çox olan peşəyə dərhal yeni ustalar cəlb edin.',
+  },
+  mkt_nav_feedback: {
+    title: 'Rəylər & İtki Analizi',
+    badge: 'Keyfiyyət',
+    accentHex: A,
+    whatItDoes: 'Ləğv olunan elanları, imtina edilən market sifarişlərini, müştəri reytinqini və istifadəçi təkliflərini canlı göstərir.',
+    usageExample: 'Şikayət və itkiləri izləyib vaxtında kampaniya ilə cavab verin.',
+  },
+  mkt_churn_summary: {
+    title: 'Ləğv & Qırılma (İtki) Analizi',
+    badge: 'İtki Analizi',
+    accentHex: '#EF4444',
+    whatItDoes: 'Ustasız gözləyən açıq elanları, ləğv edilən işləri, imtina olunan market sifarişlərini və ümumi itki faizini hesablayır.',
+    usageExample: 'Hansı mərhələdə itki çoxdursa, dərhal müdaxilə kampaniyası yaradın.',
+  },
+  mkt_churn_recover_btn: {
+    title: 'Geri Qazanma Kampaniyası Yarat',
+    badge: 'Böyümə',
+    accentHex: '#F59E0B',
+    whatItDoes: 'Açıq və ləğv olunan elanlar üçün hazır mətnli kampaniyanı Kampaniyalar ekranına göndərir.',
+    usageExample: 'Ustasız elanların bağlanması üçün ustalara sürətli çağırış göndərin.',
+  },
+  mkt_reviews_summary: {
+    title: 'Müştəri Reytinqi & Son Rəylər',
+    badge: 'Məmnuniyyət',
+    accentHex: '#10B981',
+    whatItDoes: 'Tamamlanmış işlər üzrə real ulduz ortalamasını, 5★ payını və son müştəri rəylərini göstərir.',
+    usageExample: 'Yüksək reytinqli xidmətləri reklam kampaniyalarında önə çıxarın.',
+  },
+  mkt_suggestions_list: {
+    title: 'İstifadəçi Təklifləri & Şikayətlər',
+    badge: 'Geri Bildirim',
+    accentHex: '#38BDF8',
+    whatItDoes: 'İstifadəçilərin sistem, idarə heyəti və operatora yazdığı təklifləri canlı olaraq toplayır.',
+    usageExample: 'Təkrarlanan tələbləri analiz edib məhsul və kampaniya planına daxil edin.',
+  },
+  mkt_suggestion_campaign_btn: {
+    title: 'Təklifdən Kampaniya Hazırla',
+    badge: 'Sürətli Əməliyyat',
+    accentHex: A,
+    whatItDoes: 'Seçilmiş təklifin mətnini Kampaniyalar formasına köçürərək cavab kampaniyası açmağa imkan verir.',
+    usageExample: 'Yeni xidmət sorğusuna uyğun rayon/portal üzrə elan yayın.',
+  },
+  mkt_region_filter: {
+    title: 'Regional Status Filtri',
+    badge: 'Coğrafiya',
+    accentHex: A,
+    whatItDoes: '40 şəhər/rayonu “Usta çatışmır”, “Balanslı”, “Böyümə zonası” və “Qarabağ (7)” üzrə filtrləyir.',
+    usageExample: 'Yalnız usta çatışmayan rayonları ayırıb prioritet kampaniya qurun.',
+  },
+  mkt_region_sort: {
+    title: 'Cədvəl Sıralaması',
+    badge: 'Coğrafiya',
+    accentHex: A,
+    whatItDoes: 'Regionları tələbə, çatışmazlıq fərqinə və ya əlifba sırasına (A–Z) görə sıralayır.',
+    usageExample: 'Ən böyük çatışmazlıq olan şəhəri ilk sətirdə görün.',
+  },
+  mkt_campaign_history: {
+    title: 'Göndərilmiş Kampaniyalar Arxivi',
+    badge: 'Arxiv',
+    accentHex: A,
+    whatItDoes: 'Əvvəl yayınlanmış bütün kampaniyaları, hədəf portalı, şəhəri və tarixini göstərir.',
+    usageExample: 'Uğurlu kampaniyanı təkrar yükləyin və ya köhnəsini silin.',
+  },
+  mkt_campaign_reuse: {
+    title: 'Kampaniyanı Təkrar Yüklə',
+    badge: 'Sürət',
+    accentHex: '#38BDF8',
+    whatItDoes: 'Seçilmiş kampaniyanın başlıq, şəhər, portal və mətnini yeni kampaniya formasına köçürür.',
+    usageExample: 'Mövsümi kampaniyanı cüzi dəyişikliklə yenidən göndərin.',
+  },
+  mkt_campaign_delete: {
+    title: 'Kampaniyanı Sil',
+    badge: 'Arxiv',
+    accentHex: '#EF4444',
+    whatItDoes: 'Kampaniya qeydini arxivdən silir və əməliyyatı audit jurnalında qeyd edir.',
+    usageExample: 'Səhv və ya köhnəlmiş kampaniya qeydini təmizləyin.',
+  },
+  mkt_campaign_audience: {
+    title: 'Təxmini Hədəf Auditoriyası',
+    badge: 'Dəqiqlik',
+    accentHex: '#10B981',
+    whatItDoes: 'Seçilmiş portal və şəhərə görə neçə qeydiyyatlı istifadəçinin hədəfləndiyini canlı hesablayır.',
+    usageExample: 'Kampaniyanı yayınlamadan öncə çatdırılacaq kütləni yoxlayın.',
+  },
+  mkt_promo_delete: {
+    title: 'Reklamı Sil',
+    badge: 'Nəzarət',
+    accentHex: '#EF4444',
+    whatItDoes: 'Market reklam/vitrin bannerini canlı siyahıdan tamamilə silir.',
+    usageExample: 'Bitmiş və ya yanlış əlavə olunmuş reklamı ləğv edin.',
+  },
+  mkt_promo_roi: {
+    title: 'Market Performans & Sifariş ROI',
+    badge: 'Təchizat Analizi',
+    accentHex: '#F59E0B',
+    whatItDoes: 'Hər tikinti marketinin aktiv reklam, ümumi sifariş, çatdırılan sifariş və icra faizini canlı hesablayır.',
+    usageExample: 'Tərəfdaş marketə reklamının real sifariş gətirib-gətirmədiyini göstərin.',
+  },
+  mkt_goal_inc_one: {
+    title: '+1 İrəliləyiş',
+    badge: 'OKR',
+    accentHex: '#10B981',
+    whatItDoes: 'Seçilmiş böyümə hədəfinin cari sayını 1 vahid artırır.',
+    usageExample: 'Hər yeni usta və ya market qoşulmasını dəqiq qeyd edin.',
+  },
+  mkt_goal_sync: {
+    title: 'Canlı Saydan Yenilə',
+    badge: 'Canlı Sinxron',
+    accentHex: '#38BDF8',
+    whatItDoes: 'Seçilmiş şəhər və portal üzrə real qeydiyyatlı istifadəçi və ya market sayını avtomatik hesablayıb hədəfə yazır.',
+    usageExample: 'Əl ilə saymaq əvəzinə bir kliklə real bazadan yeniləyin.',
+  },
+  mkt_future_referral: {
+    title: 'Referral Bonus (Kilidli)',
+    badge: 'Pilot Sonrası',
+    accentHex: '#10B981',
+    whatItDoes: '“Dostunu dəvət et” dəvət linkləri və bonus mexanizmi pilotdan sonra aktivləşdiriləcək.',
+    usageExample: 'Hazırda heç bir saxta bonus və ya ödəniş yaradılmır.',
+  },
+  mkt_future_ai: {
+    title: 'AI Tələb Proqnozlaşdırması (Kilidli)',
+    badge: 'Pilot Sonrası',
+    accentHex: '#A855F7',
+    whatItDoes: '40 şəhər/rayon üzrə mövsümi usta və material tələbatını AI ilə öncədən təxmin edəcək.',
+    usageExample: 'Kifayət qədər tarixi məlumat toplandıqda aktiv ediləcək.',
+  },
+  mkt_future_budget: {
+    title: 'Market Abunəlik & Büdcə (Kilidli)',
+    badge: 'Pilot Sonrası',
+    accentHex: '#F59E0B',
+    whatItDoes: 'AniPay / m10 ödəniş şlüzləri ilə ödənişli vitrin reklam paketləri və büdcə ROI modulu.',
+    usageExample: 'Pilot rejimində ödəniş axınları bilərəkdən bağlı saxlanılır.',
+  },
+  mkt_future_abtest: {
+    title: 'Çoxdilli SEO & A/B Test (Kilidli)',
+    badge: 'Pilot Sonrası',
+    accentHex: '#38BDF8',
+    whatItDoes: 'AZ/TR/RU/EN dillərində kampaniya mətnlərini müqayisəli sınaqdan keçirmək üçün gələcək modul.',
+    usageExample: 'İki fərqli başlığı test edib daha çox dönüşüm gətirəni seçmək üçün planlanıb.',
+  },
+  mkt_settings_density: {
+    title: 'Görünüş Sıxlığı',
+    badge: 'Dizayn',
+    accentHex: A,
+    whatItDoes: 'Panel kartları və boşluqları “Rahat” və ya “Yığcam” rejimə keçirir.',
+    usageExample: 'Kiçik noutbuk ekranında daha çox məlumat görmək üçün “Yığcam” seçin.',
+  },
+  mkt_settings_toggles: {
+    title: 'İş Axını & Şəhər Ayarları',
+    badge: 'Ayarlar',
+    accentHex: A,
+    whatItDoes: 'Varsayılan kampaniya şəhərini, avtomatik bulud sinxronunu, kampaniya və həftəlik hesabat xəbərdarlıqlarını idarə edir.',
+    usageExample: 'Əsas işlədiyiniz şəhəri seçin ki, yeni formalarda avtomatik gəlsin.',
+  },
+  mkt_settings_save: {
+    title: 'Növbəni Yadda Saxla',
+    badge: 'Profil',
+    accentHex: '#10B981',
+    whatItDoes: 'Daxil edilmiş növbə saatını profilinizə yazır və buludla sinxronlaşdırır.',
+    usageExample: 'Məs. “09:30–18:30” yazıb saxlayın.',
+  },
+  mkt_settings_sync: {
+    title: 'Bulud Sinxronlaşdır',
+    badge: 'Sinxron',
+    accentHex: '#38BDF8',
+    whatItDoes: 'Bütün analitik məlumatları, kampaniyaları, reklamları və OKR hədəflərini serverlə dərhal yeniləyir.',
+    usageExample: 'Başqa cihazda edilən dəyişiklikləri görmək üçün klikləyin.',
+  },
+  mkt_settings_test_notify: {
+    title: 'Test Bildirişi Göndər',
+    badge: 'Yoxlama',
+    accentHex: '#F59E0B',
+    whatItDoes: 'Ekran bildirişinin (toast) düzgün işlədiyini yoxlamaq üçün sınaq mesajı çıxarır.',
+    usageExample: 'Kampaniya xəbərdarlıqlarının göründüyünə əmin olun.',
+  },
+  mkt_settings_reset: {
+    title: 'Ayarları Sıfırla',
+    badge: 'Sıfırlama',
+    accentHex: '#F59E0B',
+    whatItDoes: 'Dizayn temasını, görünüş sıxlığını və bütün şəxsi panel ayarlarını standart vəziyyətə qaytarır.',
+    usageExample: 'Görünüşü “Dərin Dəniz” ilkin rejiminə qaytarmaq üçün basın.',
   },
 };
