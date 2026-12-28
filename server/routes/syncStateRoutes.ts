@@ -13,6 +13,15 @@ export interface SyncedKeyEntry {
   updatedAtMs: number;
 }
 
+export type ClientPlatformKind = 'pc_web' | 'android' | 'apple';
+
+export interface OnlinePlatformsSnapshot {
+  pcWeb: number;
+  android: number;
+  apple: number;
+  totalDevices: number;
+}
+
 export interface SyncStoreTelemetry {
   stateVersion: number;
   keyCount: number;
@@ -22,11 +31,35 @@ export interface SyncStoreTelemetry {
   unchangedHits: number;
   avgStoreLatencyMs: number;
   payloadBytesEstimate: number;
+  onlinePlatforms: OnlinePlatformsSnapshot;
+}
+
+export function detectPlatformFromRequest(req: Request): ClientPlatformKind {
+  const queryPlatform = typeof req.query.platform === 'string' ? req.query.platform.trim().toLowerCase() : '';
+  const headerPlatform = typeof req.headers['x-worklife-platform'] === 'string' ? req.headers['x-worklife-platform'].trim().toLowerCase() : '';
+  const explicit = queryPlatform || headerPlatform;
+  if (explicit === 'android' || explicit === 'apple' || explicit === 'pc_web') {
+    return explicit;
+  }
+  const ua = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '';
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim().toLowerCase() : '';
+  if (/android/i.test(ua) || origin === 'https://localhost') return 'android';
+  if (/iphone|ipad|ipod|macintosh|mac os x/i.test(ua) || origin === 'capacitor://localhost') return 'apple';
+  return 'pc_web';
+}
+
+function getClientKeyFromRequest(req: Request, platform: ClientPlatformKind): string {
+  const qId = typeof req.query.clientId === 'string' ? req.query.clientId.trim().slice(0, 80) : '';
+  const hId = typeof req.headers['x-worklife-client-id'] === 'string' ? req.headers['x-worklife-client-id'].trim().slice(0, 80) : '';
+  if (qId || hId) return qId || hId;
+  const ua = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'].slice(0, 48) : 'ua';
+  return `${platform}:${req.ip || 'local'}:${ua}`;
 }
 
 export interface SyncStateRouterOptions {
   persistFilePath?: string | null;
   onTelemetryReady?: (getter: () => SyncStoreTelemetry) => void;
+  onClientRegistrarReady?: (registrar: (req: Request) => OnlinePlatformsSnapshot) => void;
 }
 
 export const ALLOWED_SYNC_KEYS = new Set<string>([
@@ -532,11 +565,70 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
   let updatedAtIso = new Date().toISOString();
   const keys: Record<string, SyncedKeyEntry> = {};
   const sseClients = new Set<Response>();
+  const sseClientMeta = new Map<Response, { clientId: string; platform: ClientPlatformKind }>();
+  const activeClients = new Map<string, { platform: ClientPlatformKind; lastSeenMs: number }>();
+  const ACTIVE_CLIENT_TTL_MS = 45_000;
+  const MAX_ACTIVE_CLIENTS = 500;
   let totalReads = 0;
   let totalWrites = 0;
   let unchangedHits = 0;
   let storeLatencySumMs = 0;
   let storeOpCount = 0;
+
+  const pruneActiveClients = (nowMs: number) => {
+    for (const [cid, entry] of activeClients) {
+      if (nowMs - entry.lastSeenMs > ACTIVE_CLIENT_TTL_MS) {
+        activeClients.delete(cid);
+      }
+    }
+    while (activeClients.size > MAX_ACTIVE_CLIENTS) {
+      const oldestKey = activeClients.keys().next().value;
+      if (oldestKey === undefined) break;
+      activeClients.delete(oldestKey);
+    }
+  };
+
+  const recordActiveClient = (req: Request): { clientId: string; platform: ClientPlatformKind } => {
+    const nowMs = Date.now();
+    const platform = detectPlatformFromRequest(req);
+    const clientId = getClientKeyFromRequest(req, platform);
+    activeClients.set(clientId, { platform, lastSeenMs: nowMs });
+    pruneActiveClients(nowMs);
+    return { clientId, platform };
+  };
+
+  const getOnlinePlatformsSnapshot = (): OnlinePlatformsSnapshot => {
+    const nowMs = Date.now();
+    pruneActiveClients(nowMs);
+    const dedup = new Map<string, ClientPlatformKind>();
+    for (const [cid, entry] of activeClients) {
+      dedup.set(cid, entry.platform);
+    }
+    for (const meta of sseClientMeta.values()) {
+      dedup.set(meta.clientId, meta.platform);
+    }
+    let pcWeb = 0;
+    let android = 0;
+    let apple = 0;
+    for (const plat of dedup.values()) {
+      if (plat === 'pc_web') pcWeb += 1;
+      else if (plat === 'android') android += 1;
+      else if (plat === 'apple') apple += 1;
+    }
+    return {
+      pcWeb,
+      android,
+      apple,
+      totalDevices: pcWeb + android + apple,
+    };
+  };
+
+  if (options.onClientRegistrarReady) {
+    options.onClientRegistrarReady((req: Request) => {
+      recordActiveClient(req);
+      return getOnlinePlatformsSnapshot();
+    });
+  }
 
   const recordStoreOp = (durationMs: number) => {
     storeLatencySumMs += Math.max(0.1, durationMs);
@@ -563,6 +655,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
         avgStoreLatencyMs:
           storeOpCount > 0 ? Number((storeLatencySumMs / storeOpCount).toFixed(1)) : 4.2,
         payloadBytesEstimate,
+        onlinePlatforms: getOnlinePlatformsSnapshot(),
       };
     });
   }
@@ -613,6 +706,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
         client.write(frame);
       } catch {
         sseClients.delete(client);
+        sseClientMeta.delete(client);
       }
     }
   };
@@ -641,6 +735,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
   router.get('/', (req: Request, res: Response) => {
     const startMs = performance.now();
     totalReads += 1;
+    recordActiveClient(req);
     const sinceRaw = req.query.sinceVersion;
     const reqBootId = typeof req.query.bootId === 'string' ? req.query.bootId : '';
     const sinceVersion = typeof sinceRaw === 'string' ? Number(sinceRaw) : NaN;
@@ -684,6 +779,7 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
     }
     const startMs = performance.now();
     totalWrites += 1;
+    recordActiveClient(req);
     const incoming = req.body?.keys;
     if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
       res.status(400).json({
@@ -823,7 +919,9 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
+    const meta = recordActiveClient(req);
     sseClients.add(res);
+    sseClientMeta.set(res, meta);
     res.write(`event: ready\ndata: ${JSON.stringify({ serverBootId, version, updatedAtIso })}\n\n`);
 
     const keepAliveTimer = setInterval(() => {
@@ -832,12 +930,14 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       } catch {
         clearInterval(keepAliveTimer);
         sseClients.delete(res);
+        sseClientMeta.delete(res);
       }
     }, 25_000);
 
     req.on('close', () => {
       clearInterval(keepAliveTimer);
       sseClients.delete(res);
+      sseClientMeta.delete(res);
     });
   });
 

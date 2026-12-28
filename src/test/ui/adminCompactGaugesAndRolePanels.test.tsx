@@ -88,16 +88,38 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
       const liveMetrics = screen.getByTestId('admin-live-metrics-grid');
       const topo = screen.getByTestId('admin-live-topology-card');
       expect(topo).toHaveTextContent(/Canlı Sistem Topologiyası/i);
-      expect(topo).toHaveTextContent('Gateway Throughput');
+      expect(topo).toHaveTextContent('Gateway');
       expect(topo).toHaveTextContent('Xəta / 5xx Dərəcəsi');
       expect(topo).toHaveTextContent('Uptime & Yük');
+      expect(topo).toHaveTextContent('1 onlayn');
+      expect(topo).toHaveTextContent('Çıxış yoxdur');
       expect(liveMetrics.compareDocumentPosition(topo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(topo.compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-      // 3b. Non-obstructive white ? icons on sidebar tabs, role panels, and overview sections
+      // 3a. Clicking topology nodes & error card opens universal diagnostics modal with 3 sections
+      fireEvent.click(screen.getByTestId('topo-node-apple'));
+      const appleDiag = screen.getByTestId('admin-error-diagnostics-modal');
+      expect(appleDiag).toHaveTextContent('1. Xəta / Vəziyyət Nədir?');
+      expect(appleDiag).toHaveTextContent('2. Yaranma Səbəbi');
+      expect(appleDiag).toHaveTextContent('3. Aradan Qaldırmaq Üçün Addımlar');
+      expect(appleDiag).toHaveTextContent(/çıxışımız yoxdur/i);
+      fireEvent.click(screen.getByTestId('error-diagnostics-close-btn'));
+      expect(screen.queryByTestId('admin-error-diagnostics-modal')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('admin-topology-error-card'));
+      expect(screen.getByTestId('admin-error-diagnostics-modal')).toHaveTextContent('Xəta / 5xx Dərəcəsi');
+      fireEvent.click(screen.getByTestId('error-diagnostics-close-btn'));
+
+      // 3b. Non-obstructive white ? icons on sidebar tabs, role panels, individual gauges, and overview sections
       expect(screen.getByTestId('admin-help-tab_overview')).toBeInTheDocument();
       expect(screen.getByTestId('admin-help-panel_director')).toBeInTheDocument();
       expect(screen.getByTestId('admin-help-topology_section')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-gauge_speed')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-gauge_cpu')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-stat_system_errors')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-deck_employer')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-topo_kpi_errors')).toBeInTheDocument();
+      expect(screen.getByTestId('admin-help-region_search')).toBeInTheDocument();
 
       // 4. Left sidebar renders staff panels sequentially BEFORE Sistem group
       const staffGroup = screen.getByTestId('admin-sidebar-group-staff-panels');
@@ -133,20 +155,25 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
 
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-finance_accounting'));
       expect(screen.getByTestId('pro-helper-finance')).toHaveTextContent(/2026 AR Vergi/i);
+      expect(screen.getByTestId('finance-anomaly-list')).toBeInTheDocument();
       fireEvent.change(screen.getByTestId('finance-voen-input'), { target: { value: '1400123452' } });
       expect(screen.getByTestId('pro-helper-finance')).toHaveTextContent('Fərdi sahibkar');
 
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-partner_kyc'));
       expect(screen.getByTestId('pro-helper-kyc')).toHaveTextContent(/Risk Təsnifatı/i);
+      expect(screen.getByTestId('kyc-market-performance-list')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-moderation_safety'));
       expect(screen.getByTestId('pro-helper-moderation')).toHaveTextContent(/Trust Score/i);
 
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-dispute_legal'));
       expect(screen.getByTestId('pro-helper-disputes')).toHaveTextContent(/Sübut Paketi/i);
+      expect(screen.getByTestId('dispute-risk-queue')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-hr_manager'));
       expect(screen.getByTestId('pro-helper-hr')).toHaveTextContent(/Növbə Planlaması/i);
+      expect(screen.getByTestId('hr-reminder-send-btn')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('hr-reminder-send-btn'));
 
       fireEvent.click(screen.getByTestId('admin-sidebar-staff-panel-operator_dispatch_tech'));
       expect(screen.getByTestId('admin-staff-panel-overlay')).toBeInTheDocument();

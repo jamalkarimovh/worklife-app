@@ -19,7 +19,7 @@ import {
   type GaugeDisplayMode,
   type MetricDetailId,
 } from './MatteSpeedometerPrimitives.tsx';
-import { AdminCornerHelp } from './adminCornerHelp.tsx';
+import { AdminCornerHelp, type AdminCornerHelpKey } from './adminCornerHelp.tsx';
 
 interface AdminLiveMetricsGridProps {
   telemetry: LiveTelemetrySnapshot;
@@ -45,6 +45,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
   const cards = [
     {
       metricId: 'cpu' as MetricDetailId,
+      helpKey: 'gauge_cpu' as AdminCornerHelpKey,
       testId: 'admin-metric-cpu',
       title: 'CPU Yükü',
       fullTitle: 'CPU Yüklənməsi',
@@ -58,6 +59,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
     },
     {
       metricId: 'ram' as MetricDetailId,
+      helpKey: 'gauge_ram' as AdminCornerHelpKey,
       testId: 'admin-metric-ram',
       title: 'RAM Yaddaş',
       fullTitle: 'RAM İstifadəsi',
@@ -71,6 +73,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
     },
     {
       metricId: 'db' as MetricDetailId,
+      helpKey: 'gauge_db' as AdminCornerHelpKey,
       testId: 'admin-metric-db',
       title: 'Baza (DB)',
       fullTitle: 'Verilənlər Bazası',
@@ -84,6 +87,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
     },
     {
       metricId: 'ws' as MetricDetailId,
+      helpKey: 'gauge_ws' as AdminCornerHelpKey,
       testId: 'admin-metric-ws',
       title: 'WebSocket',
       fullTitle: 'WebSocket',
@@ -97,6 +101,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
     },
     {
       metricId: 'api' as MetricDetailId,
+      helpKey: 'gauge_api' as AdminCornerHelpKey,
       testId: 'admin-metric-api',
       title: 'API Cavab',
       fullTitle: 'API Cavab',
@@ -110,6 +115,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
     },
     {
       metricId: 'network' as MetricDetailId,
+      helpKey: 'gauge_network' as AdminCornerHelpKey,
       testId: 'admin-metric-network',
       title: 'Şəbəkə',
       fullTitle: 'Şəbəkə',
@@ -148,9 +154,10 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
           return (
             <div
               key={card.testId}
-              className="min-w-0 rounded-xl bg-[#0E1729] border p-1.5 flex flex-col justify-between gap-1 overflow-hidden"
+              className="relative min-w-0 rounded-xl bg-[#0E1729] border p-1.5 flex flex-col justify-between gap-1 overflow-hidden"
               style={{ borderColor: card.borderHex }}
             >
+              <AdminCornerHelp k={card.helpKey} className="top-1 left-1" />
               <button
                 type="button"
                 data-testid={card.testId}
@@ -158,7 +165,7 @@ export function AdminLiveMetricsGrid({ telemetry, onSelectMetric }: AdminLiveMet
                 className="!min-w-0 w-full flex-1 flex flex-col items-center justify-between gap-1 transition-transform active:scale-[0.98] cursor-pointer"
                 title={`${card.fullTitle}: ${card.valueText}`}
               >
-                <div className="w-full flex items-center justify-between gap-1">
+                <div className="w-full flex items-center justify-between gap-1 pl-3.5">
                   <span className={`text-[8.5px] font-bold truncate ${card.titleColor}`}>
                     {card.title}
                     <span className="sr-only"> {card.fullTitle}</span>

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Bell,
   Calculator,
   CheckCircle2,
   Clock,
@@ -26,6 +28,7 @@ import {
   type CompanyEntityRecord,
   type JobListing,
   type KycVerificationRecord,
+  type MarketPromotion,
   type MarketStoreItem,
   type MaterialOrder,
   type MissingReceiptDiagnostic,
@@ -38,6 +41,11 @@ import {
 } from '../../services/worklifeStore.ts';
 import type { PublicUserDirectoryEntry } from '../auth/AuthContext.tsx';
 import { AdminCornerHelp } from './adminCornerHelp.tsx';
+import {
+  buildAuditChainDiagnostic,
+  buildMissingReceiptDiagnostic,
+  type ErrorDiagnosticReport,
+} from './AdminErrorDiagnosticsModal.tsx';
 
 function downloadTextFile(filename: string, content: string, mime: string) {
   try {
@@ -65,6 +73,7 @@ export function DirectorExecutiveProHelper({
   allStaff,
   unresolvedErrorsCount,
   auditChainValid,
+  onInspectError,
 }: {
   users: PublicUserDirectoryEntry[];
   jobs: JobListing[];
@@ -72,6 +81,7 @@ export function DirectorExecutiveProHelper({
   allStaff: StaffMemberAccount[];
   unresolvedErrorsCount: number;
   auditChainValid: boolean;
+  onInspectError?: (report: ErrorDiagnosticReport) => void;
 }) {
   const matchedOrDone = jobs.filter((j) => j.status === 'assigned' || j.status === 'completed').length;
   const matchRatePct = jobs.length > 0 ? Math.round((matchedOrDone / jobs.length) * 100) : 0;
@@ -93,6 +103,23 @@ export function DirectorExecutiveProHelper({
     };
   });
 
+  const handleAuditInspect = () => {
+    if (!onInspectError) return;
+    onInspectError(
+      auditChainValid
+        ? {
+            id: 'dir_audit_ok',
+            title: 'Audit Zənciri Tam & Etibarlıdır',
+            source: 'Kriptoqrafik Audit',
+            severity: 'info',
+            whatHappened: 'Bütün audit qeydlərinin heş (hash) ardıcıllığı qüsursuz təsdiqlənib.',
+            rootCause: 'Heç bir kənar müdaxilə və ya zədələnmiş jurnal sətri aşkarlanmayıb.',
+            remediationSteps: ['Əlavə tədbir tələb olunmur.'],
+          }
+        : buildAuditChainDiagnostic()
+    );
+  };
+
   return (
     <div
       data-testid="pro-helper-director"
@@ -104,15 +131,17 @@ export function DirectorExecutiveProHelper({
           <TrendingUp className="w-4 h-4" />
           İcra Mərkəzi: Bazar Likvidliyi &amp; 8 Şöbə SLA Xülasəsi
         </p>
-        <span
-          className={`px-2 py-0.5 rounded-full text-[9.5px] font-black border ${
+        <button
+          type="button"
+          onClick={handleAuditInspect}
+          className={`!min-w-0 px-2 py-0.5 rounded-full text-[9.5px] font-black border cursor-pointer ${
             auditChainValid
               ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-300'
               : 'bg-rose-950/70 border-rose-500/60 text-rose-300'
           }`}
         >
           Audit Zənciri: {auditChainValid ? 'Tam & Etibarlı ✓' : 'Yoxlanmalıdır ⚠'}
-        </span>
+        </button>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
@@ -132,12 +161,38 @@ export function DirectorExecutiveProHelper({
             {deptRows.reduce((s, d) => s + d.handled, 0)}
           </p>
         </div>
-        <div className="p-2.5 rounded-xl bg-[#111B2E] border border-slate-700/70">
+        <button
+          type="button"
+          onClick={() =>
+            onInspectError?.({
+              id: 'dir_sys_errors',
+              title: `Açıq Sistem Xətaları (${unresolvedErrorsCount})`,
+              source: 'Direktor İcra Xülasəsi',
+              severity: unresolvedErrorsCount > 0 ? 'critical' : 'info',
+              whatHappened:
+                unresolvedErrorsCount > 0
+                  ? `Hazırda platforma üzrə ${unresolvedErrorsCount} açıq xəta/qaimə diqqət tələb edir.`
+                  : 'Hazırda açıq sistem xətası yoxdur.',
+              rootCause:
+                unresolvedErrorsCount > 0
+                  ? 'Əlaqəli şöbələrdə (Maliyyə, Texniki/Operator) bağlanmamış xəbərdarlıqlar var.'
+                  : 'Bütün şöbələr normal işləyir.',
+              remediationSteps:
+                unresolvedErrorsCount > 0
+                  ? [
+                      'Texniki & Sistem xətalarını Operator / Admin panelindən açın.',
+                      'Maliyyə qaimə çatışmazlıqlarını Maliyyə panelindən bərpa edin.',
+                    ]
+                  : ['Əlavə müdaxilə tələb olunmur.'],
+            })
+          }
+          className="text-left p-2.5 rounded-xl bg-[#111B2E] border border-slate-700/70 hover:border-rose-400/70 cursor-pointer"
+        >
           <p className="text-[10px] text-slate-400">Açıq Sistem Xətası</p>
           <p className={`text-lg font-black font-mono ${unresolvedErrorsCount > 0 ? 'text-rose-300' : 'text-emerald-300'}`}>
             {unresolvedErrorsCount}
           </p>
-        </div>
+        </button>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -153,19 +208,25 @@ export function DirectorExecutiveProHelper({
 }
 
 // =========================================================================
-// 2. FINANCE & ACCOUNTING PRO HELPER (Daily Reconciliation + 2026 azTaxEngine)
+// 2. FINANCE & ACCOUNTING PRO HELPER (Reconciliation + Anomalies + 2026 azTaxEngine)
 // =========================================================================
 export function FinanceAccountingProHelper({
   wallet,
   receipts,
   orders,
   missingReceipts,
+  canReissue = false,
+  onReissueMissing,
+  onInspectError,
   onShowToast,
 }: {
   wallet: WalletState;
   receipts: WorkLifeDocumentRecord[];
   orders: MaterialOrder[];
   missingReceipts: MissingReceiptDiagnostic[];
+  canReissue?: boolean;
+  onReissueMissing?: (m: MissingReceiptDiagnostic) => void;
+  onInspectError?: (report: ErrorDiagnosticReport) => void;
   onShowToast: (msg: string) => void;
 }) {
   const [voenInput, setVoenInput] = useState('1400123451');
@@ -190,7 +251,8 @@ export function FinanceAccountingProHelper({
     [bizAmount, bizRegime]
   );
 
-  const rejectedOrders = orders.filter((o) => o.status === 'rejected').length;
+  const rejectedOrdersList = orders.filter((o) => o.status === 'rejected');
+  const rejectedOrders = rejectedOrdersList.length;
   const matchedReceipts = receipts.length;
   const diffCount = Math.max(0, wallet.transactions.length - matchedReceipts);
 
@@ -207,21 +269,51 @@ export function FinanceAccountingProHelper({
     onShowToast('Üzləşdirmə CSV hesabatı yükləndi');
   };
 
+  const inspectMissingReceipt = (m: MissingReceiptDiagnostic) => {
+    onInspectError?.(
+      buildMissingReceiptDiagnostic(
+        m,
+        canReissue && onReissueMissing
+          ? [{ label: 'Qaiməni Bərpa Et', tone: 'amber', onClick: () => onReissueMissing(m) }]
+          : undefined
+      )
+    );
+  };
+
+  const inspectRejectedOrder = (o: MaterialOrder) => {
+    onInspectError?.({
+      id: `fin_rej_${o.id}`,
+      title: `İmtina Edilən Material Sifarişi (#${o.jobNumber})`,
+      source: 'Maliyyə & Market Sifarişləri',
+      severity: 'warning',
+      whatHappened: `${o.storeName} marketində usta ${o.workerName} tərəfindən verilmiş sifariş (${o.itemsSummary}) imtina edilib.`,
+      rootCause: o.rejectionReason || 'Market stok çatışmazlığı, qiymət uyğunsuzluğu və ya çatdırılma imtinası.',
+      remediationSteps: [
+        'Sifarişin maliyyə/qaimə təsirini yoxlayın.',
+        'Ehtiyac varsa Arbitraj panelinə yönləndirib mübahisə kimi rəsmiləşdirin.',
+        'Ustaya alternativ market seçimi üçün dəstək verin.',
+      ],
+    });
+  };
+
   return (
     <div data-testid="pro-helper-finance" className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-      {/* Reconciliation Card */}
+      {/* Reconciliation & Anomaly Recovery Card */}
       <div className="relative rounded-2xl bg-[#0E1729] border border-emerald-500/45 p-3.5 pl-5 space-y-2.5">
         <AdminCornerHelp k="pro_finance_recon" className="top-1.5 left-1.5" />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-black text-emerald-300">Gündəlik Çoxtərəfli Üzləşdirmə</p>
-          <button
-            type="button"
-            data-testid="finance-recon-csv-btn"
-            onClick={handleExportReconCsv}
-            className="!min-w-0 h-7 px-2.5 rounded-lg bg-emerald-600/25 border border-emerald-400/60 text-emerald-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Download className="w-3 h-3" /> CSV İxrac
-          </button>
+          <div className="relative">
+            <AdminCornerHelp k="pro_finance_csv" className="top-0.5 left-0.5" />
+            <button
+              type="button"
+              data-testid="finance-recon-csv-btn"
+              onClick={handleExportReconCsv}
+              className="!min-w-0 h-7 pl-4 pr-2.5 rounded-lg bg-emerald-600/25 border border-emerald-400/60 text-emerald-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="w-3 h-3" /> CSV İxrac
+            </button>
+          </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10.5px]">
           <div className="p-2 rounded-xl bg-[#111B2E]">
@@ -232,15 +324,96 @@ export function FinanceAccountingProHelper({
             <p className="text-slate-400">Çek / Qaimə</p>
             <p className="text-base font-black font-mono text-sky-300">{matchedReceipts}</p>
           </div>
-          <div className="p-2 rounded-xl bg-[#111B2E]">
+          <button
+            type="button"
+            onClick={() => {
+              if (missingReceipts[0]) inspectMissingReceipt(missingReceipts[0]);
+            }}
+            className="text-left p-2 rounded-xl bg-[#111B2E] border border-transparent hover:border-rose-400/60 cursor-pointer"
+          >
             <p className="text-slate-400">Çatışmayan</p>
             <p className="text-base font-black font-mono text-rose-300">{missingReceipts.length}</p>
-          </div>
-          <div className="p-2 rounded-xl bg-[#111B2E]">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (rejectedOrdersList[0]) inspectRejectedOrder(rejectedOrdersList[0]);
+            }}
+            className="text-left p-2 rounded-xl bg-[#111B2E] border border-transparent hover:border-amber-400/60 cursor-pointer"
+          >
             <p className="text-slate-400">İmtina Sifariş</p>
             <p className="text-base font-black font-mono text-amber-300">{rejectedOrders}</p>
-          </div>
+          </button>
         </div>
+
+        {/* Inline Anomaly & Missing Receipt Recovery Queue */}
+        <div
+          data-testid="finance-anomaly-list"
+          className="relative rounded-xl bg-[#0A1322] border border-slate-700/80 p-2.5 pl-4 space-y-1.5"
+        >
+          <AdminCornerHelp k="pro_finance_anomalies" className="top-1 left-1" />
+          <p className="text-[10px] font-black text-rose-300 inline-flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3" />
+            Anomaliya &amp; Qaimə Risk Siyahısı ({missingReceipts.length + rejectedOrders})
+          </p>
+          {missingReceipts.length === 0 && rejectedOrders === 0 ? (
+            <p className="text-[10px] text-emerald-300 font-bold">Hazırda anomaliya yoxdur ✓</p>
+          ) : (
+            <div className="space-y-1 max-h-28 overflow-y-auto wl-desktop-scroll">
+              {missingReceipts.map((m) => (
+                <div
+                  key={m.id}
+                  className="px-2 py-1 rounded-lg bg-[#2A121B] border border-rose-500/45 flex flex-wrap items-center justify-between gap-1.5 text-[10px]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => inspectMissingReceipt(m)}
+                    className="text-left text-rose-200 font-bold truncate max-w-[58%] hover:underline cursor-pointer"
+                  >
+                    ⚠ {m.title}
+                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {canReissue && onReissueMissing && (
+                      <button
+                        type="button"
+                        data-testid={`finance-anomaly-reissue-${m.id}`}
+                        onClick={() => onReissueMissing(m)}
+                        className="!min-w-0 px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[9.5px] font-black cursor-pointer"
+                      >
+                        Bərpa Et
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => inspectMissingReceipt(m)}
+                      className="!min-w-0 px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[9.5px] font-bold cursor-pointer"
+                    >
+                      Səbəb?
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {rejectedOrdersList.slice(0, 4).map((o) => (
+                <div
+                  key={o.id}
+                  className="px-2 py-1 rounded-lg bg-[#29200C] border border-amber-500/45 flex items-center justify-between gap-1.5 text-[10px]"
+                >
+                  <span className="text-amber-200 font-bold truncate">
+                    İmtina · {o.storeName} (#{o.jobNumber})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => inspectRejectedOrder(o)}
+                    className="!min-w-0 px-1.5 py-0.5 rounded bg-slate-800 text-amber-200 text-[9.5px] font-bold cursor-pointer shrink-0"
+                  >
+                    Diaqnostika
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="px-2.5 py-1.5 rounded-lg bg-[#1A160B] border border-amber-500/40 text-[10px] text-amber-200 inline-flex items-center gap-1.5 w-full">
           <Lock className="w-3 h-3 shrink-0" />
           <span>AniPay / m10 Escrow və e-Qaimə / e-Kassa inteqrasiyası — Gələcəkdə aktiv ediləcək</span>
@@ -307,7 +480,7 @@ export function FinanceAccountingProHelper({
 }
 
 // =========================================================================
-// 3. PARTNER & KYC PRO HELPER (Risk Tiers + VÖEN Validator)
+// 3. PARTNER & KYC PRO HELPER (Risk Tiers + VÖEN Validator + Per-Market Performance)
 // =========================================================================
 export function PartnerKycProHelper({
   users,
@@ -315,12 +488,16 @@ export function PartnerKycProHelper({
   stores,
   kycMap,
   sanctions,
+  orders = [],
+  marketPromos = [],
 }: {
   users: PublicUserDirectoryEntry[];
   companies: CompanyEntityRecord[];
   stores: MarketStoreItem[];
   kycMap: Record<string, KycVerificationRecord>;
   sanctions: UserSanctionRecord[];
+  orders?: MaterialOrder[];
+  marketPromos?: MarketPromotion[];
 }) {
   const [voenDraft, setVoenDraft] = useState('');
   const sanctionedUids = new Set(sanctions.filter((s) => s.active).map((s) => s.targetUid));
@@ -336,6 +513,18 @@ export function PartnerKycProHelper({
   }
 
   const voenValid = voenDraft.trim().length > 0 ? validateVoen(voenDraft) : null;
+
+  const marketPerfRows = stores.slice(0, 6).map((s) => {
+    const storeOrders = orders.filter(
+      (o) => o.storeId === s.id || o.storeName.toLowerCase() === s.name.toLowerCase()
+    );
+    const delivered = storeOrders.filter((o) => o.status === 'delivered').length;
+    const rate = storeOrders.length > 0 ? `${Math.round((delivered / storeOrders.length) * 100)}%` : '—';
+    const activeAds = marketPromos.filter(
+      (p) => p.active && (p.storeId === s.id || p.storeName.toLowerCase() === s.name.toLowerCase())
+    ).length;
+    return { id: s.id, name: s.name, activeAds, totalOrders: storeOrders.length, rate };
+  });
 
   return (
     <div
@@ -378,6 +567,39 @@ export function PartnerKycProHelper({
             </p>
           )}
         </div>
+      </div>
+
+      {/* Per-Market Performance Table */}
+      <div
+        data-testid="kyc-market-performance-list"
+        className="relative rounded-xl bg-[#0A1322] border border-slate-700/80 p-2.5 pl-4 space-y-1.5"
+      >
+        <AdminCornerHelp k="pro_kyc_markets" className="top-1 left-1" />
+        <p className="text-[10px] font-black text-amber-300 inline-flex items-center gap-1">
+          <Store className="w-3 h-3" /> Tərəfdaş Market Performansı ({stores.length})
+        </p>
+        {marketPerfRows.length === 0 ? (
+          <p className="text-[10px] text-slate-400">Hələ qeydiyyatlı market yoxdur.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+            {marketPerfRows.map((m) => (
+              <div
+                key={m.id}
+                className="px-2.5 py-1.5 rounded-lg bg-[#111B2E] border border-slate-800 text-[10px] flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-white truncate">{m.name}</p>
+                  <p className="text-[9px] text-slate-400">
+                    Reklam: {m.activeAds} · Sifariş: {m.totalOrders}
+                  </p>
+                </div>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300 font-mono font-black text-[9.5px] shrink-0">
+                  {m.rate}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -465,7 +687,7 @@ export function ModerationTrustProHelper({
 }
 
 // =========================================================================
-// 5. DISPUTE & ARBITRATION PRO HELPER (Evidence Packet Generator)
+// 5. DISPUTE & ARBITRATION PRO HELPER (Evidence Packet + 1-Click Risk Queue)
 // =========================================================================
 export function DisputeEvidenceProHelper({
   jobs,
@@ -473,6 +695,7 @@ export function DisputeEvidenceProHelper({
   reviews,
   receipts,
   audits,
+  onRouteToArbitration,
   onShowToast,
 }: {
   jobs: JobListing[];
@@ -480,6 +703,7 @@ export function DisputeEvidenceProHelper({
   reviews: WorkerReviewItem[];
   receipts: WorkLifeDocumentRecord[];
   audits: AuditLogEntry[];
+  onRouteToArbitration?: (targetId: string, summary: string) => void;
   onShowToast: (msg: string) => void;
 }) {
   const [selectedJobId, setSelectedJobId] = useState(jobs[0]?.id || '');
@@ -490,6 +714,39 @@ export function DisputeEvidenceProHelper({
   const relatedReceipts = activeJob
     ? receipts.filter((rc) => rc.jobNumber === activeJob.jobNumber)
     : [];
+
+  const riskItems: Array<{ id: string; badge: string; label: string; summary: string; targetId: string }> = [
+    ...jobs
+      .filter((j) => j.status === 'cancelled')
+      .slice(0, 3)
+      .map((j) => ({
+        id: `job_${j.id}`,
+        badge: 'Ləğv İş',
+        label: `#${j.jobNumber} · ${j.title}`,
+        summary: `Ləğv edilmiş iş #${j.jobNumber} (${j.title}) üzrə arbitraj baxışı.`,
+        targetId: `job_${j.jobNumber}`,
+      })),
+    ...orders
+      .filter((o) => o.status === 'rejected')
+      .slice(0, 3)
+      .map((o) => ({
+        id: `ord_${o.id}`,
+        badge: 'İmtina Sifariş',
+        label: `${o.storeName} · #${o.jobNumber}`,
+        summary: `İmtina edilmiş sifariş (${o.storeName} · #${o.jobNumber}): ${o.rejectionReason || 'Səbəb qeyd edilməyib'}.`,
+        targetId: `order_${o.id.slice(0, 8)}`,
+      })),
+    ...reviews
+      .filter((r) => r.stars <= 2)
+      .slice(0, 3)
+      .map((r) => ({
+        id: `rev_${r.id}`,
+        badge: `${r.stars}★ Rəy`,
+        label: `${r.employerName} → ${r.workerName}`,
+        summary: `Aşağı rəy şikayəti (${r.stars}★): ${r.comment || 'Şərh yoxdur'}.`,
+        targetId: `rev_${r.id.slice(0, 8)}`,
+      })),
+  ];
 
   const handleExportEvidence = () => {
     if (!activeJob) {
@@ -529,15 +786,19 @@ export function DisputeEvidenceProHelper({
         <p className="text-xs font-black text-purple-300 inline-flex items-center gap-1.5">
           <Scale className="w-4 h-4" /> Avtomatik Sübut Paketi (Evidence Packet)
         </p>
-        <button
-          type="button"
-          data-testid="dispute-evidence-export-btn"
-          onClick={handleExportEvidence}
-          className="!min-w-0 h-7 px-2.5 rounded-lg bg-purple-600/30 border border-purple-400/60 text-purple-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-        >
-          <FileJson className="w-3 h-3" /> Sübut Paketini Yüklə
-        </button>
+        <div className="relative">
+          <AdminCornerHelp k="pro_dispute_export" className="top-0.5 left-0.5" />
+          <button
+            type="button"
+            data-testid="dispute-evidence-export-btn"
+            onClick={handleExportEvidence}
+            className="!min-w-0 h-7 pl-4 pr-2.5 rounded-lg bg-purple-600/30 border border-purple-400/60 text-purple-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <FileJson className="w-3 h-3" /> Sübut Paketini Yüklə
+          </button>
+        </div>
       </div>
+
       {jobs.length === 0 ? (
         <p className="text-[11px] text-slate-400">Hələ sübut paketi hazırlanacaq elan yoxdur.</p>
       ) : (
@@ -577,20 +838,64 @@ export function DisputeEvidenceProHelper({
           )}
         </div>
       )}
+
+      {/* 1-Click Risk Queue -> Route directly to Arbitration Decision Form */}
+      <div
+        data-testid="dispute-risk-queue"
+        className="relative rounded-xl bg-[#0A1322] border border-slate-700/80 p-2.5 pl-4 space-y-1.5"
+      >
+        <AdminCornerHelp k="pro_dispute_queue" className="top-1 left-1" />
+        <p className="text-[10px] font-black text-orange-300">
+          Ləğv &amp; Şikayət Risk Növbəsi ({riskItems.length})
+        </p>
+        {riskItems.length === 0 ? (
+          <p className="text-[10px] text-emerald-300 font-bold">Hazırda riskli ləğv/şikayət yoxdur ✓</p>
+        ) : (
+          <div className="space-y-1 max-h-32 overflow-y-auto wl-desktop-scroll">
+            {riskItems.map((item) => (
+              <div
+                key={item.id}
+                className="px-2 py-1.5 rounded-lg bg-[#111B2E] border border-orange-500/35 flex flex-wrap items-center justify-between gap-2 text-[10px]"
+              >
+                <div className="min-w-0 flex items-center gap-1.5">
+                  <span className="px-1.5 py-0.5 rounded bg-orange-950 text-orange-300 font-bold text-[9px] shrink-0">
+                    {item.badge}
+                  </span>
+                  <span className="text-slate-100 font-bold truncate">{item.label}</span>
+                </div>
+                {onRouteToArbitration && (
+                  <button
+                    type="button"
+                    data-testid={`dispute-route-btn-${item.id}`}
+                    onClick={() => onRouteToArbitration(item.targetId, item.summary)}
+                    className="!min-w-0 px-2 py-0.5 rounded bg-purple-600/35 border border-purple-400/60 text-purple-200 text-[9.5px] font-black cursor-pointer shrink-0"
+                  >
+                    Arbitraja Ötür →
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 // =========================================================================
-// 6. HR & WORKFORCE PRO HELPER (Shift Distribution + SLA + CSV Roster)
+// 6. HR & WORKFORCE PRO HELPER (Shift Distribution + SLA + CSV + 1-Click Reminder)
 // =========================================================================
 export function HrWorkforceProHelper({
   allStaff,
+  onSendReminder,
   onShowToast,
 }: {
   allStaff: StaffMemberAccount[];
+  onSendReminder?: (targetStaffId: string | 'all') => void;
   onShowToast: (msg: string) => void;
 }) {
+  const [reminderTarget, setReminderTarget] = useState<string>('all');
+
   const shiftCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const s of allStaff) {
@@ -624,14 +929,49 @@ export function HrWorkforceProHelper({
         <p className="text-xs font-black text-teal-300 inline-flex items-center gap-1.5">
           <Users className="w-4 h-4" /> Aktiv Növbə Planlaması &amp; SLA Lideri
         </p>
-        <button
-          type="button"
-          data-testid="hr-roster-csv-btn"
-          onClick={handleExportCsv}
-          className="!min-w-0 h-7 px-2.5 rounded-lg bg-teal-600/25 border border-teal-400/60 text-teal-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-        >
-          <Download className="w-3 h-3" /> Heyət CSV
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={reminderTarget}
+            onChange={(e) => setReminderTarget(e.target.value)}
+            aria-label="Xatırlatma hədəfi"
+            className="h-7 px-2 rounded-lg bg-[#08121B] border border-slate-700 text-[10px] text-white"
+          >
+            <option value="all">Bütün heyət</option>
+            {allStaff.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.fullName}
+              </option>
+            ))}
+          </select>
+          <div className="relative">
+            <AdminCornerHelp k="pro_hr_reminder" className="top-0.5 left-0.5" />
+            <button
+              type="button"
+              data-testid="hr-reminder-send-btn"
+              onClick={() => {
+                if (onSendReminder) {
+                  onSendReminder(reminderTarget);
+                } else {
+                  onShowToast('Rəsmi HR xatırlatma bildirişi göndərildi');
+                }
+              }}
+              className="!min-w-0 h-7 pl-4 pr-2.5 rounded-lg bg-amber-600/25 border border-amber-400/60 text-amber-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Bell className="w-3 h-3" /> HR Xatırlatma Göndər
+            </button>
+          </div>
+          <div className="relative">
+            <AdminCornerHelp k="pro_hr_csv" className="top-0.5 left-0.5" />
+            <button
+              type="button"
+              data-testid="hr-roster-csv-btn"
+              onClick={handleExportCsv}
+              className="!min-w-0 h-7 pl-4 pr-2.5 rounded-lg bg-teal-600/25 border border-teal-400/60 text-teal-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="w-3 h-3" /> Heyət CSV
+            </button>
+          </div>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2 text-[10.5px]">
         {shiftCounts.map(([shift, cnt]) => (

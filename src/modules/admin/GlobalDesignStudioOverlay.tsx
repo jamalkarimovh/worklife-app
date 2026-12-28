@@ -1024,9 +1024,9 @@ export function GlobalDesignStudioOverlay({
     ? pastedForContext.find((p) => p.id === selectedPastedId) ?? null
     : null;
 
-  // Viewport geometry for floating button & Mini D-Pad (flush edge-snap when collapsed + unbounded screen drag)
-  const FAB_COLLAPSED_W = 28;
-  const FAB_EXPANDED_W = 108;
+  // Viewport geometry for floating button & Mini D-Pad (flush edge-snap when collapsed + non-overlapping bottom corner)
+  const FAB_COLLAPSED_W = 24;
+  const FAB_EXPANDED_W = 92;
   const vpW = viewport.w;
   const vpH = viewport.h;
   const isFabLeftEdge = floatingPos.x >= 0 && floatingPos.x + FAB_EXPANDED_W / 2 < vpW / 2;
@@ -1036,11 +1036,11 @@ export function GlobalDesignStudioOverlay({
       : Math.max(0, vpW - FAB_COLLAPSED_W)
     : floatingPos.x >= 0
       ? Math.max(4, Math.min(vpW - FAB_EXPANDED_W - 4, floatingPos.x))
-      : Math.max(4, vpW - FAB_EXPANDED_W - 8);
+      : Math.max(4, vpW - FAB_EXPANDED_W - 6);
   const clampedY =
     floatingPos.y >= 0
-      ? Math.max(12, Math.min(vpH - 56, floatingPos.y))
-      : Math.max(16, vpH - 122);
+      ? Math.max(12, Math.min(vpH - 40, floatingPos.y))
+      : Math.max(16, vpH - 36);
 
   const dpadW = Math.min(268, Math.max(220, vpW - 16));
   const clampedDpadX =
@@ -1964,7 +1964,7 @@ export function GlobalDesignStudioOverlay({
             onPointerDown={handleFabPointerDown}
             onTouchStart={handleFabTouchStart}
             style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
-            className="fixed z-[85] select-none touch-none"
+            className="fixed z-[85] select-none touch-none opacity-85 hover:opacity-100 transition-opacity"
           >
             {floatingPos.collapsed ? (
               <button
@@ -1999,7 +1999,7 @@ export function GlobalDesignStudioOverlay({
                 )}
               </button>
             ) : (
-              <div className="flex items-center rounded-2xl bg-[#111B2E] border-2 border-[#FACC15] overflow-hidden touch-none">
+              <div className="flex items-center rounded-xl bg-[#111B2E] border border-[#FACC15]/90 overflow-hidden touch-none shadow-lg">
                 <button
                   type="button"
                   data-testid="global-floating-design-btn"
@@ -2014,13 +2014,13 @@ export function GlobalDesignStudioOverlay({
                       handleOpenDesignMode();
                     }
                   }}
-                  className={`!min-w-0 !min-h-8 h-8 px-2.5 inline-flex items-center gap-1.5 text-[10px] font-black cursor-pointer touch-none ${
+                  className={`!min-w-0 !min-h-7 h-7 px-2 inline-flex items-center gap-1 text-[9.5px] font-black cursor-pointer touch-none ${
                     isDesignActive
                       ? 'bg-[#0E2A2F] text-emerald-300'
                       : 'bg-[#2A220B] text-yellow-300'
                   }`}
                 >
-                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <SlidersHorizontal className="w-3 h-3 shrink-0" />
                   <span>{isDesignActive ? 'Açıq' : 'Dizayn'}</span>
                 </button>
                 <button
@@ -2042,7 +2042,7 @@ export function GlobalDesignStudioOverlay({
                     setFloatingPos(next);
                     saveFloatingDesignPos(next);
                   }}
-                  className="!min-w-0 !min-h-8 w-6 h-8 bg-[#162033] border-l border-[#334155] text-slate-300 flex items-center justify-center cursor-pointer touch-none"
+                  className="!min-w-0 !min-h-7 w-5 h-7 bg-[#162033] border-l border-[#334155] text-slate-300 flex items-center justify-center cursor-pointer touch-none"
                 >
                   {clampedX < vpW / 2 ? (
                     <ChevronLeft className="w-3.5 h-3.5" />

@@ -11,8 +11,12 @@ import {
 } from 'lucide-react';
 import type { LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
 import { AdminCornerHelp } from './adminCornerHelp.tsx';
-
-type LinkHealthState = 'healthy' | 'degraded' | 'error' | 'disconnected';
+import {
+  buildTopologyNodeDiagnostic,
+  type ErrorDiagnosticReport,
+  type LinkHealthState,
+  type TopologyNodeId,
+} from './AdminErrorDiagnosticsModal.tsx';
 
 interface AdminLiveTopologyCardProps {
   telemetry: LiveTelemetrySnapshot;
@@ -22,6 +26,8 @@ interface AdminLiveTopologyCardProps {
   missingReceiptsCount?: number;
   onlinePlatformSplit?: { ios: number; android: number; web: number };
   onOpenErrors?: () => void;
+  onInspectError?: (report: ErrorDiagnosticReport) => void;
+  onTriggerSync?: () => void;
 }
 
 const STATE_COLOR: Record<LinkHealthState, string> = {
@@ -53,16 +59,32 @@ export function AdminLiveTopologyCard({
   missingReceiptsCount = 0,
   onlinePlatformSplit,
   onOpenErrors,
+  onInspectError,
+  onTriggerSync,
 }: AdminLiveTopologyCardProps) {
   const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
   const totalIssues = unresolvedErrorsCount + missingReceiptsCount;
 
+  // Real-time platform presence (zero fake percentage split)
+  const appleOnline = onlinePlatformSplit ? onlinePlatformSplit.ios : telemetry.onlinePlatforms.apple;
+  const androidOnline = onlinePlatformSplit
+    ? onlinePlatformSplit.android
+    : telemetry.onlinePlatforms.android;
+  const pcWebOnline = onlinePlatformSplit
+    ? onlinePlatformSplit.web
+    : telemetry.onlinePlatforms.pcWeb;
+  const totalOnlineDevices = pcWebOnline + androidOnline + appleOnline;
+
   // Real-time node & inter-node link health evaluation
-  const clientState: LinkHealthState = !isBrowserOnline
+  const clientBaseState: LinkHealthState = !isBrowserOnline
     ? 'disconnected'
     : telemetry.pingMs > 220
       ? 'degraded'
       : 'healthy';
+  const appleNodeState: LinkHealthState = !isBrowserOnline || appleOnline === 0 ? 'disconnected' : clientBaseState;
+  const androidNodeState: LinkHealthState = !isBrowserOnline || androidOnline === 0 ? 'disconnected' : clientBaseState;
+  const pcWebNodeState: LinkHealthState = !isBrowserOnline || pcWebOnline === 0 ? 'disconnected' : clientBaseState;
+
   const gatewayState: LinkHealthState = !isBrowserOnline
     ? 'disconnected'
     : unresolvedErrorsCount >= 3
@@ -91,7 +113,7 @@ export function AdminLiveTopologyCard({
       : 'healthy';
   const wsState: LinkHealthState = !isBrowserOnline
     ? 'disconnected'
-    : !telemetry.sseConnected && telemetry.wsActiveConnections === 0
+    : !telemetry.sseConnected && totalOnlineDevices === 0
       ? 'disconnected'
       : telemetry.pingMs > 180
         ? 'degraded'
@@ -109,8 +131,8 @@ export function AdminLiveTopologyCard({
         ? 'degraded'
         : 'healthy';
 
-  const allStates: LinkHealthState[] = [
-    clientState,
+  const coreStates: LinkHealthState[] = [
+    pcWebNodeState,
     gatewayState,
     serverState,
     dbState,
@@ -121,9 +143,9 @@ export function AdminLiveTopologyCard({
   ];
   const overallState: LinkHealthState = !isBrowserOnline
     ? 'disconnected'
-    : allStates.includes('error')
+    : coreStates.includes('error')
       ? 'error'
-      : allStates.includes('degraded')
+      : coreStates.includes('degraded')
         ? 'degraded'
         : 'healthy';
 
@@ -153,18 +175,108 @@ export function AdminLiveTopologyCard({
   const slaPct = Number(Math.max(90, 99.98 - errorRatePct * 0.4).toFixed(2));
   const loadRatio = Number(((telemetry.cpuPercent + telemetry.ramPercent) / 200).toFixed(2));
 
-  const iosOnline = onlinePlatformSplit?.ios ?? Math.floor(onlineUsersCount * 0.25);
-  const androidOnline = onlinePlatformSplit?.android ?? Math.floor(onlineUsersCount * 0.45);
-  const webOnline = onlinePlatformSplit?.web ?? Math.max(0, onlineUsersCount - iosOnline - androidOnline);
-
   const linkStrokeProps = (state: LinkHealthState) => ({
     stroke: STATE_COLOR[state],
     strokeWidth: state === 'error' ? 2.4 : 1.7,
     strokeDasharray: state === 'disconnected' ? '5 4' : state === 'error' ? '6 2' : undefined,
-    opacity: state === 'disconnected' ? 0.65 : 0.92,
+    opacity: state === 'disconnected' ? 0.55 : 0.94,
   });
 
-  const issueCount = allStates.filter((s) => s === 'error' || s === 'disconnected' || s === 'degraded').length;
+  const issueCount = [
+    gatewayState,
+    serverState,
+    dbState,
+    cacheState,
+    wsState,
+    workersState,
+    externalApiState,
+  ].filter((s) => s === 'error' || s === 'disconnected' || s === 'degraded').length;
+
+  const openNodeDiagnostic = (nodeId: TopologyNodeId, state: LinkHealthState) => {
+    const effectiveTelemetry: LiveTelemetrySnapshot = {
+      ...telemetry,
+      onlinePlatforms: {
+        pcWeb: pcWebOnline,
+        android: androidOnline,
+        apple: appleOnline,
+        totalDevices: totalOnlineDevices,
+        localPlatform: telemetry.onlinePlatforms.localPlatform,
+      },
+    };
+    const actions = [];
+    if (onOpenErrors && (totalIssues > 0 || nodeId === 'error_rate' || nodeId === 'workers' || nodeId === 'external_api' || nodeId === 'gateway')) {
+      actions.push({
+        label: 'Sistem Xətalarını Aç',
+        tone: 'amber' as const,
+        onClick: onOpenErrors,
+      });
+    }
+    if (onTriggerSync) {
+      actions.push({
+        label: 'Yenidən Sinxronlaşdır',
+        tone: 'sky' as const,
+        onClick: onTriggerSync,
+      });
+    }
+    const report = buildTopologyNodeDiagnostic({
+      nodeId,
+      state,
+      telemetry: effectiveTelemetry,
+      unresolvedErrorsCount,
+      missingReceiptsCount,
+      actions,
+    });
+    if (onInspectError) {
+      onInspectError(report);
+    } else if (onOpenErrors) {
+      onOpenErrors();
+    }
+  };
+
+  const nodeInteractiveProps = (nodeId: TopologyNodeId, state: LinkHealthState, label: string) => ({
+    'data-testid': `topo-node-${nodeId}`,
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-label': `${label} diaqnostikasını aç`,
+    className: 'cursor-pointer focus:outline-none',
+    onClick: () => openNodeDiagnostic(nodeId, state),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openNodeDiagnostic(nodeId, state);
+      }
+    },
+  });
+
+  const clientNodes = [
+    {
+      id: 'apple' as TopologyNodeId,
+      y: 18,
+      title: 'Apple iOS / Mac',
+      state: appleNodeState,
+      sub: appleOnline > 0 ? `${appleOnline} onlayn` : 'Çıxış yoxdur',
+      meta: appleOnline > 0 ? `${telemetry.pingMs + 2} ms` : 'Gələcəkdə aktiv',
+      accent: '#38BDF8',
+    },
+    {
+      id: 'android' as TopologyNodeId,
+      y: 98,
+      title: 'Android Mobile',
+      state: androidNodeState,
+      sub: androidOnline > 0 ? `${androidOnline} onlayn` : '0 onlayn · Gözləyir',
+      meta: androidOnline > 0 ? `${telemetry.pingMs + 4} ms` : 'Tətbiq gözlənilir',
+      accent: '#34D399',
+    },
+    {
+      id: 'pc_web' as TopologyNodeId,
+      y: 178,
+      title: 'PC / Web Browser',
+      state: pcWebNodeState,
+      sub: pcWebOnline > 0 ? `${pcWebOnline} onlayn` : '0 onlayn',
+      meta: pcWebOnline > 0 ? `Gecikmə: ${telemetry.pingMs} ms` : 'Əlaqə yoxdur',
+      accent: '#0EA5E9',
+    },
+  ];
 
   return (
     <div
@@ -193,12 +305,14 @@ export function AdminLiveTopologyCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[9.5px]">
-          <span className="px-2 py-0.5 rounded-full bg-[#10233D] border border-sky-500/40 text-sky-200 font-bold">
-            Üzvlər: {registeredUsersCount} · {onlineUsersCount} onlayn
+          <span
+            data-testid="admin-topology-devices-pill"
+            className="px-2 py-0.5 rounded-full bg-[#10233D] border border-sky-500/40 text-sky-200 font-bold"
+          >
+            Üzvlər: {registeredUsersCount} · {totalOnlineDevices} cihaz onlayn
           </span>
           <span className="hidden md:inline text-slate-400">Yeniləndi: İndi</span>
           <span className="font-mono font-bold text-emerald-300">{slaPct}% Up</span>
-          {/* Mini Live Sparkline */}
           <svg viewBox="0 0 46 16" className="w-11 h-4 shrink-0" aria-hidden="true">
             <polyline
               points={
@@ -230,21 +344,21 @@ export function AdminLiveTopologyCard({
           >
             <defs>
               <pattern id="wlTopoGrid" width="22" height="22" patternUnits="userSpaceOnUse">
-                <path
-                  d="M 22 0 L 0 0 0 22"
-                  fill="none"
-                  stroke="#132338"
-                  strokeWidth="0.7"
-                />
+                <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#132338" strokeWidth="0.7" />
               </pattern>
             </defs>
             <rect width="700" height="245" fill="url(#wlTopoGrid)" />
 
-            {/* CONNECTORS (Live Colored by Link Health: healthy / degraded / error / disconnected) */}
-            <path d="M 110 42 C 142 42, 134 122, 166 122" fill="none" {...linkStrokeProps(clientState)} />
-            <line x1="110" y1="122" x2="166" y2="122" {...linkStrokeProps(clientState)} />
-            <path d="M 110 202 C 142 202, 134 122, 166 122" fill="none" {...linkStrokeProps(clientState)} />
-            <circle cx="138" cy="122" r="2.8" fill={STATE_COLOR[clientState]} className={clientState === 'healthy' ? 'wl-energy-dot' : undefined} />
+            {/* INDIVIDUAL PLATFORM -> GATEWAY CONNECTORS */}
+            <path d="M 110 42 C 142 42, 134 114, 166 114" fill="none" {...linkStrokeProps(appleNodeState)} />
+            <line x1="110" y1="122" x2="166" y2="122" {...linkStrokeProps(androidNodeState)} />
+            <path d="M 110 202 C 142 202, 134 130, 166 130" fill="none" {...linkStrokeProps(pcWebNodeState)} />
+            {pcWebNodeState === 'healthy' && (
+              <circle cx="138" cy="166" r="2.8" fill={STATE_COLOR[pcWebNodeState]} className="wl-energy-dot" />
+            )}
+            {androidNodeState === 'healthy' && (
+              <circle cx="138" cy="122" r="2.8" fill={STATE_COLOR[androidNodeState]} className="wl-energy-dot" />
+            )}
 
             {/* Gateway -> App Server */}
             <line x1="256" y1="122" x2="294" y2="122" {...linkStrokeProps(gatewayState)} />
@@ -262,37 +376,34 @@ export function AdminLiveTopologyCard({
             <path d="M 594 114 C 606 114, 604 68, 614 68" fill="none" {...linkStrokeProps(workersState)} />
             <path d="M 594 130 C 606 130, 604 176, 614 176" fill="none" {...linkStrokeProps(externalApiState)} />
 
-            {/* COL 1: 3 Client Platforms */}
-            {[
-              { y: 18, title: 'Apple iOS / Mac', sub: `${iosOnline} onlayn`, meta: `${telemetry.pingMs + 2} ms`, stroke: '#38BDF8' },
-              { y: 98, title: 'Android Mobile', sub: `${androidOnline} onlayn`, meta: `${telemetry.pingMs + 4} ms`, stroke: '#34D399' },
-              { y: 178, title: 'PC / Web Browser', sub: `${webOnline} onlayn`, meta: `${telemetry.pingMs} ms`, stroke: '#0EA5E9' },
-            ].map((node) => (
-              <g key={node.title}>
+            {/* COL 1: 3 Real Client Platforms */}
+            {clientNodes.map((node) => (
+              <g key={node.id} {...nodeInteractiveProps(node.id, node.state, node.title)}>
                 <rect
                   x="10"
                   y={node.y}
                   width="100"
                   height="48"
                   rx="10"
-                  fill={clientState === 'disconnected' ? '#181E2B' : '#0D1E34'}
-                  stroke={clientState === 'healthy' ? node.stroke : STATE_COLOR[clientState]}
+                  fill={node.state === 'disconnected' ? '#141B27' : '#0D1E34'}
+                  stroke={node.state === 'healthy' ? node.accent : STATE_COLOR[node.state]}
                   strokeWidth="1.5"
+                  strokeDasharray={node.state === 'disconnected' ? '4 3' : undefined}
                 />
-                <text x="60" y={node.y + 19} textAnchor="middle" fontSize="9.2" fontWeight="800" fill="#F1F5F9">
+                <text x="60" y={node.y + 18} textAnchor="middle" fontSize="9.1" fontWeight="800" fill={node.state === 'disconnected' ? '#CBD5E1' : '#F1F5F9'}>
                   {node.title}
                 </text>
-                <text x="60" y={node.y + 32} textAnchor="middle" fontSize="8.2" fontWeight="700" fill={STATE_COLOR[clientState]}>
-                  {clientState === 'disconnected' ? '✕ Əlaqə yoxdur' : node.sub}
+                <text x="60" y={node.y + 31} textAnchor="middle" fontSize="8.0" fontWeight="700" fill={STATE_COLOR[node.state]}>
+                  {node.sub}
                 </text>
-                <text x="60" y={node.y + 43} textAnchor="middle" fontSize="7.2" fill="#94A3B8">
-                  Gecikmə: {node.meta}
+                <text x="60" y={node.y + 42} textAnchor="middle" fontSize="6.9" fill="#94A3B8">
+                  {node.meta}
                 </text>
               </g>
             ))}
 
             {/* COL 2: API Gateway */}
-            <g>
+            <g {...nodeInteractiveProps('gateway', gatewayState, 'API Gateway')}>
               <rect
                 x="166"
                 y="90"
@@ -328,7 +439,7 @@ export function AdminLiveTopologyCard({
             </g>
 
             {/* COL 3: App Server */}
-            <g>
+            <g {...nodeInteractiveProps('app_server', serverState, 'App Server')}>
               <rect
                 x="294"
                 y="90"
@@ -360,7 +471,7 @@ export function AdminLiveTopologyCard({
             </g>
 
             {/* COL 4 TOP: PostgreSQL DB */}
-            <g>
+            <g {...nodeInteractiveProps('db', dbState, 'Baza (DB)')}>
               <rect
                 x="420"
                 y="40"
@@ -383,7 +494,7 @@ export function AdminLiveTopologyCard({
             </g>
 
             {/* COL 4 BOTTOM: Redis / Sync Cache */}
-            <g>
+            <g {...nodeInteractiveProps('redis', cacheState, 'Redis Keş')}>
               <rect
                 x="420"
                 y="148"
@@ -406,7 +517,7 @@ export function AdminLiveTopologyCard({
             </g>
 
             {/* COL 5: WebSocket Hub */}
-            <g>
+            <g {...nodeInteractiveProps('ws_hub', wsState, 'WS Hub')}>
               <rect
                 x="524"
                 y="90"
@@ -421,7 +532,7 @@ export function AdminLiveTopologyCard({
                 WS Hub
               </text>
               <text x="559" y="125" textAnchor="middle" fontSize="8.1" fontWeight="700" fill={STATE_COLOR[wsState]}>
-                {wsState === 'disconnected' ? 'Kəsildi' : `${telemetry.wsActiveConnections} bağlı`}
+                {wsState === 'disconnected' ? 'Kəsildi' : `${totalOnlineDevices} bağlı`}
               </text>
               <text x="559" y="141" textAnchor="middle" fontSize="7.1" fill="#94A3B8">
                 {telemetry.pingMs} ms ping
@@ -429,7 +540,7 @@ export function AdminLiveTopologyCard({
             </g>
 
             {/* COL 6 TOP: Workers / Queue */}
-            <g>
+            <g {...nodeInteractiveProps('workers', workersState, 'Workers')}>
               <rect
                 x="614"
                 y="40"
@@ -452,7 +563,7 @@ export function AdminLiveTopologyCard({
             </g>
 
             {/* COL 6 BOTTOM: External / OSRM API */}
-            <g>
+            <g {...nodeInteractiveProps('external_api', externalApiState, 'Xarici API')}>
               <rect
                 x="614"
                 y="148"
@@ -494,11 +605,13 @@ export function AdminLiveTopologyCard({
               <span className="inline-flex items-center gap-1">
                 <WifiOff className="w-2.5 h-2.5 text-slate-400" /> Əlaqə yoxdur
               </span>
+              <span className="text-slate-500 hidden sm:inline">· Qovşağa toxun → diaqnostika</span>
             </div>
-            {issueCount > 0 && onOpenErrors ? (
+            {issueCount > 0 ? (
               <button
                 type="button"
-                onClick={onOpenErrors}
+                data-testid="admin-topology-issue-btn"
+                onClick={() => openNodeDiagnostic('error_rate', overallState)}
                 className="!min-w-0 text-[9px] font-black text-amber-300 hover:underline cursor-pointer"
               >
                 {issueCount} bölmədə diqqət / xəta →
@@ -509,25 +622,25 @@ export function AdminLiveTopologyCard({
           </div>
         </div>
 
-        {/* RIGHT: 2x3 Live Telemetry Cards */}
+        {/* RIGHT: 2x3 Live Telemetry Cards (each with standalone ? help) */}
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-[#0B1526] border border-sky-500/40 p-2.5 flex flex-col justify-between">
+          <div className="relative rounded-xl bg-[#0B1526] border border-sky-500/40 p-2.5 pl-4 flex flex-col justify-between">
+            <AdminCornerHelp k="topo_kpi_users" className="top-1 left-1" />
             <span className="text-[9.5px] font-bold text-slate-300 inline-flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-sky-400" /> Üzvlər / Onlayn
+              <Users className="w-3.5 h-3.5 text-sky-400" /> Üzvlər / Cihaz
             </span>
             <p className="text-base font-black font-mono text-white tabular-nums">
-              {registeredUsersCount} / {onlineUsersCount}
+              {registeredUsersCount} / {totalOnlineDevices}
             </p>
-            <p className="text-[9px] text-slate-400">
-              {registeredUsersCount > 0
-                ? `${Math.round((onlineUsersCount / registeredUsersCount) * 100)}% aktiv`
-                : '0% aktiv'}
+            <p className="text-[8.5px] text-slate-300 leading-tight">
+              PC: {pcWebOnline} · And: {androidOnline} · Apple: {appleOnline}
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#0B1526] border border-amber-500/40 p-2.5 flex flex-col justify-between">
+          <div className="relative rounded-xl bg-[#0B1526] border border-amber-500/40 p-2.5 pl-4 flex flex-col justify-between">
+            <AdminCornerHelp k="topo_kpi_gateway" className="top-1 left-1" />
             <span className="text-[9.5px] font-bold text-slate-300 inline-flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-400" /> Gateway Throughput
+              <Zap className="w-3.5 h-3.5 text-amber-400" /> Gateway
             </span>
             <p className="text-sm font-black font-mono text-amber-300 tabular-nums">
               {telemetry.reqPerSec} r/s · {STATE_LABEL[gatewayState]}
@@ -537,7 +650,8 @@ export function AdminLiveTopologyCard({
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#0B1526] border border-blue-500/40 p-2.5 flex flex-col justify-between">
+          <div className="relative rounded-xl bg-[#0B1526] border border-blue-500/40 p-2.5 pl-4 flex flex-col justify-between">
+            <AdminCornerHelp k="topo_kpi_db" className="top-1 left-1" />
             <span className="text-[9.5px] font-bold text-slate-300 inline-flex items-center gap-1.5">
               <Database className="w-3.5 h-3.5 text-blue-400" /> DB Sağlamlıq
             </span>
@@ -549,43 +663,52 @@ export function AdminLiveTopologyCard({
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#0B1526] border border-teal-500/40 p-2.5 flex flex-col justify-between">
+          <div className="relative rounded-xl bg-[#0B1526] border border-teal-500/40 p-2.5 pl-4 flex flex-col justify-between">
+            <AdminCornerHelp k="topo_kpi_cache" className="top-1 left-1" />
             <span className="text-[9.5px] font-bold text-slate-300 inline-flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5 text-teal-400" /> Keş &amp; WS
             </span>
             <p className="text-sm font-black font-mono text-teal-300 tabular-nums">
-              {telemetry.cacheHitRatePercent}% · {telemetry.wsActiveConnections}
+              {telemetry.cacheHitRatePercent}% · {totalOnlineDevices}
             </p>
             <p className="text-[9px] text-slate-400">
-              Ping: {telemetry.pingMs} ms · {STATE_LABEL[wsState]}
+              Ping: {telemetry.pingMs} ms · Hesab: {onlineUsersCount}
             </p>
           </div>
 
-          <div
-            data-testid="admin-topology-error-card"
-            className={`rounded-xl bg-[#0B1526] border p-2.5 flex flex-col justify-between ${
-              totalIssues > 0 ? 'border-rose-500/70' : 'border-emerald-500/35'
-            }`}
-          >
-            <span className="text-[9.5px] font-bold text-slate-300 inline-flex items-center gap-1.5">
-              <AlertTriangle
-                className={`w-3.5 h-3.5 ${totalIssues > 0 ? 'text-rose-400' : 'text-emerald-400'}`}
-              />
-              Xəta / 5xx Dərəcəsi
-            </span>
-            <p
-              className={`text-sm font-black font-mono tabular-nums ${
-                totalIssues > 0 ? 'text-rose-300' : 'text-emerald-300'
+          <div className="relative">
+            <AdminCornerHelp k="topo_kpi_errors" className="top-1 left-1" />
+            <button
+              type="button"
+              data-testid="admin-topology-error-card"
+              onClick={() => openNodeDiagnostic('error_rate', totalIssues > 0 ? 'error' : 'healthy')}
+              className={`w-full h-full text-left rounded-xl bg-[#0B1526] border p-2.5 pl-4 flex flex-col justify-between cursor-pointer transition-colors ${
+                totalIssues > 0
+                  ? 'border-rose-500/75 hover:border-rose-400'
+                  : 'border-emerald-500/35 hover:border-emerald-400'
               }`}
             >
-              {errorRatePct.toFixed(2)}%
-            </p>
-            <p className="text-[9px] text-slate-400">
-              {totalIssues === 0 ? '0 xəta · 100% uğurlu' : `${totalIssues} açıq xəta / qaimə`}
-            </p>
+              <span className="text-[9.5px] font-bold text-slate-300 inline-flex items-center gap-1.5">
+                <AlertTriangle
+                  className={`w-3.5 h-3.5 ${totalIssues > 0 ? 'text-rose-400' : 'text-emerald-400'}`}
+                />
+                Xəta / 5xx Dərəcəsi
+              </span>
+              <p
+                className={`text-sm font-black font-mono tabular-nums ${
+                  totalIssues > 0 ? 'text-rose-300' : 'text-emerald-300'
+                }`}
+              >
+                {errorRatePct.toFixed(2)}%
+              </p>
+              <p className="text-[9px] text-slate-400">
+                {totalIssues === 0 ? '0 xəta · Diaqnostika →' : `${totalIssues} açıq xəta · Həll et →`}
+              </p>
+            </button>
           </div>
 
-          <div className="rounded-xl bg-[#0B1526] border border-emerald-500/40 p-2.5 flex flex-col justify-between">
+          <div className="relative rounded-xl bg-[#0B1526] border border-emerald-500/40 p-2.5 pl-4 flex flex-col justify-between">
+            <AdminCornerHelp k="topo_kpi_uptime" className="top-1 left-1" />
             <span className="text-[9.5px] font-bold text-slate-300 inline-flex items-center gap-1.5">
               <Gauge className="w-3.5 h-3.5 text-emerald-400" /> Uptime &amp; Yük
             </span>

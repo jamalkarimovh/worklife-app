@@ -60,6 +60,7 @@ import {
   loadKycRecords,
   loadMarketOrders,
   loadMarketingCampaigns,
+  loadMarketPromotions,
   loadStaffAccounts,
   loadSupportMessages,
   loadSystemErrors,
@@ -84,6 +85,12 @@ import { SectionCloseButton } from '../../shared/components/SectionCloseButton.t
 import { downloadDailyAdminReportPdf, downloadReceiptAsPdf } from '../../shared/utils/pdfExport.ts';
 import { loadOnlinePresenceMap, loadRegisteredUserDirectory } from '../auth/AuthContext.tsx';
 import { formatCalloutStatusAz, formatJobStatusAz, formatPortalLabelAz } from './adminLabels.ts';
+import {
+  AdminErrorDiagnosticsModal,
+  buildMissingReceiptDiagnostic,
+  buildSystemErrorDiagnostic,
+  type ErrorDiagnosticReport,
+} from './AdminErrorDiagnosticsModal.tsx';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
 import { MarketingAnalyticsPortalView } from './MarketingAnalyticsPortalView.tsx';
 import { OperatorDispatchPortalView } from './OperatorDispatchPortalView.tsx';
@@ -212,6 +219,7 @@ function StandardStaffRolePortalView({
   const [directiveTitle, setDirectiveTitle] = useState('');
   const [directiveBody, setDirectiveBody] = useState('');
   const [directiveScope, setDirectiveScope] = useState<'all' | 'role'>('all');
+  const [activeDiagnostic, setActiveDiagnostic] = useState<ErrorDiagnosticReport | null>(null);
 
   const bump = () => setRefreshTick((t) => t + 1);
   void refreshTick;
@@ -255,6 +263,7 @@ function StandardStaffRolePortalView({
   const activeSanctions = sanctions.filter((s) => s.active);
   const kycMap = loadKycRecords();
   const campaigns = loadMarketingCampaigns();
+  const marketPromos = loadMarketPromotions();
   const disputes = loadDisputeResolutions();
   const allStaff = loadStaffAccounts();
   const onlineUsersCount = users.filter((u) => presenceMap[u.uid]?.online).length;
@@ -586,16 +595,87 @@ function StandardStaffRolePortalView({
 
         {perms.viewOverviewKpis && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-[#1E293B]">
-            {roleKpis.map((kpi) => (
-              <div
-                key={kpi.label}
-                className="rounded-xl bg-[#111B2E] border px-2.5 py-2"
-                style={{ borderColor: kpi.borderHex }}
-              >
-                <p className="text-[9.5px] text-slate-400 truncate">{kpi.label}</p>
-                <p className={`font-mono text-sm font-black ${kpi.textClass}`}>{kpi.value}</p>
-              </div>
-            ))}
+            {roleKpis.map((kpi) => {
+              const isErrKpi =
+                kpi.label.includes('Xəta') ||
+                kpi.label.includes('Risk') ||
+                kpi.label.includes('Çatışmayan');
+              if (isErrKpi) {
+                return (
+                  <button
+                    key={kpi.label}
+                    type="button"
+                    onClick={() => {
+                      if (unresolvedErrors[0]) {
+                        setActiveDiagnostic(
+                          buildSystemErrorDiagnostic(unresolvedErrors[0], [
+                            {
+                              label: 'Həll edildi',
+                              tone: 'emerald',
+                              onClick: () => {
+                                resolveSystemError({ errorId: unresolvedErrors[0].id, actorUid });
+                                incrementStaffHandledCount(staffAccount.id);
+                                bump();
+                                onShowToast('Xəta həll edildi');
+                              },
+                            },
+                          ])
+                        );
+                      } else if (missingReceipts[0]) {
+                        setActiveDiagnostic(
+                          buildMissingReceiptDiagnostic(
+                            missingReceipts[0],
+                            perms.reissueReceipts
+                              ? [
+                                  {
+                                    label: 'Qaiməni Bərpa Et',
+                                    tone: 'amber',
+                                    onClick: () => {
+                                      adminReissueMissingReceipt({
+                                        entityType: missingReceipts[0].entityType,
+                                        entityId: missingReceipts[0].entityId,
+                                        actorUid,
+                                      });
+                                      incrementStaffHandledCount(staffAccount.id);
+                                      bump();
+                                      onShowToast('Qaimə bərpa edildi');
+                                    },
+                                  },
+                                ]
+                              : undefined
+                          )
+                        );
+                      } else {
+                        setActiveDiagnostic({
+                          id: `kpi_clean_${kpi.label}`,
+                          title: `${kpi.label}: ${kpi.value}`,
+                          source: tpl.shortTitle,
+                          severity: 'info',
+                          whatHappened: 'Hazırda heç bir açıq sistem xətası və ya çatışmayan qaimə yoxdur.',
+                          rootCause: 'Bütün əməliyyatlar və sənədlər sinxrondur.',
+                          remediationSteps: ['Əlavə tədbir tələb olunmur.'],
+                        });
+                      }
+                    }}
+                    className="text-left rounded-xl bg-[#111B2E] border px-2.5 py-2 cursor-pointer hover:brightness-110 transition-all"
+                    style={{ borderColor: kpi.borderHex }}
+                  >
+                    <p className="text-[9.5px] text-slate-400 truncate">{kpi.label}</p>
+                    <p className={`font-mono text-sm font-black ${kpi.textClass}`}>{kpi.value}</p>
+                  </button>
+                );
+              }
+              return (
+                <div
+                  key={kpi.label}
+                  className="rounded-xl bg-[#111B2E] border px-2.5 py-2"
+                  style={{ borderColor: kpi.borderHex }}
+                >
+                  <p className="text-[9.5px] text-slate-400 truncate">{kpi.label}</p>
+                  <p className={`font-mono text-sm font-black ${kpi.textClass}`}>{kpi.value}</p>
+                </div>
+              );
+            })}
           </div>
         )}
       </header>
@@ -959,18 +1039,42 @@ function StandardStaffRolePortalView({
                       <p className="font-extrabold text-white truncate">{err.title}</p>
                       <p className="text-[10.5px] text-rose-200 truncate">{err.details}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        resolveSystemError({ errorId: err.id, actorUid });
-                        incrementStaffHandledCount(staffAccount.id);
-                        bump();
-                        onShowToast('Xəta həll edildi');
-                      }}
-                      className="!min-w-0 !min-h-7 px-2 py-1 rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-200 text-[10px] font-extrabold shrink-0 cursor-pointer"
-                    >
-                      Həll et
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveDiagnostic(
+                            buildSystemErrorDiagnostic(err, [
+                              {
+                                label: 'Həll et',
+                                tone: 'emerald',
+                                onClick: () => {
+                                  resolveSystemError({ errorId: err.id, actorUid });
+                                  incrementStaffHandledCount(staffAccount.id);
+                                  bump();
+                                  onShowToast('Xəta həll edildi');
+                                },
+                              },
+                            ])
+                          )
+                        }
+                        className="!min-w-0 !min-h-7 px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-rose-200 text-[10px] font-bold cursor-pointer"
+                      >
+                        Səbəb?
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resolveSystemError({ errorId: err.id, actorUid });
+                          incrementStaffHandledCount(staffAccount.id);
+                          bump();
+                          onShowToast('Xəta həll edildi');
+                        }}
+                        className="!min-w-0 !min-h-7 px-2 py-1 rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-200 text-[10px] font-extrabold shrink-0 cursor-pointer"
+                      >
+                        Həll et
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
@@ -997,6 +1101,8 @@ function StandardStaffRolePortalView({
                 stores={stores}
                 kycMap={kycMap}
                 sanctions={sanctions}
+                orders={orders}
+                marketPromos={marketPromos}
               />
 
               <div className="flex flex-wrap gap-1.5">
@@ -1451,6 +1557,18 @@ function StandardStaffRolePortalView({
                 receipts={receipts}
                 orders={orders}
                 missingReceipts={missingReceipts}
+                canReissue={perms.reissueReceipts}
+                onReissueMissing={(m) => {
+                  adminReissueMissingReceipt({
+                    entityType: m.entityType,
+                    entityId: m.entityId,
+                    actorUid,
+                  });
+                  incrementStaffHandledCount(staffAccount.id);
+                  bump();
+                  onShowToast('Qaimə bərpa edildi');
+                }}
+                onInspectError={(rep) => setActiveDiagnostic(rep)}
                 onShowToast={onShowToast}
               />
 
@@ -1479,6 +1597,38 @@ function StandardStaffRolePortalView({
                         <p className="font-bold text-rose-200 truncate">{m.title}</p>
                         <p className="text-[10px] text-rose-300 truncate">{m.reason}</p>
                       </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveDiagnostic(
+                              buildMissingReceiptDiagnostic(
+                                m,
+                                perms.reissueReceipts
+                                  ? [
+                                      {
+                                        label: 'Qaiməni Bərpa Et',
+                                        tone: 'amber',
+                                        onClick: () => {
+                                          adminReissueMissingReceipt({
+                                            entityType: m.entityType,
+                                            entityId: m.entityId,
+                                            actorUid,
+                                          });
+                                          incrementStaffHandledCount(staffAccount.id);
+                                          bump();
+                                          onShowToast('Qaimə bərpa edildi');
+                                        },
+                                      },
+                                    ]
+                                  : undefined
+                              )
+                            )
+                          }
+                          className="!min-w-0 px-2 py-1 rounded bg-slate-800 border border-slate-600 text-rose-200 text-[9.5px] font-bold cursor-pointer"
+                        >
+                          Səbəb?
+                        </button>
                       {perms.reissueReceipts && (
                         <button
                           type="button"
@@ -1497,6 +1647,7 @@ function StandardStaffRolePortalView({
                           Qaimə Yarat
                         </button>
                       )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1725,6 +1876,11 @@ function StandardStaffRolePortalView({
                 reviews={reviews}
                 receipts={receipts}
                 audits={audits}
+                onRouteToArbitration={(targetId, summary) => {
+                  setDisputeTargetId(targetId);
+                  setDisputeNote(summary);
+                  onShowToast(`Arbitraj formasına ötürüldü: ${targetId}`);
+                }}
                 onShowToast={onShowToast}
               />
 
@@ -1763,17 +1919,29 @@ function StandardStaffRolePortalView({
                   data-testid="staff-dispute-submit-btn"
                   onClick={() => {
                     if (!disputeNote.trim()) return;
+                    const resolvedTarget = disputeTargetId.trim() || `case_${Date.now().toString(36)}`;
                     recordDisputeResolution({
-                      targetId: disputeTargetId.trim() || `case_${Date.now().toString(36)}`,
+                      targetId: resolvedTarget,
                       summary: disputeNote.trim(),
                       decision: disputeDecision,
+                      actorUid,
+                    });
+                    const decLabel =
+                      DISPUTE_DECISIONS.find((x) => x.id === disputeDecision)?.label || disputeDecision;
+                    sendExecutiveLetter({
+                      title: `Arbitraj Qərarı (${resolvedTarget})`,
+                      body: `Qərar: ${decLabel}. Əsaslandırma: ${disputeNote.trim()}`,
+                      kind: 'letter',
+                      targetScope: 'all',
+                      senderName: `${staffAccount.fullName} (Arbitraj)`,
+                      senderRole: 'admin',
                       actorUid,
                     });
                     incrementStaffHandledCount(staffAccount.id);
                     setDisputeNote('');
                     setDisputeTargetId('');
                     bump();
-                    onShowToast('Arbitraj qərarı qeydə alındı');
+                    onShowToast('Arbitraj qərarı qeydə alındı və tərəflərə rəsmi bildiriş göndərildi');
                   }}
                   className="!min-w-0 min-h-9 px-3 rounded-xl bg-[#24143A] border border-[#A855F7] text-purple-200 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
@@ -1844,7 +2012,36 @@ function StandardStaffRolePortalView({
                 </div>
               </div>
 
-              <HrWorkforceProHelper allStaff={allStaff} onShowToast={onShowToast} />
+              <HrWorkforceProHelper
+                allStaff={allStaff}
+                onSendReminder={(targetStaffId) => {
+                  const target =
+                    targetStaffId === 'all'
+                      ? null
+                      : allStaff.find((s) => s.id === targetStaffId) ?? null;
+                  sendExecutiveLetter({
+                    title: target
+                      ? `HR Xatırlatma: ${target.fullName}`
+                      : 'HR Növbə & SLA Xatırlatması (Bütün Heyət)',
+                    body: target
+                      ? `${target.fullName} (${target.shiftLabel}) — növbə və SLA icra göstəricilərinin yoxlanılması xahiş olunur.`
+                      : 'Bütün aktiv əməkdaşlardan növbə qrafikinə və SLA cavab müddətinə riayət etmələri xahiş olunur.',
+                    kind: 'warning',
+                    targetScope: 'all',
+                    senderName: `${staffAccount.fullName} (HR)`,
+                    senderRole: 'admin',
+                    actorUid,
+                  });
+                  incrementStaffHandledCount(staffAccount.id);
+                  bump();
+                  onShowToast(
+                    target
+                      ? `${target.fullName} üçün rəsmi HR xatırlatması göndərildi`
+                      : 'Bütün heyətə rəsmi HR xatırlatması göndərildi'
+                  );
+                }}
+                onShowToast={onShowToast}
+              />
 
               <div className="space-y-2">
                 {filteredStaffHr.map((s) => {
@@ -2019,6 +2216,7 @@ function StandardStaffRolePortalView({
                 allStaff={allStaff}
                 unresolvedErrorsCount={unresolvedErrors.length}
                 auditChainValid={verifyAuditChain(readAuditEvents()).valid}
+                onInspectError={(rep) => setActiveDiagnostic(rep)}
               />
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
@@ -2204,6 +2402,11 @@ function StandardStaffRolePortalView({
           )}
         </main>
       </div>
+      <AdminErrorDiagnosticsModal
+        report={activeDiagnostic}
+        onClose={() => setActiveDiagnostic(null)}
+        onShowToast={onShowToast}
+      />
     </div>
   );
 }

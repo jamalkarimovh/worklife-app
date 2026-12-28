@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { formatTransferRate, type LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
 import { useViewportMode } from '../../hooks/useViewportMode.ts';
-import { AdminCornerHelp } from './adminCornerHelp.tsx';
+import { AdminCornerHelp, type AdminCornerHelpKey } from './adminCornerHelp.tsx';
 import {
   AdaptiveTelemetryVisual,
   GaugeModeSwitcherStrip,
@@ -121,6 +121,7 @@ export function AdminSpeedometerGauge({
   const cards = [
     {
       id: 'speed' as MetricDetailId,
+      helpKey: 'gauge_speed' as AdminCornerHelpKey,
       testId: 'admin-metric-speed',
       title: 'Ümumi Sürət (1–10)',
       srSuffix: '',
@@ -137,6 +138,7 @@ export function AdminSpeedometerGauge({
     },
     {
       id: 'latency' as MetricDetailId,
+      helpKey: 'gauge_latency' as AdminCornerHelpKey,
       testId: 'admin-mini-gauge-latency',
       title: 'Sistem MS',
       srSuffix: '',
@@ -152,6 +154,7 @@ export function AdminSpeedometerGauge({
     },
     {
       id: 'ops' as MetricDetailId,
+      helpKey: 'gauge_ops' as AdminCornerHelpKey,
       testId: 'admin-mini-gauge-ops',
       title: 'Maliyyə Sürəti',
       srSuffix: '',
@@ -167,6 +170,7 @@ export function AdminSpeedometerGauge({
     },
     {
       id: 'up' as MetricDetailId,
+      helpKey: 'gauge_up' as AdminCornerHelpKey,
       testId: 'admin-mini-gauge-up',
       title: 'Göndərmə',
       srSuffix: ' Məlumat Göndərmə (Up)',
@@ -182,6 +186,7 @@ export function AdminSpeedometerGauge({
     },
     {
       id: 'down' as MetricDetailId,
+      helpKey: 'gauge_down' as AdminCornerHelpKey,
       testId: 'admin-mini-gauge-down',
       title: 'Qəbul',
       srSuffix: ' Məlumat Qəbulu (Down)',
@@ -197,6 +202,7 @@ export function AdminSpeedometerGauge({
     },
     {
       id: 'ping' as MetricDetailId,
+      helpKey: 'gauge_ping' as AdminCornerHelpKey,
       testId: 'admin-mini-gauge-ping',
       title: 'Ping',
       srSuffix: '',
@@ -242,8 +248,9 @@ export function AdminSpeedometerGauge({
           return (
             <div
               key={card.id}
-              className={`min-w-0 rounded-xl bg-[#0E1729] border ${card.borderClass} p-1.5 flex flex-col justify-between gap-1 transition-colors overflow-hidden`}
+              className={`relative min-w-0 rounded-xl bg-[#0E1729] border ${card.borderClass} p-1.5 flex flex-col justify-between gap-1 transition-colors overflow-hidden`}
             >
+              <AdminCornerHelp k={card.helpKey} className="top-1 left-1" />
               <button
                 type="button"
                 data-testid={card.testId}
@@ -251,7 +258,7 @@ export function AdminSpeedometerGauge({
                 title={card.titleAttr}
                 className="!min-w-0 w-full flex-1 flex flex-col items-center justify-between gap-1 text-center cursor-pointer"
               >
-                <div className="w-full flex items-center justify-between gap-1">
+                <div className="w-full flex items-center justify-between gap-1 pl-3.5">
                   <span className={`text-[8.5px] font-bold truncate ${card.labelClass}`}>
                     {card.title}
                     {card.srSuffix && <span className="sr-only">{card.srSuffix}</span>}
@@ -285,56 +292,65 @@ export function AdminSpeedometerGauge({
 
       {/* 3 Colorful Matte Bottom Pill Buttons */}
       <div className="grid grid-cols-3 gap-1.5 pt-0.5">
-        <button
-          type="button"
-          data-testid="admin-stat-active-users"
-          onClick={onOpenActiveUsers}
-          className="bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 px-1.5 lg:px-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
-        >
-          <UserCheck className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400 shrink-0" />
-          <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-emerald-100 whitespace-nowrap">
-            Aktiv İstifadəçilər:{' '}
-            <strong className="font-mono text-white shrink-0">{activeUsersCount}</strong>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="admin-stat-new-24h"
-          onClick={onOpenNewUsers24h}
-          className="bg-[#10233D] border border-[#38BDF8] hover:border-sky-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 px-1.5 lg:px-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
-        >
-          <UserPlus className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-400 shrink-0" />
-          <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-sky-100 whitespace-nowrap">
-            + 24 Saat Yeni:{' '}
-            <strong className="font-mono text-white shrink-0">{newUsers24hCount}</strong>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="admin-stat-system-errors"
-          onClick={onOpenSystemErrors}
-          className={`${
-            systemErrorsCount > 0
-              ? 'bg-[#2A121B] border border-[#EF4444] hover:border-rose-300'
-              : 'bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300'
-          } !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 px-1.5 lg:px-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer`}
-        >
-          <AlertTriangle
-            className={`w-3 h-3 lg:w-3.5 lg:h-3.5 shrink-0 ${
-              systemErrorsCount > 0 ? 'text-rose-400' : 'text-emerald-400'
-            }`}
-          />
-          <span
-            className={`text-[8px] lg:text-[11px] font-bold tracking-tight whitespace-nowrap ${
-              systemErrorsCount > 0 ? 'text-rose-100' : 'text-emerald-100'
-            }`}
+        <div className="relative">
+          <AdminCornerHelp k="stat_active_users" className="top-1 left-1" />
+          <button
+            type="button"
+            data-testid="admin-stat-active-users"
+            onClick={onOpenActiveUsers}
+            className="w-full bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
           >
-            Sistem Xətaları:{' '}
-            <strong className="font-mono text-white shrink-0">{systemErrorsCount}</strong>
-          </span>
-        </button>
+            <UserCheck className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400 shrink-0" />
+            <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-emerald-100 whitespace-nowrap">
+              Aktiv İstifadəçilər:{' '}
+              <strong className="font-mono text-white shrink-0">{activeUsersCount}</strong>
+            </span>
+          </button>
+        </div>
+
+        <div className="relative">
+          <AdminCornerHelp k="stat_new_24h" className="top-1 left-1" />
+          <button
+            type="button"
+            data-testid="admin-stat-new-24h"
+            onClick={onOpenNewUsers24h}
+            className="w-full bg-[#10233D] border border-[#38BDF8] hover:border-sky-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
+          >
+            <UserPlus className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-400 shrink-0" />
+            <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-sky-100 whitespace-nowrap">
+              + 24 Saat Yeni:{' '}
+              <strong className="font-mono text-white shrink-0">{newUsers24hCount}</strong>
+            </span>
+          </button>
+        </div>
+
+        <div className="relative">
+          <AdminCornerHelp k="stat_system_errors" className="top-1 left-1" />
+          <button
+            type="button"
+            data-testid="admin-stat-system-errors"
+            onClick={onOpenSystemErrors}
+            className={`w-full ${
+              systemErrorsCount > 0
+                ? 'bg-[#2A121B] border border-[#EF4444] hover:border-rose-300'
+                : 'bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300'
+            } !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer`}
+          >
+            <AlertTriangle
+              className={`w-3 h-3 lg:w-3.5 lg:h-3.5 shrink-0 ${
+                systemErrorsCount > 0 ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+            />
+            <span
+              className={`text-[8px] lg:text-[11px] font-bold tracking-tight whitespace-nowrap ${
+                systemErrorsCount > 0 ? 'text-rose-100' : 'text-emerald-100'
+              }`}
+            >
+              Sistem Xətaları:{' '}
+              <strong className="font-mono text-white shrink-0">{systemErrorsCount}</strong>
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

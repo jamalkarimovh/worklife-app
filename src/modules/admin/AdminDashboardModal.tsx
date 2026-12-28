@@ -152,6 +152,13 @@ import {
   type AdminLayoutPreset,
 } from './adminLayoutStore.ts';
 import { AdminLiveEventLogsCard } from './AdminLiveEventLogsCard.tsx';
+import {
+  AdminErrorDiagnosticsModal,
+  buildAuditChainDiagnostic,
+  buildMissingReceiptDiagnostic,
+  buildSystemErrorDiagnostic,
+  type ErrorDiagnosticReport,
+} from './AdminErrorDiagnosticsModal.tsx';
 import { AdminLiveMetricsGrid } from './AdminLiveMetricsGrid.tsx';
 import { AdminLiveTopologyCard } from './AdminLiveTopologyCard.tsx';
 import { AdminNationwideAndRoadmapPanel } from './AdminNationwideAndRoadmapPanel.tsx';
@@ -297,6 +304,7 @@ export function AdminDashboardModal({
   const [orders, setOrders] = useState(() => loadMarketOrders());
   const [letters, setLetters] = useState<ExecutiveLetter[]>(() => loadExecutiveLetters());
   const [systemErrors, setSystemErrors] = useState<SystemErrorLogEntry[]>(() => loadSystemErrors());
+  const [activeDiagnostic, setActiveDiagnostic] = useState<ErrorDiagnosticReport | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editAddress, setEditAddress] = useState('');
@@ -2501,10 +2509,33 @@ export function AdminDashboardModal({
                     ) : (
                       <>
                         {!chain.valid && (
-                          <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-700 text-xs space-y-1">
-                            <p className="font-extrabold text-rose-200">
-                              Audit Zənciri Tamlığı Xəbərdarlığı
-                            </p>
+                          <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-700 text-xs space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="font-extrabold text-rose-200">
+                                Audit Zənciri Tamlığı Xəbərdarlığı
+                              </p>
+                              <button
+                                type="button"
+                                data-testid="open-error-diag-audit"
+                                onClick={() =>
+                                  setActiveDiagnostic(
+                                    buildAuditChainDiagnostic([
+                                      {
+                                        label: 'Tam Audit Jurnalını Aç',
+                                        tone: 'amber',
+                                        onClick: () => {
+                                          setSystemSubTab('audit');
+                                          selectBottomSection('system');
+                                        },
+                                      },
+                                    ])
+                                  )
+                                }
+                                className="!min-w-0 px-2 py-0.5 rounded bg-rose-800/70 border border-rose-400/60 text-rose-100 text-[10px] font-black cursor-pointer"
+                              >
+                                Diaqnostika &amp; Həll
+                              </button>
+                            </div>
                             <p className="text-[10.5px] text-rose-300">
                               Audit qeydlərinin kriptoqrafik zəncirində uyğunsuzluq müşahidə edildi.
                             </p>
@@ -2518,6 +2549,24 @@ export function AdminDashboardModal({
                             <p className="font-extrabold text-white">{m.title}</p>
                             <p className="text-[10.5px] text-rose-200">{m.reason}</p>
                             <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                data-testid={`open-error-diag-receipt-${m.id}`}
+                                onClick={() =>
+                                  setActiveDiagnostic(
+                                    buildMissingReceiptDiagnostic(m, [
+                                      {
+                                        label: 'Qaiməni Bərpa Et',
+                                        tone: 'amber',
+                                        onClick: () => handleFixMissing(m),
+                                      },
+                                    ])
+                                  )
+                                }
+                                className="!min-w-0 px-2.5 py-1 rounded bg-sky-600/30 border border-sky-400/60 text-sky-200 text-[10px] font-extrabold cursor-pointer"
+                              >
+                                Diaqnostika &amp; Həll
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleFixMissing(m)}
@@ -2553,6 +2602,29 @@ export function AdminDashboardModal({
                                 {err.source} · {new Date(err.createdAtIso).toLocaleString()}
                               </span>
                               <div className="flex gap-1">
+                                <button
+                                  type="button"
+                                  data-testid={`open-error-diag-${err.id}`}
+                                  onClick={() =>
+                                    setActiveDiagnostic(
+                                      buildSystemErrorDiagnostic(err, [
+                                        {
+                                          label: 'Həll edildi',
+                                          tone: 'emerald',
+                                          onClick: () => {
+                                            setSystemErrors(
+                                              resolveSystemError({ errorId: err.id, actorUid })
+                                            );
+                                            onShowToast('Sistem xətası həll edildi');
+                                          },
+                                        },
+                                      ])
+                                    )
+                                  }
+                                  className="!min-w-0 px-2 py-1 rounded bg-sky-600/30 border border-sky-400/60 text-sky-200 text-[10px] font-bold cursor-pointer"
+                                >
+                                  Diaqnostika &amp; Həll
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -2754,6 +2826,11 @@ export function AdminDashboardModal({
                   unresolvedErrorsCount={totalSystemErrorsCount}
                   missingReceiptsCount={missingReceipts.length}
                   onOpenErrors={() => setStatDetailView('system_errors')}
+                  onInspectError={(rep) => setActiveDiagnostic(rep)}
+                  onTriggerSync={() => {
+                    refreshAll();
+                    onShowToast('Canlı topologiya yenidən sinxronlaşdırıldı');
+                  }}
                 />
                 <AdminOverviewLiveCommandDeck
                   users={users}
@@ -2789,6 +2866,7 @@ export function AdminDashboardModal({
                 telemetry={liveTelemetry}
                 audits={audits}
                 unresolvedErrorsCount={totalSystemErrorsCount}
+                onOpenErrors={() => setStatDetailView('system_errors')}
                 onOpenFullAudit={() => {
                   if (isLayoutEditMode) return;
                   setSystemSubTab('audit');
@@ -2797,7 +2875,8 @@ export function AdminDashboardModal({
               />
             ),
             system_cards: (
-              <div className="space-y-1.5">
+              <div className="relative space-y-1.5 pl-4">
+                <AdminCornerHelp k="system_sections_grid" className="top-0 left-0" />
                 <p className="text-[10px] font-black uppercase tracking-wider text-white">
                   SİSTEM BÖLMƏLƏRİ{' '}
                   <span className="normal-case font-semibold text-slate-400">
@@ -2876,7 +2955,8 @@ export function AdminDashboardModal({
 
         {/* SECTION 2: USERS, WORKERS, COURIERS (WITH CITY & LIVE STATUS DRILL-DOWN), MARKETS, COMPANIES */}
         {!superAdminView && !activeStaffPanelRole && bottomSection === 'users' && (
-          <div data-testid="admin-users-panel" className="space-y-3">
+          <div data-testid="admin-users-panel" className="relative space-y-3 pt-4">
+            <AdminCornerHelp k="subtab_users_header" className="top-0 left-0" />
             {/* Role Filter Tabs */}
             <div className="flex flex-wrap gap-1.5">
               {(
@@ -3438,7 +3518,8 @@ export function AdminDashboardModal({
               <span>Maliyyə və qaimələr bölməsi Super Admin tərəfindən bağlanıb.</span>
             </div>
           ) : (
-          <div data-testid="admin-finance-panel" className="space-y-3">
+          <div data-testid="admin-finance-panel" className="relative space-y-3 pt-4">
+            <AdminCornerHelp k="subtab_finance_header" className="top-0 left-0" />
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -3641,7 +3722,23 @@ export function AdminDashboardModal({
                         className="p-2 rounded-lg wl-cockpit-subcard border-amber-500/35 flex items-center justify-between gap-2 text-[11px]"
                       >
                         <div>
-                          <p className="font-bold text-white">{m.title}</p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveDiagnostic(
+                                buildMissingReceiptDiagnostic(m, [
+                                  {
+                                    label: 'Qaiməni Yarat / Göndər',
+                                    tone: 'amber',
+                                    onClick: () => handleFixMissing(m),
+                                  },
+                                ])
+                              )
+                            }
+                            className="text-left font-bold text-white hover:underline cursor-pointer"
+                          >
+                            {m.title}
+                          </button>
                           <p className="text-amber-200/90">
                             {m.reason} · {m.actorName || m.actorUid || 'İstifadəçi'} · {m.amountAzn} AZN
                           </p>
@@ -3681,7 +3778,8 @@ export function AdminDashboardModal({
 
         {/* SECTION 4: JOBS, PROFANITY MODERATION, ORDERS & REVIEWS */}
         {!superAdminView && !activeStaffPanelRole && bottomSection === 'jobs' && (
-          <div data-testid="admin-jobs-panel" className="space-y-3">
+          <div data-testid="admin-jobs-panel" className="relative space-y-3 pt-4">
+            <AdminCornerHelp k="subtab_jobs_header" className="top-0 left-0" />
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -4269,7 +4367,9 @@ export function AdminDashboardModal({
 
         {/* SECTION 5: ADMIN MENU & GOVERNANCE TOOLS (SMARTPHONE APP-GRID + RELOCATED SEARCH & 24H) */}
         {!superAdminView && !activeStaffPanelRole && bottomSection === 'menu' && (
-          <AdminMenuToolsView
+          <div className="relative pt-4">
+            <AdminCornerHelp k="subtab_menu_header" className="top-0 left-0" />
+            <AdminMenuToolsView
             accountUid={accountUid}
             isSuperAdmin={isSuperAdmin}
             canViewOperators={can('canViewOperators')}
@@ -4382,23 +4482,30 @@ export function AdminDashboardModal({
             onRefresh={refreshAll}
             onShowToast={onShowToast}
           />
+          </div>
         )}
 
         {/* SECTION 5C: YETKİLƏNDİR / VƏZİFƏLƏNDİR (CENTRALIZED ROLE & STAFF PERMISSIONS CENTER) */}
         {!superAdminView && !activeStaffPanelRole && bottomSection === 'roles' && (
-          <AdminRoleAuthorizationPanel
-            actorUid={accountUid}
-            onClose={() => setBottomSection('overview')}
-            onShowToast={onShowToast}
-          />
+          <div className="relative pt-4">
+            <AdminCornerHelp k="subtab_roles_header" className="top-0 left-0" />
+            <AdminRoleAuthorizationPanel
+              actorUid={accountUid}
+              onClose={() => setBottomSection('overview')}
+              onShowToast={onShowToast}
+            />
+          </div>
         )}
 
         {/* SECTION 5D: ADMIN & SUPER ADMIN GLOBAL THEMES CENTER */}
         {!superAdminView && !activeStaffPanelRole && bottomSection === 'themes' && (
-          <AdminThemesPanel
-            actorUid={accountUid}
-            onShowToast={onShowToast}
-          />
+          <div className="relative pt-4">
+            <AdminCornerHelp k="subtab_themes_header" className="top-0 left-0" />
+            <AdminThemesPanel
+              actorUid={accountUid}
+              onShowToast={onShowToast}
+            />
+          </div>
         )}
 
         {/* SECTION 6: SYSTEM GOVERNANCE (SEARCH FILTERS, UNDO, LIVE PREVIEW, SANCTIONS, CMS, LETTERS, OFFICE, AUDIT, SUPER ADMIN) */}
@@ -4425,7 +4532,8 @@ export function AdminDashboardModal({
             );
           });
           return (
-          <div className="space-y-3">
+          <div className="relative space-y-3 pt-4">
+            <AdminCornerHelp k="subtab_system_header" className="top-0 left-0" />
             {/* Global System Search Filter + Undo Bar */}
             <div
               data-testid="admin-system-filter-bar"
@@ -5489,6 +5597,11 @@ export function AdminDashboardModal({
           />
         </div>
       )}
+      <AdminErrorDiagnosticsModal
+        report={activeDiagnostic}
+        onClose={() => setActiveDiagnostic(null)}
+        onShowToast={onShowToast}
+      />
     </div>
   );
 

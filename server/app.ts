@@ -20,7 +20,12 @@ import { escapeHtml, maskPhoneNumber, recordAuditEvent } from '../src/core/secur
 import { createAiRouter } from './routes/aiRoutes.ts';
 import { createBigEyeRouter } from './routes/bigeyeRoutes.ts';
 import { createRoutingRouter } from './routes/routingRoutes.ts';
-import { createSyncStateRouter, type SyncStoreTelemetry } from './routes/syncStateRoutes.ts';
+import {
+  createSyncStateRouter,
+  detectPlatformFromRequest,
+  type OnlinePlatformsSnapshot,
+  type SyncStoreTelemetry,
+} from './routes/syncStateRoutes.ts';
 
 interface RateBucket {
   count: number;
@@ -111,6 +116,7 @@ export function createApiApp(options: ApiAppOptions = {}) {
   }
   const metricSamples: ApiMetricSample[] = [];
   let syncTelemetryGetter: (() => SyncStoreTelemetry) | null = null;
+  let syncClientRegistrar: ((req: Request) => OnlinePlatformsSnapshot) | null = null;
   let lastCpuUsage = process.cpuUsage();
   let lastCpuCheckMs = Date.now();
   let cachedCpuPercent = 18;
@@ -138,7 +144,7 @@ export function createApiApp(options: ApiAppOptions = {}) {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-WorkLife-Sync-Token, X-BigEye-Service-Token, X-BigEye-Role, X-BigEye-Actor, X-AI-Supervisor-Token'
+      'Content-Type, Authorization, X-WorkLife-Sync-Token, X-WorkLife-Client-Id, X-WorkLife-Platform, X-BigEye-Service-Token, X-BigEye-Role, X-BigEye-Actor, X-AI-Supervisor-Token'
     );
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -575,6 +581,9 @@ export function createApiApp(options: ApiAppOptions = {}) {
       onTelemetryReady: (getter) => {
         syncTelemetryGetter = getter;
       },
+      onClientRegistrarReady: (registrar) => {
+        syncClientRegistrar = registrar;
+      },
     })
   );
 
@@ -582,7 +591,7 @@ export function createApiApp(options: ApiAppOptions = {}) {
   app.use('/api/v1/route', createRoutingRouter());
 
   // Real-time system telemetry endpoint for Admin & Super Admin Cockpit
-  app.get('/api/v1/telemetry', (_req, res) => {
+  app.get('/api/v1/telemetry', (req, res) => {
     const nowTs = Date.now();
     const elapsedMs = Math.max(250, nowTs - lastCpuCheckMs);
     const deltaCpu = process.cpuUsage(lastCpuUsage);
@@ -603,6 +612,8 @@ export function createApiApp(options: ApiAppOptions = {}) {
     const ramPercent =
       totalMemBytes > 0 ? Math.min(99, Math.max(1, Math.round((usedMemBytes / totalMemBytes) * 100))) : 42;
 
+    const reqPlatform = detectPlatformFromRequest(req);
+    const registeredPlatforms = syncClientRegistrar ? syncClientRegistrar(req) : null;
     const syncStats: SyncStoreTelemetry = syncTelemetryGetter
       ? syncTelemetryGetter()
       : {
@@ -614,7 +625,24 @@ export function createApiApp(options: ApiAppOptions = {}) {
           unchangedHits: 0,
           avgStoreLatencyMs: 4.2,
           payloadBytesEstimate: 0,
+          onlinePlatforms: {
+            pcWeb: reqPlatform === 'pc_web' ? 1 : 0,
+            android: reqPlatform === 'android' ? 1 : 0,
+            apple: reqPlatform === 'apple' ? 1 : 0,
+            totalDevices: 1,
+          },
         };
+    const onlinePlatforms: OnlinePlatformsSnapshot =
+      registeredPlatforms && registeredPlatforms.totalDevices > 0
+        ? registeredPlatforms
+        : syncStats.onlinePlatforms.totalDevices > 0
+          ? syncStats.onlinePlatforms
+          : {
+              pcWeb: reqPlatform === 'pc_web' ? 1 : 0,
+              android: reqPlatform === 'android' ? 1 : 0,
+              apple: reqPlatform === 'apple' ? 1 : 0,
+              totalDevices: 1,
+            };
 
     const windowSamples = metricSamples.filter((m) => nowTs - m.ts <= 10_000);
     const reqPerSec = Number((windowSamples.length / 10).toFixed(1));
@@ -685,6 +713,7 @@ export function createApiApp(options: ApiAppOptions = {}) {
       netDownKbps,
       stateVersion: syncStats.stateVersion,
       keyCount: syncStats.keyCount,
+      onlinePlatforms,
       recentLogs,
     });
   });

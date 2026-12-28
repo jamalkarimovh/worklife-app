@@ -22,7 +22,7 @@ import {
 } from '../../services/worklifeStore.ts';
 import type { PublicUserDirectoryEntry } from '../auth/AuthContext.tsx';
 import { formatJobStatusAz, formatOrderStatusAz } from './adminLabels.ts';
-import { AdminCornerHelp } from './adminCornerHelp.tsx';
+import { AdminCornerHelp, type AdminCornerHelpKey } from './adminCornerHelp.tsx';
 
 export const ORDERED_STAFF_PANEL_ITEMS: Array<{
   roleId: StaffRoleId;
@@ -92,6 +92,7 @@ export function AdminOverviewLiveCommandDeck({
   const summaryTiles = [
     {
       label: 'İşsahibi',
+      helpKey: 'deck_employer' as AdminCornerHelpKey,
       value: String(employersCount),
       sub: `Cəmi üzv: ${users.length}`,
       colorClass: 'text-sky-300',
@@ -101,6 +102,7 @@ export function AdminOverviewLiveCommandDeck({
     },
     {
       label: 'Usta',
+      helpKey: 'deck_worker' as AdminCornerHelpKey,
       value: String(workersCount),
       sub: `Onlayn: ${onlineWorkersCount}`,
       colorClass: 'text-teal-300',
@@ -110,6 +112,7 @@ export function AdminOverviewLiveCommandDeck({
     },
     {
       label: 'Market',
+      helpKey: 'deck_market' as AdminCornerHelpKey,
       value: String(marketStores.length),
       sub: `Aktiv reklam: ${activePromosCount}`,
       colorClass: 'text-amber-300',
@@ -119,6 +122,7 @@ export function AdminOverviewLiveCommandDeck({
     },
     {
       label: 'Kuryer',
+      helpKey: 'deck_courier' as AdminCornerHelpKey,
       value: String(couriersCount),
       sub: `Onlayn: ${onlineCouriersCount}`,
       colorClass: 'text-pink-300',
@@ -128,6 +132,7 @@ export function AdminOverviewLiveCommandDeck({
     },
     {
       label: 'Açıq / İcrada Elan',
+      helpKey: 'deck_jobs' as AdminCornerHelpKey,
       value: String(openOrAssignedJobsCount),
       sub: `Cəmi elan: ${jobs.length}`,
       colorClass: 'text-cyan-300',
@@ -137,6 +142,7 @@ export function AdminOverviewLiveCommandDeck({
     },
     {
       label: 'Tamamlanan İş',
+      helpKey: 'deck_completed' as AdminCornerHelpKey,
       value: String(completedJobsCount),
       sub: `Onlayn indi: ${onlineUsersCount}`,
       colorClass: 'text-emerald-300',
@@ -146,6 +152,7 @@ export function AdminOverviewLiveCommandDeck({
     },
     {
       label: 'Material Sifarişləri',
+      helpKey: 'deck_orders' as AdminCornerHelpKey,
       value: String(orders.length),
       sub: `Çatdırılıb: ${orders.filter((o) => o.status === 'delivered').length}`,
       colorClass: 'text-orange-300',
@@ -155,6 +162,7 @@ export function AdminOverviewLiveCommandDeck({
     },
     {
       label: 'Aktiv Heyət (8 Rol)',
+      helpKey: 'deck_staff' as AdminCornerHelpKey,
       value: `${activeStaffCount}/${staffAccounts.length}`,
       sub: 'Vəzifə panelləri',
       colorClass: 'text-yellow-300',
@@ -175,23 +183,25 @@ export function AdminOverviewLiveCommandDeck({
         {summaryTiles.map((tile) => {
           const Icon = tile.icon;
           return (
-            <button
-              key={tile.label}
-              type="button"
-              onClick={tile.onClick}
-              className={`!min-w-0 rounded-xl bg-[#0E1729] border ${tile.borderClass} px-2.5 py-2 text-left transition-colors cursor-pointer space-y-0.5`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[9.5px] font-bold text-slate-300 truncate">
-                  {tile.label}
-                </span>
-                <Icon className={`w-3.5 h-3.5 shrink-0 ${tile.colorClass}`} />
-              </div>
-              <p className={`text-lg font-black font-mono leading-tight tabular-nums ${tile.colorClass}`}>
-                {tile.value}
-              </p>
-              <p className="text-[9px] text-slate-400 truncate">{tile.sub}</p>
-            </button>
+            <div key={tile.label} className="relative">
+              <AdminCornerHelp k={tile.helpKey} className="top-1 left-1" />
+              <button
+                type="button"
+                onClick={tile.onClick}
+                className={`w-full !min-w-0 rounded-xl bg-[#0E1729] border ${tile.borderClass} pl-4 pr-2 py-2 text-left transition-colors cursor-pointer space-y-0.5`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[9.5px] font-bold text-slate-300 truncate">
+                    {tile.label}
+                  </span>
+                  <Icon className={`w-3.5 h-3.5 shrink-0 ${tile.colorClass}`} />
+                </div>
+                <p className={`text-lg font-black font-mono leading-tight tabular-nums ${tile.colorClass}`}>
+                  {tile.value}
+                </p>
+                <p className="text-[9px] text-slate-400 truncate">{tile.sub}</p>
+              </button>
+            </div>
           );
         })}
       </div>
@@ -199,7 +209,8 @@ export function AdminOverviewLiveCommandDeck({
       {/* 2. 2-Column Live Activity Feed (Real-Time Synced) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         {/* Recent Active Jobs */}
-        <div className="rounded-2xl bg-[#111B2E] border border-[#293A57] p-3 space-y-2">
+        <div className="relative rounded-2xl bg-[#111B2E] border border-[#293A57] p-3 pl-5 space-y-2">
+          <AdminCornerHelp k="deck_recent_jobs" className="top-1.5 left-1.5" />
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-black text-white inline-flex items-center gap-1.5">
               <BriefcaseBusiness className="w-3.5 h-3.5 text-cyan-400" />
@@ -247,7 +258,8 @@ export function AdminOverviewLiveCommandDeck({
         </div>
 
         {/* Recent Material Orders & Support Activity */}
-        <div className="rounded-2xl bg-[#111B2E] border border-[#293A57] p-3 space-y-2">
+        <div className="relative rounded-2xl bg-[#111B2E] border border-[#293A57] p-3 pl-5 space-y-2">
+          <AdminCornerHelp k="deck_recent_orders" className="top-1.5 left-1.5" />
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-black text-white inline-flex items-center gap-1.5">
               <Headphones className="w-3.5 h-3.5 text-amber-400" />

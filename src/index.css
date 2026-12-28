@@ -1237,3 +1237,8 @@
 [data-testid="admin-staff-panel-overlay"] .wl-operator-panel {
   top: 28px !important;
 }
+[data-testid="admin-staff-panel-overlay"] .wl-operator-panel:not(.fixed) {
+  margin-top: 28px !important;
+  height: calc(100vh - 28px) !important;
+  min-height: calc(100vh - 28px) !important;
+}

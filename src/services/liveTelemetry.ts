@@ -7,6 +7,15 @@ export interface TelemetryEventItem {
   level: 'info' | 'warn' | 'error';
 }
 
+export type ClientPlatformKind = 'pc_web' | 'android' | 'apple';
+
+export interface OnlinePlatformsTelemetry {
+  pcWeb: number;
+  android: number;
+  apple: number;
+  totalDevices: number;
+}
+
 export interface ServerTelemetryPayload {
   apiVersion: string;
   timestampIso: string;
@@ -31,6 +40,7 @@ export interface ServerTelemetryPayload {
   netDownKbps: number;
   stateVersion: number;
   keyCount: number;
+  onlinePlatforms?: OnlinePlatformsTelemetry;
   recentLogs: TelemetryEventItem[];
 }
 
@@ -59,6 +69,7 @@ export interface LiveTelemetrySnapshot {
   sseConnected: boolean;
   stateVersion: number;
   uptimePercent: number;
+  onlinePlatforms: OnlinePlatformsTelemetry & { localPlatform: ClientPlatformKind };
   upSeries: number[];
   downSeries: number[];
   pingSeries: number[];
@@ -225,13 +236,47 @@ export function recordSyncCacheEvent(hit: boolean, latencyMs: number, version?: 
   }
 }
 
+const CLIENT_SESSION_ID_KEY = 'worklife_client_session_id_v1';
+let fallbackSessionId: string | null = null;
+
+export function detectLocalClientPlatform(): ClientPlatformKind {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'pc_web';
+  const cap = (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+  const capPlat = cap?.getPlatform?.();
+  if (capPlat === 'android') return 'android';
+  if (capPlat === 'ios') return 'apple';
+  const ua = navigator.userAgent || '';
+  if (/android/i.test(ua)) return 'android';
+  if (/iphone|ipad|ipod|macintosh|mac os x/i.test(ua)) return 'apple';
+  return 'pc_web';
+}
+
+export function getStableClientSessionId(): string {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const existing = window.sessionStorage.getItem(CLIENT_SESSION_ID_KEY);
+      if (existing && existing.length >= 6) return existing;
+      const created = `wl_cli_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      window.sessionStorage.setItem(CLIENT_SESSION_ID_KEY, created);
+      return created;
+    }
+  } catch {
+    // Safe fallback for restricted WebViews / tests
+  }
+  if (!fallbackSessionId) {
+    fallbackSessionId = `wl_cli_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+  return fallbackSessionId;
+}
+
 export async function pollLiveTelemetryFromServer(apiBase: string): Promise<void> {
   const isTestMode = typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
   if (isTestMode || typeof fetch === 'undefined') return;
 
   const base = apiBase.replace(/\/+$/, '');
   const useHealthFallback = !telemetryEndpointSupported;
-  const targetPath = useHealthFallback ? '/api/v1/health' : '/api/v1/telemetry';
+  const qs = `platform=${encodeURIComponent(detectLocalClientPlatform())}&clientId=${encodeURIComponent(getStableClientSessionId())}`;
+  const targetPath = useHealthFallback ? '/api/v1/health' : `/api/v1/telemetry?${qs}`;
   const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   try {
@@ -412,8 +457,22 @@ export function getLiveTelemetrySnapshot(context: {
   const dbHealthPercent =
     srv?.dbHealthPercent ??
     Math.max(70, Number((100 - context.unresolvedErrorsCount * 2 - context.missingReceiptsCount * 1.5).toFixed(1)));
+  const localPlatform = detectLocalClientPlatform();
+  const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+  let pcWeb = srv?.onlinePlatforms?.pcWeb ?? 0;
+  let android = srv?.onlinePlatforms?.android ?? 0;
+  let apple = srv?.onlinePlatforms?.apple ?? 0;
+  if (isBrowserOnline) {
+    if (localPlatform === 'pc_web') pcWeb = Math.max(1, pcWeb);
+    else if (localPlatform === 'android') android = Math.max(1, android);
+    else if (localPlatform === 'apple') apple = Math.max(1, apple);
+  }
+  const totalDevices = pcWeb + android + apple;
+  const onlinePlatforms = { pcWeb, android, apple, totalDevices, localPlatform };
+
   const wsActiveConnections = Math.max(
     srv?.wsActiveConnections ?? 0,
+    totalDevices,
     context.onlineUsersCount + (sseConnected ? 1 : 0)
   );
   const uptimePercent =
@@ -487,6 +546,7 @@ export function getLiveTelemetrySnapshot(context: {
     sseConnected,
     stateVersion: Math.max(knownStateVersion, srv?.stateVersion ?? 0),
     uptimePercent,
+    onlinePlatforms,
     upSeries: [...sparklines.upSeries],
     downSeries: [...sparklines.downSeries],
     pingSeries: [...sparklines.pingSeries],

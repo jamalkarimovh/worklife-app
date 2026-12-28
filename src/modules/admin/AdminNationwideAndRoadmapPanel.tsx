@@ -453,14 +453,15 @@ export function AdminNationwideAndRoadmapPanel({
         <div data-testid="admin-40-regions-directory" className="space-y-2.5 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="relative flex-1 min-w-[200px] max-w-xs">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <AdminCornerHelp k="region_search" className="top-1 left-1" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 data-testid="admin-region-search-input"
                 value={regionQuery}
                 onChange={(e) => setRegionQuery(e.target.value)}
                 placeholder="Şəhər və ya rayon axtar..."
-                className="w-full h-8 pl-8 pr-3 rounded-lg bg-[#0B1324] border border-[#293A57] focus:border-teal-400 text-[11px] text-white placeholder:text-slate-500 outline-none"
+                className="w-full h-8 pl-10 pr-3 rounded-lg bg-[#0B1324] border border-[#293A57] focus:border-teal-400 text-[11px] text-white placeholder:text-slate-500 outline-none"
               />
             </div>
 
@@ -475,19 +476,21 @@ export function AdminNationwideAndRoadmapPanel({
                   { id: 'karabakh', label: `Qarabağ (${karabakhCities.length})` },
                 ] as Array<{ id: RegionListFilter; label: string }>
               ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  data-testid={`admin-region-filter-${f.id}`}
-                  onClick={() => setRegionFilter(f.id)}
-                  className={`!min-w-0 h-7 px-2.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
-                    regionFilter === f.id
-                      ? 'bg-teal-500/20 border-teal-400 text-teal-200'
-                      : 'bg-[#0B1324] border-[#293A57] text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {f.label}
-                </button>
+                <div key={f.id} className="relative">
+                  <AdminCornerHelp k="region_filter" className="top-0.5 left-0.5" />
+                  <button
+                    type="button"
+                    data-testid={`admin-region-filter-${f.id}`}
+                    onClick={() => setRegionFilter(f.id)}
+                    className={`!min-w-0 h-7 pl-4 pr-2.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                      regionFilter === f.id
+                        ? 'bg-teal-500/20 border-teal-400 text-teal-200'
+                        : 'bg-[#0B1324] border-[#293A57] text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                </div>
               ))}
             </div>
           </div>

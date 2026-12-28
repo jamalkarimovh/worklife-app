@@ -71,4 +71,30 @@ describe('Express API v1 & legacy endpoints', () => {
     expect(r3.status).toBe(429);
     expect(r3.body.error).toBe('RATE_LIMIT_EXCEEDED');
   });
+
+  it('tracks real client platforms (PC/Web, Android, Apple) on /api/v1/telemetry without fake splits', async () => {
+    const app = createApiApp({ syncStatePersistPath: null });
+
+    const pcRes = await request(app)
+      .get('/api/v1/telemetry?platform=pc_web&clientId=pc_chrome_1')
+      .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0');
+    expect(pcRes.status).toBe(200);
+    expect(pcRes.body.onlinePlatforms).toEqual({
+      pcWeb: 1,
+      android: 0,
+      apple: 0,
+      totalDevices: 1,
+    });
+
+    const androidRes = await request(app)
+      .get('/api/v1/telemetry?clientId=android_apk_1')
+      .set('User-Agent', 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 WorkLife/3.0');
+    expect(androidRes.status).toBe(200);
+    expect(androidRes.body.onlinePlatforms).toEqual({
+      pcWeb: 1,
+      android: 1,
+      apple: 0,
+      totalDevices: 2,
+    });
+  });
 });

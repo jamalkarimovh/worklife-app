@@ -4,6 +4,8 @@ import {
   storageSetSilent,
 } from '../core/storage.ts';
 import {
+  detectLocalClientPlatform,
+  getStableClientSessionId,
   recordNetworkTelemetrySample,
   recordSseConnectionState,
   recordSyncCacheEvent,
@@ -931,6 +933,8 @@ export function startCloudSync(options: StartCloudSyncOptions = {}): () => void 
     const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     try {
       const qs = new URLSearchParams();
+      qs.set('platform', detectLocalClientPlatform());
+      qs.set('clientId', getStableClientSessionId());
       if (!isInitialHydration && knownVersion > 0) {
         qs.set('sinceVersion', String(knownVersion));
         if (knownBootId) qs.set('bootId', knownBootId);
@@ -1062,7 +1066,9 @@ export function startCloudSync(options: StartCloudSyncOptions = {}): () => void 
   const connectStream = () => {
     if (stopped || typeof EventSource === 'undefined') return;
     try {
-      eventSource = new EventSource(streamEndpoint);
+      const streamSep = streamEndpoint.includes('?') ? '&' : '?';
+      const streamUrlWithClient = `${streamEndpoint}${streamSep}platform=${encodeURIComponent(detectLocalClientPlatform())}&clientId=${encodeURIComponent(getStableClientSessionId())}`;
+      eventSource = new EventSource(streamUrlWithClient);
       eventSource.addEventListener('ready', (ev) => {
         try {
           sseReconnectAttempt = 0;
