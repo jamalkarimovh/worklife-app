@@ -1,6 +1,7 @@
 import { recordAuditEvent, sanitizeText } from '../../core/security.ts';
 import { storageGet, storageSet } from '../../core/storage.ts';
 import { notifyStateChange } from '../../services/store/eventBus.ts';
+import type { UniversalItemStyle } from './universalLayoutStore.ts';
 
 export const CUSTOM_BLUEPRINT_STORAGE_KEY = 'worklife_custom_blueprint_v1';
 
@@ -53,6 +54,7 @@ export interface CustomBlueprintElement {
   createdAtIso: string;
   updatedAtIso: string;
   createdByUid: string;
+  customStyle?: UniversalItemStyle;
 }
 
 export const BLUEPRINT_BUTTON_VARIANTS: Array<{
@@ -187,6 +189,9 @@ export function createBlueprintElement(
     tone?: BlueprintColorTone;
     x?: number;
     y?: number;
+    width?: number;
+    height?: number;
+    customStyle?: UniversalItemStyle;
     createdByUid: string;
   }
 ): { nextItems: CustomBlueprintElement[]; created: CustomBlueprintElement } {
@@ -196,8 +201,8 @@ export function createBlueprintElement(
   const variantMeta =
     BLUEPRINT_BUTTON_VARIANTS.find((v) => v.id === variant) || BLUEPRINT_BUTTON_VARIANTS[0];
 
-  const defaultW = params.kind === 'section' ? 320 : variantMeta.defaultW;
-  const defaultH = params.kind === 'section' ? 160 : variantMeta.defaultH;
+  const defaultW = params.width ?? (params.kind === 'section' ? 320 : variantMeta.defaultW);
+  const defaultH = params.height ?? (params.kind === 'section' ? 160 : variantMeta.defaultH);
   const stagger = (existingInScreen % 6) * 24;
   const vpW = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vpH = typeof window !== 'undefined' ? window.innerHeight : 720;
@@ -235,6 +240,7 @@ export function createBlueprintElement(
     createdAtIso: nowIso,
     updatedAtIso: nowIso,
     createdByUid: params.createdByUid,
+    customStyle: params.customStyle,
   };
 
   return {
@@ -288,7 +294,7 @@ export function updateBlueprintElement(
       | 'locked'
       | 'status'
     >
-  >
+  > & { customStyle?: UniversalItemStyle | null }
 ): CustomBlueprintElement[] {
   return items.map((item) => {
     if (item.id !== id) return item;
@@ -306,6 +312,12 @@ export function updateBlueprintElement(
           : nextSpec.trim().length > 0
             ? 'spec_ready'
             : 'waiting_spec';
+    const nextCustomStyle =
+      patch.customStyle === null
+        ? undefined
+        : patch.customStyle !== undefined
+          ? patch.customStyle
+          : item.customStyle;
     return {
       ...item,
       label: patch.label !== undefined ? sanitizeText(patch.label, 80) || item.label : item.label,
@@ -321,6 +333,7 @@ export function updateBlueprintElement(
         patch.height !== undefined ? Math.max(minH, snapToBlueprintGrid(patch.height)) : item.height,
       locked: patch.locked ?? item.locked,
       status: nextStatus,
+      customStyle: nextCustomStyle,
       updatedAtIso: new Date().toISOString(),
     };
   });

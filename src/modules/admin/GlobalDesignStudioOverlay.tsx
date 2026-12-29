@@ -28,6 +28,7 @@ import {
   Maximize2,
   Minus,
   Move,
+  Palette,
   Plus,
   Redo2,
   RotateCcw,
@@ -47,6 +48,7 @@ import {
   BLUEPRINT_COLOR_TONES,
   BLUEPRINT_ICON_LIST,
   createBlueprintElement,
+  duplicateBlueprintElement,
   formatBlueprintPlanMarkdown,
   getBlueprintsForContext,
   loadCustomBlueprints,
@@ -57,9 +59,11 @@ import {
   type BlueprintIconName,
   type CustomBlueprintElement,
 } from './customBlueprintStore.ts';
+import { PultStyleEditorPanel } from './PultStyleEditorPanel.tsx';
 import {
   addCustomButtonToContext,
   alignUniversalZoneOffsets,
+  captureComputedStyleFromElement,
   cyclePastedItemSize,
   cycleUniversalItemOpacity,
   cycleUniversalItemSize,
@@ -77,15 +81,19 @@ import {
   removePastedItem,
   reorderUniversalZoneItem,
   resetUniversalItemOffset,
+  resetUniversalItemStyle,
   resetUniversalZone,
+  resolveStyleToCssProperties,
   saveDpadPos,
   saveFloatingDesignPos,
   saveUniversalUiLayout,
+  setUniversalItemStyle,
   stepUniversalZoneItem,
   subscribeUniversalLayout,
   toggleUniversalHiddenItem,
   UNIVERSAL_QUICK_ADD_PRESETS,
   type UniversalActionSpec,
+  type UniversalItemStyle,
   type UniversalSize,
   type UniversalUiLayoutMap,
 } from './universalLayoutStore.ts';
@@ -355,7 +363,48 @@ function applyUniversalLayoutToDom(
         item.el.removeAttribute('data-wl-size');
       }
 
-      const opacityVal = opacities[item.itemKey];
+      const stylesMap = override?.styles ?? {};
+      const customStyle = stylesMap[item.itemKey];
+      const MANAGED_CSS_KEYS: Array<keyof CSSStyleDeclaration> = [
+        'width',
+        'height',
+        'background',
+        'backgroundColor',
+        'color',
+        'borderWidth',
+        'borderStyle',
+        'borderColor',
+        'borderRadius',
+        'fontSize',
+        'fontWeight',
+        'textAlign',
+        'padding',
+        'boxShadow',
+        'backdropFilter',
+      ];
+      if (customStyle && Object.keys(customStyle).length > 0) {
+        const cssMap = resolveStyleToCssProperties(customStyle);
+        for (const k of MANAGED_CSS_KEYS) {
+          const v = cssMap[k as string];
+          item.el.style.setProperty(
+            String(k).replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`),
+            v ?? ''
+          );
+        }
+        item.el.dataset.wlCustomStyleApplied = '1';
+      } else if (item.el.dataset.wlCustomStyleApplied === '1') {
+        for (const k of MANAGED_CSS_KEYS) {
+          item.el.style.removeProperty(
+            String(k).replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)
+          );
+        }
+        delete item.el.dataset.wlCustomStyleApplied;
+      }
+
+      const opacityVal =
+        customStyle?.opacityPct !== undefined && customStyle.opacityPct < 100
+          ? Number((customStyle.opacityPct / 100).toFixed(2))
+          : opacities[item.itemKey];
       if (typeof opacityVal === 'number' && opacityVal < 1) {
         item.el.style.opacity = String(opacityVal);
         item.el.dataset.wlOpacityApplied = '1';
@@ -365,10 +414,23 @@ function applyUniversalLayoutToDom(
       }
 
       const off = offsets[item.itemKey];
+      const scaleVal =
+        customStyle?.scalePct !== undefined && customStyle.scalePct !== 100
+          ? Number((customStyle.scalePct / 100).toFixed(2))
+          : 1;
+      const transformParts: string[] = [];
       if (off && (off.x !== 0 || off.y !== 0)) {
-        item.el.style.transform = `translate(${off.x}px, ${off.y}px)`;
-        item.el.style.position = 'relative';
-        item.el.style.zIndex = '45';
+        transformParts.push(`translate(${off.x}px, ${off.y}px)`);
+      }
+      if (scaleVal !== 1) {
+        transformParts.push(`scale(${scaleVal})`);
+      }
+      if (transformParts.length > 0) {
+        item.el.style.transform = transformParts.join(' ');
+        if (off && (off.x !== 0 || off.y !== 0)) {
+          item.el.style.position = 'relative';
+          item.el.style.zIndex = '45';
+        }
         item.el.dataset.wlOffsetApplied = '1';
         let cur: HTMLElement | null = item.el.parentElement;
         let depth = 0;
@@ -455,6 +517,8 @@ export function GlobalDesignStudioOverlay({
   const [showCreateBtnPicker, setShowCreateBtnPicker] = useState(false);
   const [createBtnTone, setCreateBtnTone] = useState<BlueprintColorTone>('emerald');
   const [createBtnIcon, setCreateBtnIcon] = useState<BlueprintIconName>('sparkles');
+  const [styleEditorOpen, setStyleEditorOpen] = useState(false);
+  const [copiedStyleClipboard, setCopiedStyleClipboard] = useState<UniversalItemStyle | null>(null);
 
   useEffect(() => {
     return subscribeWorkLifeState(() => {
@@ -524,6 +588,71 @@ export function GlobalDesignStudioOverlay({
   };
 
   const screenBlueprintCount = getBlueprintsForContext(blueprints, activeContextKey).length;
+  const activeBlueprint = selectedBlueprintId
+    ? blueprints.find((b) => b.id === selectedBlueprintId) ?? null
+    : null;
+
+  const findSelectedDomElement = (): HTMLElement | null => {
+    if (!selected) return null;
+    for (const z of zonesRef.current) {
+      if (z.zoneId !== selected.zoneId) continue;
+      const found = z.items.find((it) => it.itemKey === selected.itemKey);
+      if (found) return found.el;
+    }
+    if (selected.testId && typeof document !== 'undefined') {
+      return document.querySelector<HTMLElement>(`[data-testid="${selected.testId}"]`);
+    }
+    return null;
+  };
+
+  const handleExactCloneSelected = () => {
+    if (activeBlueprint) {
+      const { nextItems, created } = duplicateBlueprintElement(
+        blueprints,
+        activeBlueprint.id,
+        accountUid || 'admin'
+      );
+      if (!created) return;
+      commitBlueprints(nextItems, `Birebir klon yaradıldı: ${created.code}`);
+      setSelectedBlueprintId(created.id);
+      onShowToast(`"${created.label}" birebir hazır düymə kimi yaradıldı (${created.code})`);
+      return;
+    }
+    const targetEl = findSelectedDomElement();
+    if (!targetEl) {
+      onShowToast('Əvvəl birebir kopyalamaq istədiyiniz düymə və ya bölməni seçin');
+      return;
+    }
+    const captured = captureComputedStyleFromElement(targetEl);
+    const explicitStyle =
+      selected ? draftMap.zones[selected.zoneId]?.styles?.[selected.itemKey] || {} : {};
+    const mergedStyle: UniversalItemStyle = {
+      ...captured.style,
+      ...explicitStyle,
+    };
+    const { nextItems, created } = createBlueprintElement(blueprints, {
+      kind: captured.kind,
+      buttonVariant:
+        mergedStyle.shapePreset === 'pill'
+          ? 'pill'
+          : mergedStyle.shapePreset === 'circle'
+            ? 'icon_circle'
+            : 'primary',
+      contextKey: activeContextKey,
+      contextLabel: activeContextLabel,
+      label: explicitStyle.customLabel || captured.label,
+      width: explicitStyle.widthPx ?? captured.width,
+      height: explicitStyle.heightPx ?? captured.height,
+      x: captured.x,
+      y: captured.y,
+      customStyle: mergedStyle,
+      createdByUid: accountUid || 'admin',
+    });
+    commitBlueprints(nextItems, `Birebir düymə/bölmə klonu yaradıldı: ${created.code}`);
+    setSelected(null);
+    setSelectedBlueprintId(created.id);
+    onShowToast(`"${created.label}" birebir hazır düymə kimi yaradıldı (${created.code})`);
+  };
 
   const [floatingPos, setFloatingPos] = useState(() => loadFloatingDesignPos());
   const [dpadPos, setDpadPos] = useState(() => loadDpadPos());
@@ -1398,6 +1527,90 @@ export function GlobalDesignStudioOverlay({
         onShowToast={onShowToast}
       />
 
+      {/* Floating Style Editor Inspector ("Redaktə Et") */}
+      {isManagementAccount && isDesignActive && styleEditorOpen && (selected || activeBlueprint) && (
+        <PultStyleEditorPanel
+          targetLabel={activeBlueprint ? `${activeBlueprint.code} · ${activeBlueprint.label}` : selected?.label || 'Element'}
+          targetKind={activeBlueprint ? 'blueprint' : 'element'}
+          style={
+            activeBlueprint
+              ? { ...(activeBlueprint.customStyle || {}), customLabel: activeBlueprint.label }
+              : selected
+                ? draftMap.zones[selected.zoneId]?.styles?.[selected.itemKey] || {}
+                : {}
+          }
+          hasCopiedStyle={Boolean(copiedStyleClipboard)}
+          onChange={(patch) => {
+            if (activeBlueprint) {
+              const { customLabel, ...stylePatch } = patch;
+              const nextStyle: UniversalItemStyle = {
+                ...(activeBlueprint.customStyle || {}),
+                ...stylePatch,
+              };
+              const next = updateBlueprintElement(blueprints, activeBlueprint.id, {
+                customStyle: nextStyle,
+                ...(customLabel !== undefined && customLabel.trim()
+                  ? { label: customLabel }
+                  : {}),
+                ...(stylePatch.widthPx !== undefined ? { width: stylePatch.widthPx } : {}),
+                ...(stylePatch.heightPx !== undefined ? { height: stylePatch.heightPx } : {}),
+              });
+              commitBlueprints(next);
+            } else if (selected) {
+              mutateDraft((prev) =>
+                setUniversalItemStyle(prev, selected.zoneId, selected.itemKey, patch)
+              );
+            }
+          }}
+          onCopyStyle={() => {
+            const currentStyle = activeBlueprint
+              ? activeBlueprint.customStyle || {}
+              : selected
+                ? draftMap.zones[selected.zoneId]?.styles?.[selected.itemKey] || {}
+                : {};
+            const fallbackCaptured =
+              !activeBlueprint && Object.keys(currentStyle).length === 0
+                ? (() => {
+                    const el = findSelectedDomElement();
+                    return el ? captureComputedStyleFromElement(el).style : {};
+                  })()
+                : currentStyle;
+            setCopiedStyleClipboard(fallbackCaptured);
+            onShowToast('Stil kopyalandı — başqa düyməyə Yapışdır vura bilərsiniz');
+          }}
+          onPasteStyle={() => {
+            if (!copiedStyleClipboard) return;
+            if (activeBlueprint) {
+              const next = updateBlueprintElement(blueprints, activeBlueprint.id, {
+                customStyle: { ...copiedStyleClipboard },
+                ...(copiedStyleClipboard.widthPx ? { width: copiedStyleClipboard.widthPx } : {}),
+                ...(copiedStyleClipboard.heightPx ? { height: copiedStyleClipboard.heightPx } : {}),
+              });
+              commitBlueprints(next);
+            } else if (selected) {
+              mutateDraft((prev) =>
+                setUniversalItemStyle(prev, selected.zoneId, selected.itemKey, copiedStyleClipboard)
+              );
+            }
+            onShowToast('Kopyalanmış stil tətbiq edildi');
+          }}
+          onResetStyle={() => {
+            if (activeBlueprint) {
+              const next = updateBlueprintElement(blueprints, activeBlueprint.id, {
+                customStyle: null,
+              });
+              commitBlueprints(next);
+            } else if (selected) {
+              mutateDraft((prev) =>
+                resetUniversalItemStyle(prev, selected.zoneId, selected.itemKey)
+              );
+            }
+            onShowToast('Standart görünüşə qaytarıldı');
+          }}
+          onClose={() => setStyleEditorOpen(false)}
+        />
+      )}
+
       {/* MANAGEMENT-ONLY UNIFIED FLOATING DIZAYN PULTU & FLOATING FAB (NO TOP BAR!) */}
       {isManagementAccount && (
         <>
@@ -1885,14 +2098,45 @@ export function GlobalDesignStudioOverlay({
                   )}
 
                   {/* Selected Item Quick Controls (Moved Inside Pult) */}
-                  {(selected || activePasted) && (
+                  {(selected || activePasted || activeBlueprint) && (
                     <div
                       data-testid="global-design-selected-bar"
                       className="rounded-xl bg-[#111B2E] border border-[#FACC15] p-1.5 space-y-1"
                     >
                       <p className="text-[8.5px] font-black text-yellow-300 truncate">
-                        Seçili: <span className="text-white">{activePasted ? activePasted.label : selected?.label}</span>
+                        Seçili:{' '}
+                        <span className="text-white">
+                          {activeBlueprint
+                            ? `${activeBlueprint.code} · ${activeBlueprint.label}`
+                            : activePasted
+                              ? activePasted.label
+                              : selected?.label}
+                        </span>
                       </p>
+                      <div className="grid grid-cols-2 gap-1">
+                        <button
+                          type="button"
+                          data-testid="pult-edit-selected-btn"
+                          onClick={() => setStyleEditorOpen((v) => !v)}
+                          className={`!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg border text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${
+                            styleEditorOpen
+                              ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                              : 'bg-[#2A220B] border-[#D4AF37] text-amber-200'
+                          }`}
+                        >
+                          <Palette className="w-3 h-3 shrink-0" />
+                          <span>Redaktə Et</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="pult-clone-exact-btn"
+                          onClick={handleExactCloneSelected}
+                          className="!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-200 text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <ClipboardCopy className="w-3 h-3 shrink-0" />
+                          <span>Birebir Düzəlt</span>
+                        </button>
+                      </div>
                       <div className="flex flex-wrap gap-1">
                         {selected && (
                           <>

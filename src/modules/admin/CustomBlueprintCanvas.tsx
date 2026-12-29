@@ -35,6 +35,7 @@ import {
   type BlueprintIconName,
   type CustomBlueprintElement,
 } from './customBlueprintStore.ts';
+import { resolveStyleToCssProperties } from './universalLayoutStore.ts';
 
 function BlueprintIcon({
   name,
@@ -341,32 +342,40 @@ export function CustomBlueprintCanvas({
                 }
               }}
               style={{
+                ...(item.customStyle ? resolveStyleToCssProperties(item.customStyle) : {}),
+                ...(item.customStyle?.scalePct && item.customStyle.scalePct !== 100
+                  ? { transform: `scale(${Number((item.customStyle.scalePct / 100).toFixed(2))})` }
+                  : {}),
                 left: `${x}px`,
                 top: `${y}px`,
                 width: `${width}px`,
                 height: `${height}px`,
               }}
-              className={`pointer-events-auto absolute select-none transition-shadow shadow-xl border-2 ${shapeClass} ${tone.bgClass} ${tone.borderClass} ${tone.textClass} ${
+              className={`pointer-events-auto absolute select-none transition-shadow ${
+                item.customStyle ? '' : `shadow-xl border-2 ${shapeClass} ${tone.bgClass} ${tone.borderClass} ${tone.textClass}`
+              } ${
                 isSelected && isDesignActive
                   ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-transparent'
                   : ''
               } ${showHandles ? 'cursor-move' : 'cursor-pointer'}`}
             >
               {/* Compact code / status / lock corner badge */}
-              <div className="absolute -top-2.5 left-2 flex items-center gap-1 pointer-events-none">
-                <span className="px-1.5 py-0 rounded bg-[#060B15] border border-slate-600 text-[7.5px] font-mono font-bold text-slate-200 leading-tight">
+              <div className="absolute -top-3 left-1.5 flex items-center gap-1 pointer-events-none">
+                <span className="px-1 py-0 rounded bg-[#060B15] border border-slate-600 text-[7px] font-mono font-bold text-slate-200 leading-tight whitespace-nowrap">
                   {item.code}
                 </span>
                 {item.locked && (
-                  <span className="px-1 py-0 rounded bg-[#2A220B] border border-[#FACC15] text-yellow-200 text-[7.5px] inline-flex items-center">
+                  <span className="px-1 py-0 rounded bg-[#2A220B] border border-[#FACC15] text-yellow-200 text-[7px] inline-flex items-center">
                     <Lock className="w-2 h-2" />
                   </span>
                 )}
               </div>
 
               {item.kind === 'button' ? (
-                <div className="w-full h-full px-2.5 flex items-center justify-center gap-1.5 overflow-hidden">
-                  <BlueprintIcon name={item.icon} className="w-4 h-4 shrink-0" />
+                <div className="w-full h-full px-2 flex items-center justify-center gap-1 overflow-hidden">
+                  {(item.buttonVariant === 'icon_circle' || !item.customStyle || width >= 136) && (
+                    <BlueprintIcon name={item.icon} className="w-3.5 h-3.5 shrink-0" />
+                  )}
                   {item.buttonVariant !== 'icon_circle' && (
                     <span
                       className={`truncate font-black ${

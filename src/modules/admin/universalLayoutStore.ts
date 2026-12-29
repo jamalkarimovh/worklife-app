@@ -41,12 +41,50 @@ export interface UniversalPastedItem {
   actionSpec: UniversalActionSpec;
 }
 
+export type UniversalShapePreset =
+  | 'default'
+  | 'sharp'
+  | 'soft'
+  | 'card'
+  | 'pill'
+  | 'circle'
+  | 'glass';
+
+export type UniversalBorderStyle = 'solid' | 'dashed' | 'dotted';
+export type UniversalShadowPreset = 'none' | 'soft' | 'gold_glow' | 'emerald_glow' | 'glass_blur';
+export type UniversalTextAlign = 'left' | 'center' | 'right';
+
+export interface UniversalItemStyle {
+  widthPx?: number;
+  heightPx?: number;
+  scalePct?: number;
+  bgColor?: string;
+  gradientEnabled?: boolean;
+  bgColor2?: string;
+  gradientAngleDeg?: number;
+  textColor?: string;
+  borderWidthPx?: number;
+  borderColor?: string;
+  borderStyle?: UniversalBorderStyle;
+  shapePreset?: UniversalShapePreset;
+  borderRadiusPx?: number;
+  fontSizePx?: number;
+  fontWeight?: 400 | 500 | 600 | 700 | 800 | 900;
+  textAlign?: UniversalTextAlign;
+  opacityPct?: number;
+  paddingPx?: number;
+  shadowPreset?: UniversalShadowPreset;
+  rawBoxShadow?: string;
+  customLabel?: string;
+}
+
 export interface UniversalZoneOverride {
   order: string[];
   hidden: string[];
   sizes: Record<string, UniversalSize>;
   offsets?: Record<string, UniversalItemOffset>;
   opacities?: Record<string, number>;
+  styles?: Record<string, UniversalItemStyle>;
 }
 
 export interface UniversalUiLayoutMap {
@@ -179,14 +217,24 @@ export function normalizeUniversalUiLayout(
           }
         }
       }
+      const styles: Record<string, UniversalItemStyle> = {};
+      if (z.styles && typeof z.styles === 'object') {
+        for (const [k, st] of Object.entries(z.styles)) {
+          const clean = sanitizeUniversalItemStyle(st);
+          if (clean && Object.keys(clean).length > 0) {
+            styles[k] = clean;
+          }
+        }
+      }
       if (
         order.length > 0 ||
         hidden.length > 0 ||
         Object.keys(sizes).length > 0 ||
         Object.keys(offsets).length > 0 ||
-        Object.keys(opacities).length > 0
+        Object.keys(opacities).length > 0 ||
+        Object.keys(styles).length > 0
       ) {
-        cleanZones[zoneId] = { order, hidden, sizes, offsets, opacities };
+        cleanZones[zoneId] = { order, hidden, sizes, offsets, opacities, styles };
       }
     }
   }
@@ -779,4 +827,328 @@ export function removePastedItem(
     }
   }
   return nextMap;
+}
+
+const VALID_SHAPE_PRESETS = new Set<UniversalShapePreset>([
+  'default',
+  'sharp',
+  'soft',
+  'card',
+  'pill',
+  'circle',
+  'glass',
+]);
+const VALID_BORDER_STYLES = new Set<UniversalBorderStyle>(['solid', 'dashed', 'dotted']);
+const VALID_SHADOW_PRESETS = new Set<UniversalShadowPreset>([
+  'none',
+  'soft',
+  'gold_glow',
+  'emerald_glow',
+  'glass_blur',
+]);
+const VALID_TEXT_ALIGNS = new Set<UniversalTextAlign>(['left', 'center', 'right']);
+const VALID_FONT_WEIGHTS = new Set<number>([400, 500, 600, 700, 800, 900]);
+
+function sanitizeCssColor(val: unknown): string | undefined {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim().slice(0, 64);
+  if (!trimmed) return undefined;
+  if (/^#([0-9a-fA-F]{3,8})$/.test(trimmed)) return trimmed;
+  if (/^rgba?\([\d\s.,%]+\)$/.test(trimmed)) return trimmed;
+  return undefined;
+}
+
+function clampNum(val: unknown, min: number, max: number): number | undefined {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return undefined;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+export function sanitizeUniversalItemStyle(raw: unknown): UniversalItemStyle | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = raw as Partial<UniversalItemStyle>;
+  const out: UniversalItemStyle = {};
+
+  const widthPx = clampNum(src.widthPx, 24, 1600);
+  if (widthPx !== undefined) out.widthPx = widthPx;
+  const heightPx = clampNum(src.heightPx, 20, 1200);
+  if (heightPx !== undefined) out.heightPx = heightPx;
+  const scalePct = clampNum(src.scalePct, 70, 160);
+  if (scalePct !== undefined) out.scalePct = scalePct;
+
+  const bgColor = sanitizeCssColor(src.bgColor);
+  if (bgColor) out.bgColor = bgColor;
+  if (typeof src.gradientEnabled === 'boolean') out.gradientEnabled = src.gradientEnabled;
+  const bgColor2 = sanitizeCssColor(src.bgColor2);
+  if (bgColor2) out.bgColor2 = bgColor2;
+  const angle = clampNum(src.gradientAngleDeg, 0, 360);
+  if (angle !== undefined) out.gradientAngleDeg = angle;
+
+  const textColor = sanitizeCssColor(src.textColor);
+  if (textColor) out.textColor = textColor;
+  const borderWidthPx = clampNum(src.borderWidthPx, 0, 8);
+  if (borderWidthPx !== undefined) out.borderWidthPx = borderWidthPx;
+  const borderColor = sanitizeCssColor(src.borderColor);
+  if (borderColor) out.borderColor = borderColor;
+  if (src.borderStyle && VALID_BORDER_STYLES.has(src.borderStyle)) {
+    out.borderStyle = src.borderStyle;
+  }
+  if (src.shapePreset && VALID_SHAPE_PRESETS.has(src.shapePreset)) {
+    out.shapePreset = src.shapePreset;
+  }
+  const radius = clampNum(src.borderRadiusPx, 0, 999);
+  if (radius !== undefined) out.borderRadiusPx = radius;
+
+  const fontSizePx = clampNum(src.fontSizePx, 9, 28);
+  if (fontSizePx !== undefined) out.fontSizePx = fontSizePx;
+  if (typeof src.fontWeight === 'number' && VALID_FONT_WEIGHTS.has(src.fontWeight)) {
+    out.fontWeight = src.fontWeight;
+  }
+  if (src.textAlign && VALID_TEXT_ALIGNS.has(src.textAlign)) {
+    out.textAlign = src.textAlign;
+  }
+  const opacityPct = clampNum(src.opacityPct, 30, 100);
+  if (opacityPct !== undefined) out.opacityPct = opacityPct;
+  const paddingPx = clampNum(src.paddingPx, 0, 32);
+  if (paddingPx !== undefined) out.paddingPx = paddingPx;
+  if (src.shadowPreset && VALID_SHADOW_PRESETS.has(src.shadowPreset)) {
+    out.shadowPreset = src.shadowPreset;
+  }
+  if (typeof src.rawBoxShadow === 'string' && src.rawBoxShadow.trim() && src.rawBoxShadow !== 'none') {
+    out.rawBoxShadow = src.rawBoxShadow.trim().slice(0, 180);
+  }
+  if (typeof src.customLabel === 'string' && src.customLabel.trim()) {
+    out.customLabel = src.customLabel.trim().slice(0, 80);
+  }
+  return out;
+}
+
+export function setUniversalItemStyle(
+  map: UniversalUiLayoutMap,
+  zoneId: string,
+  itemKey: string,
+  patch: Partial<UniversalItemStyle>
+): UniversalUiLayoutMap {
+  const curZone = map.zones[zoneId] || { order: [], hidden: [], sizes: {}, offsets: {}, opacities: {}, styles: {} };
+  const prevStyle = curZone.styles?.[itemKey] || {};
+  const merged = sanitizeUniversalItemStyle({ ...prevStyle, ...patch }) || {};
+  const nextStyles = { ...(curZone.styles || {}) };
+  if (Object.keys(merged).length > 0) {
+    nextStyles[itemKey] = merged;
+  } else {
+    delete nextStyles[itemKey];
+  }
+  return {
+    ...map,
+    zones: {
+      ...map.zones,
+      [zoneId]: {
+        ...curZone,
+        styles: nextStyles,
+      },
+    },
+  };
+}
+
+export function resetUniversalItemStyle(
+  map: UniversalUiLayoutMap,
+  zoneId: string,
+  itemKey: string
+): UniversalUiLayoutMap {
+  const curZone = map.zones[zoneId];
+  if (!curZone?.styles || !(itemKey in curZone.styles)) return map;
+  const nextStyles = { ...curZone.styles };
+  delete nextStyles[itemKey];
+  return {
+    ...map,
+    zones: {
+      ...map.zones,
+      [zoneId]: {
+        ...curZone,
+        styles: nextStyles,
+      },
+    },
+  };
+}
+
+const SHAPE_RADIUS_MAP: Record<UniversalShapePreset, string | undefined> = {
+  default: undefined,
+  sharp: '0px',
+  soft: '10px',
+  card: '18px',
+  pill: '999px',
+  circle: '50%',
+  glass: '16px',
+};
+
+const SHADOW_VALUE_MAP: Record<UniversalShadowPreset, string | undefined> = {
+  none: 'none',
+  soft: '0 8px 24px rgba(0, 0, 0, 0.28)',
+  gold_glow: '0 0 18px rgba(212, 175, 55, 0.52)',
+  emerald_glow: '0 0 18px rgba(16, 185, 129, 0.48)',
+  glass_blur: '0 10px 30px rgba(0, 0, 0, 0.3)',
+};
+
+export function resolveStyleToCssProperties(
+  style: UniversalItemStyle | undefined | null
+): Record<string, string> {
+  if (!style) return {};
+  const css: Record<string, string> = {};
+
+  if (style.widthPx !== undefined) css.width = `${style.widthPx}px`;
+  if (style.heightPx !== undefined) css.height = `${style.heightPx}px`;
+
+  if (style.gradientEnabled && style.bgColor) {
+    const c2 = style.bgColor2 || '#0B4F3F';
+    const angle = style.gradientAngleDeg ?? 135;
+    css.background = `linear-gradient(${angle}deg, ${style.bgColor}, ${c2})`;
+  } else if (style.bgColor) {
+    css.backgroundColor = style.bgColor;
+    if (style.shapePreset === 'glass') {
+      css.backdropFilter = 'blur(12px)';
+    }
+  } else if (style.shapePreset === 'glass') {
+    css.backgroundColor = 'rgba(15, 23, 42, 0.45)';
+    css.backdropFilter = 'blur(12px)';
+  }
+
+  if (style.textColor) css.color = style.textColor;
+
+  if (style.borderWidthPx !== undefined) {
+    css.borderWidth = `${style.borderWidthPx}px`;
+    css.borderStyle = style.borderStyle || 'solid';
+  } else if (style.borderStyle) {
+    css.borderStyle = style.borderStyle;
+  }
+  if (style.borderColor) {
+    css.borderColor = style.borderColor;
+    if (style.borderWidthPx === undefined) {
+      css.borderStyle = style.borderStyle || 'solid';
+    }
+  }
+
+  if (style.borderRadiusPx !== undefined) {
+    css.borderRadius = style.borderRadiusPx >= 900 ? '999px' : `${style.borderRadiusPx}px`;
+  } else if (style.shapePreset && SHAPE_RADIUS_MAP[style.shapePreset]) {
+    css.borderRadius = SHAPE_RADIUS_MAP[style.shapePreset]!;
+  }
+
+  if (style.fontSizePx !== undefined) css.fontSize = `${style.fontSizePx}px`;
+  if (style.fontWeight !== undefined) css.fontWeight = String(style.fontWeight);
+  if (style.textAlign) css.textAlign = style.textAlign;
+  if (style.opacityPct !== undefined && style.opacityPct < 100) {
+    css.opacity = String(Number((style.opacityPct / 100).toFixed(2)));
+  }
+  if (style.paddingPx !== undefined) css.padding = `${style.paddingPx}px`;
+
+  if (style.shadowPreset) {
+    const sh = SHADOW_VALUE_MAP[style.shadowPreset];
+    if (sh) css.boxShadow = sh;
+    if (style.shadowPreset === 'glass_blur') {
+      css.backdropFilter = 'blur(12px)';
+    }
+  } else if (style.rawBoxShadow) {
+    css.boxShadow = style.rawBoxShadow;
+  }
+
+  return css;
+}
+
+export function rgbToHex(input: string | undefined | null): string | undefined {
+  if (!input) return undefined;
+  const trimmed = input.trim();
+  if (/^#([0-9a-fA-F]{6})$/.test(trimmed)) return trimmed.toUpperCase();
+  if (/^#([0-9a-fA-F]{3})$/.test(trimmed)) {
+    const [, r, g, b] = trimmed.match(/^#(.)(.)(.)$/) || [];
+    return r ? `#${r}${r}${g}${g}${b}${b}`.toUpperCase() : undefined;
+  }
+  const m = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/);
+  if (!m) return undefined;
+  if (m[4] !== undefined && Number(m[4]) === 0) return undefined;
+  const toHex = (n: string) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0');
+  return `#${toHex(m[1])}${toHex(m[2])}${toHex(m[3])}`.toUpperCase();
+}
+
+export function captureComputedStyleFromElement(el: HTMLElement): {
+  style: UniversalItemStyle;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  label: string;
+  kind: 'button' | 'section';
+} {
+  const rect = el.getBoundingClientRect();
+  const cs = typeof window !== 'undefined' ? window.getComputedStyle(el) : null;
+  const width = Math.max(48, Math.round(rect.width || 160));
+  const height = Math.max(32, Math.round(rect.height || 40));
+  const isButtonTag =
+    el.tagName === 'BUTTON' ||
+    el.tagName === 'A' ||
+    el.getAttribute('role') === 'button' ||
+    (width <= 280 && height <= 76);
+
+  const rawBg = cs?.backgroundColor || '';
+  const bgAlphaMatch = rawBg.match(/^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)$/);
+  const bgColor =
+    bgAlphaMatch && Number(bgAlphaMatch[1]) > 0 && Number(bgAlphaMatch[1]) < 1
+      ? rawBg
+      : cs
+        ? rgbToHex(rawBg)
+        : undefined;
+  const textHex = cs ? rgbToHex(cs.color) : undefined;
+  const borderColorHex = cs ? rgbToHex(cs.borderTopColor) : undefined;
+  const borderWidthPx = cs ? Math.round(parseFloat(cs.borderTopWidth) || 0) : 0;
+  const radiusPx = cs ? Math.round(parseFloat(cs.borderTopLeftRadius) || 0) : 8;
+  const fontSizePx = cs ? Math.round(parseFloat(cs.fontSize) || 12) : 12;
+  const rawWeight = cs ? Number.parseInt(cs.fontWeight, 10) : 700;
+  const snappedWeight = (
+    [400, 500, 600, 700, 800, 900].includes(rawWeight) ? rawWeight : 700
+  ) as 400 | 500 | 600 | 700 | 800 | 900;
+  const paddingPx = cs ? Math.round(parseFloat(cs.paddingLeft) || 8) : 8;
+  const opacityPct = cs ? Math.round((parseFloat(cs.opacity) || 1) * 100) : 100;
+  const rawBorderStyle = cs?.borderTopStyle;
+  const borderStyle: UniversalBorderStyle =
+    rawBorderStyle === 'dashed' || rawBorderStyle === 'dotted' ? rawBorderStyle : 'solid';
+  const rawAlign = cs?.textAlign;
+  const textAlign: UniversalTextAlign =
+    rawAlign === 'left' || rawAlign === 'right' ? rawAlign : 'center';
+
+  let shapePreset: UniversalShapePreset = 'soft';
+  if (radiusPx <= 2) shapePreset = 'sharp';
+  else if (radiusPx >= 999 || (width === height && radiusPx >= width / 2)) shapePreset = 'circle';
+  else if (radiusPx >= Math.min(width, height) / 2 - 2) shapePreset = 'pill';
+  else if (radiusPx >= 16) shapePreset = 'card';
+
+  const style: UniversalItemStyle = {
+    widthPx: width,
+    heightPx: height,
+    bgColor: bgColor || '#0B4F3F',
+    textColor: textHex || '#FFFFFF',
+    borderWidthPx,
+    borderColor: borderColorHex || '#D4AF37',
+    borderStyle,
+    borderRadiusPx: radiusPx >= 900 ? 999 : radiusPx,
+    shapePreset,
+    fontSizePx: Math.max(9, Math.min(28, fontSizePx)),
+    fontWeight: snappedWeight,
+    textAlign,
+    paddingPx: Math.max(0, Math.min(32, paddingPx)),
+    opacityPct: Math.max(30, Math.min(100, opacityPct)),
+    rawBoxShadow: cs && cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow.slice(0, 180) : undefined,
+  };
+
+  const label = (el.textContent || el.getAttribute('aria-label') || 'Klon Element')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48);
+
+  return {
+    style,
+    width,
+    height,
+    x: Math.max(24, Math.round(rect.left + 24)),
+    y: Math.max(64, Math.round(rect.top + 24)),
+    label: label || 'Klon Element',
+    kind: isButtonTag ? 'button' : 'section',
+  };
 }
