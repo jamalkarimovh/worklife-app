@@ -491,9 +491,11 @@ export interface ExecutiveLetter {
   title: string;
   body: string;
   kind: 'letter' | 'offer' | 'warning';
-  targetScope: 'all' | 'role' | 'user';
+  targetScope: 'all' | 'role' | 'user' | 'board';
   targetRole?: string;
   targetUserUid?: string;
+  boardOnly?: boolean;
+  targetBoardRole?: string;
   senderName: string;
   senderRole: 'admin' | 'super_admin';
   createdAtIso: string;
@@ -512,18 +514,23 @@ export function sendExecutiveLetter(params: {
   targetScope: ExecutiveLetter['targetScope'];
   targetRole?: string;
   targetUserUid?: string;
+  boardOnly?: boolean;
+  targetBoardRole?: string;
   senderName: string;
   senderRole: 'admin' | 'super_admin';
   actorUid: string;
 }): ExecutiveLetter {
+  const isBoardLetter = Boolean(params.boardOnly || params.targetScope === 'board');
   const letter: ExecutiveLetter = {
     id: `exec_ltr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     title: sanitizeText(params.title, 120),
     body: sanitizeText(params.body, 1000),
     kind: params.kind,
-    targetScope: params.targetScope,
-    targetRole: params.targetRole,
-    targetUserUid: params.targetUserUid,
+    targetScope: isBoardLetter ? 'board' : params.targetScope,
+    targetRole: isBoardLetter ? undefined : params.targetRole,
+    targetUserUid: isBoardLetter ? undefined : params.targetUserUid,
+    boardOnly: isBoardLetter || undefined,
+    targetBoardRole: isBoardLetter ? params.targetBoardRole || 'all_board' : undefined,
     senderName: sanitizeText(params.senderName, 80) || 'WorkLife İdarə Heyəti',
     senderRole: params.senderRole,
     createdAtIso: new Date().toISOString(),
@@ -536,7 +543,9 @@ export function sendExecutiveLetter(params: {
     actorUid: params.actorUid,
     action: 'ADMIN_ACTION',
     targetId: letter.id,
-    summary: `İdarə Heyəti məktubu/təklifi göndərildi: ${letter.title}`,
+    summary: isBoardLetter
+      ? `İdarə Heyəti daxili məktubu/göstərişi göndərildi: ${letter.title}`
+      : `İdarə Heyəti məktubu/təklifi göndərildi: ${letter.title}`,
   });
   return letter;
 }
@@ -568,12 +577,44 @@ export function deleteExecutiveLetter(letterId: string, actorUid: string): void 
 export function getExecutiveLettersForUser(params: {
   userUid?: string;
   portal?: string;
+  isManagementBoard?: boolean;
+  boardRole?: string;
 }): ExecutiveLetter[] {
   return loadExecutiveLetters().filter((l) => {
+    const isBoardOnly = Boolean(l.boardOnly || l.targetScope === 'board');
+    if (isBoardOnly) {
+      if (!params.isManagementBoard) return false;
+      if (
+        !l.targetBoardRole ||
+        l.targetBoardRole === 'all_board' ||
+        params.boardRole === 'super_admin' ||
+        params.boardRole === 'admin' ||
+        params.boardRole === 'director'
+      ) {
+        return true;
+      }
+      return Boolean(params.boardRole && l.targetBoardRole === params.boardRole);
+    }
     if (l.targetScope === 'all') return true;
     if (l.targetScope === 'role') return !l.targetRole || l.targetRole === params.portal;
     if (l.targetScope === 'user') return Boolean(params.userUid && l.targetUserUid === params.userUid);
     return false;
+  });
+}
+
+export function getBoardExecutiveLetters(boardRole?: string): ExecutiveLetter[] {
+  return loadExecutiveLetters().filter((l) => {
+    const isBoardOnly = Boolean(l.boardOnly || l.targetScope === 'board');
+    if (!isBoardOnly) return false;
+    if (
+      !boardRole ||
+      boardRole === 'super_admin' ||
+      boardRole === 'admin' ||
+      boardRole === 'director'
+    ) {
+      return true;
+    }
+    return !l.targetBoardRole || l.targetBoardRole === 'all_board' || l.targetBoardRole === boardRole;
   });
 }
 

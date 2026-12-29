@@ -24,6 +24,7 @@ import {
   GripHorizontal,
   Hand,
   Layers,
+  LayoutGrid,
   Maximize2,
   Minus,
   Move,
@@ -31,13 +32,31 @@ import {
   Redo2,
   RotateCcw,
   SlidersHorizontal,
+  SquarePlus,
   Undo2,
   X,
 } from 'lucide-react';
 import {
   loadAdminConfig,
   saveAdminConfig,
+  subscribeWorkLifeState,
 } from '../../services/worklifeStore.ts';
+import { CustomBlueprintCanvas } from './CustomBlueprintCanvas.tsx';
+import {
+  BLUEPRINT_BUTTON_VARIANTS,
+  BLUEPRINT_COLOR_TONES,
+  BLUEPRINT_ICON_LIST,
+  createBlueprintElement,
+  formatBlueprintPlanMarkdown,
+  getBlueprintsForContext,
+  loadCustomBlueprints,
+  saveCustomBlueprints,
+  updateBlueprintElement,
+  type BlueprintButtonVariant,
+  type BlueprintColorTone,
+  type BlueprintIconName,
+  type CustomBlueprintElement,
+} from './customBlueprintStore.ts';
 import {
   addCustomButtonToContext,
   alignUniversalZoneOffsets,
@@ -427,6 +446,84 @@ export function GlobalDesignStudioOverlay({
   const [customAddLabel, setCustomAddLabel] = useState('');
   const [customAddPresetId, setCustomAddPresetId] = useState(UNIVERSAL_QUICK_ADD_PRESETS[0].id);
   const [pultMinimized, setPultMinimized] = useState(false);
+
+  // Screen-scoped Blueprint Constructor state ("Düymə Yarat" / "Bölmə Yarat")
+  const [blueprints, setBlueprints] = useState<CustomBlueprintElement[]>(() => loadCustomBlueprints());
+  const [bpUndoStack, setBpUndoStack] = useState<CustomBlueprintElement[][]>([]);
+  const [selectedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
+  const [editingBlueprintId, setEditingBlueprintId] = useState<string | null>(null);
+  const [showCreateBtnPicker, setShowCreateBtnPicker] = useState(false);
+  const [createBtnTone, setCreateBtnTone] = useState<BlueprintColorTone>('emerald');
+  const [createBtnIcon, setCreateBtnIcon] = useState<BlueprintIconName>('sparkles');
+
+  useEffect(() => {
+    return subscribeWorkLifeState(() => {
+      setBlueprints(loadCustomBlueprints());
+    });
+  }, []);
+
+  const commitBlueprints = useCallback(
+    (next: CustomBlueprintElement[], auditSummary?: string) => {
+      setBpUndoStack((prev) => [...prev.slice(-19), blueprints]);
+      setBlueprints(next);
+      saveCustomBlueprints(next, accountUid || 'admin', auditSummary);
+    },
+    [accountUid, blueprints]
+  );
+
+  const handleUndoBlueprint = () => {
+    if (bpUndoStack.length === 0) return;
+    const prev = bpUndoStack[bpUndoStack.length - 1];
+    setBpUndoStack((stk) => stk.slice(0, -1));
+    setBlueprints(prev);
+    saveCustomBlueprints(prev, accountUid || 'admin');
+    onShowToast('Son konstruktor dəyişikliyi geri qaytarıldı');
+  };
+
+  const handleCreateBlueprintButton = (variant: BlueprintButtonVariant) => {
+    const { nextItems, created } = createBlueprintElement(blueprints, {
+      kind: 'button',
+      buttonVariant: variant,
+      contextKey: activeContextKey,
+      contextLabel: activeContextLabel,
+      tone: createBtnTone,
+      icon: createBtnIcon,
+      createdByUid: accountUid || 'admin',
+    });
+    commitBlueprints(nextItems, `Konstruktor düyməsi yaradıldı: ${created.code} (${activeContextLabel})`);
+    setShowCreateBtnPicker(false);
+    setSelectedBlueprintId(created.id);
+    setEditingBlueprintId(created.id);
+    onShowToast(`${created.code} yaradıldı — təlimatını yazın`);
+  };
+
+  const handleCreateBlueprintSection = () => {
+    const { nextItems, created } = createBlueprintElement(blueprints, {
+      kind: 'section',
+      contextKey: activeContextKey,
+      contextLabel: activeContextLabel,
+      tone: 'slate',
+      icon: 'layers',
+      createdByUid: accountUid || 'admin',
+    });
+    commitBlueprints(nextItems, `Konstruktor bölməsi yaradıldı: ${created.code} (${activeContextLabel})`);
+    setShowCreateBtnPicker(false);
+    setSelectedBlueprintId(created.id);
+    setEditingBlueprintId(created.id);
+    onShowToast(`${created.code} bölməsi yaradıldı — yazı və təlimatını daxil edin`);
+  };
+
+  const handleCopyBlueprintPlan = async () => {
+    const md = formatBlueprintPlanMarkdown(blueprints, activeContextKey, activeContextLabel);
+    try {
+      await navigator.clipboard.writeText(md);
+      onShowToast('Ekran planı buferə kopyalandı');
+    } catch {
+      onShowToast('Plan hazırlandı (bufer icazəsi məhduddur)');
+    }
+  };
+
+  const screenBlueprintCount = getBlueprintsForContext(blueprints, activeContextKey).length;
 
   const [floatingPos, setFloatingPos] = useState(() => loadFloatingDesignPos());
   const [dpadPos, setDpadPos] = useState(() => loadDpadPos());
@@ -852,6 +949,17 @@ export function GlobalDesignStudioOverlay({
   const handleDirectionPress = (unitX: number, unitY: number) => {
     const dx = unitX * pixelStep;
     const dy = unitY * pixelStep;
+    if (selectedBlueprintId) {
+      const targetBp = blueprints.find((b) => b.id === selectedBlueprintId);
+      if (targetBp && !targetBp.locked) {
+        const next = updateBlueprintElement(blueprints, targetBp.id, {
+          x: targetBp.x + dx,
+          y: targetBp.y + dy,
+        });
+        commitBlueprints(next);
+        return;
+      }
+    }
     if (selectedPastedId) {
       mutateDraft((prev) =>
         nudgePastedItemOffset(prev, activeContextKey, selectedPastedId, dx, dy)
@@ -1269,6 +1377,27 @@ export function GlobalDesignStudioOverlay({
         </div>
       )}
 
+      <CustomBlueprintCanvas
+        items={blueprints}
+        activeContextKey={activeContextKey}
+        activeContextLabel={activeContextLabel}
+        canEdit={isManagementAccount}
+        isDesignActive={isDesignActive}
+        selectedId={selectedBlueprintId}
+        editingId={editingBlueprintId}
+        actorUid={accountUid || 'admin'}
+        onSelectId={(id) => {
+          setSelectedBlueprintId(id);
+          if (id) {
+            setSelected(null);
+            setSelectedPastedId(null);
+          }
+        }}
+        onEditingIdChange={setEditingBlueprintId}
+        onCommitItems={commitBlueprints}
+        onShowToast={onShowToast}
+      />
+
       {/* MANAGEMENT-ONLY UNIFIED FLOATING DIZAYN PULTU & FLOATING FAB (NO TOP BAR!) */}
       {isManagementAccount && (
         <>
@@ -1549,6 +1678,125 @@ export function GlobalDesignStudioOverlay({
                         </button>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Blueprint Constructor: "Düymə Yarat" & "Bölmə Yarat" (screen-scoped) */}
+                  <div className="rounded-xl bg-[#0B1526] border border-[#D4AF37]/60 p-1.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[8.5px] font-black text-amber-300 inline-flex items-center gap-1">
+                        <LayoutGrid className="w-2.5 h-2.5" />
+                        <span>Konstruktor ({screenBlueprintCount})</span>
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          data-testid="pult-blueprint-undo-btn"
+                          disabled={bpUndoStack.length === 0}
+                          onClick={handleUndoBlueprint}
+                          title="Son konstruktor addımını geri al"
+                          className="!min-w-0 !min-h-5 px-1.5 rounded bg-[#162033] border border-slate-600 text-slate-200 text-[8px] font-bold disabled:opacity-40 cursor-pointer inline-flex items-center gap-0.5"
+                        >
+                          <Undo2 className="w-2.5 h-2.5" />
+                          <span>Geri Al</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="pult-copy-blueprint-plan-btn"
+                          onClick={handleCopyBlueprintPlan}
+                          title="Bu ekranın konstruktor planını kopyala"
+                          className="!min-w-0 !min-h-5 px-1.5 rounded bg-[#10233D] border border-sky-400/70 text-sky-200 text-[8px] font-bold cursor-pointer inline-flex items-center gap-0.5"
+                        >
+                          <ClipboardCopy className="w-2.5 h-2.5" />
+                          <span>Planı Kopyala</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        data-testid="pult-create-button-btn"
+                        onClick={() => {
+                          setShowAddDrawer(false);
+                          setShowHiddenDrawer(false);
+                          setShowCreateBtnPicker((v) => !v);
+                        }}
+                        className={`!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg border text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${
+                          showCreateBtnPicker
+                            ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                            : 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
+                        }`}
+                      >
+                        <SquarePlus className="w-3 h-3 shrink-0" />
+                        <span>Düymə Yarat</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="pult-create-section-btn"
+                        onClick={handleCreateBlueprintSection}
+                        className="!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg bg-[#2A220B] border border-[#D4AF37] text-amber-200 text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Layers className="w-3 h-3 shrink-0" />
+                        <span>Bölmə Yarat</span>
+                      </button>
+                    </div>
+
+                    {showCreateBtnPicker && (
+                      <div
+                        data-testid="pult-button-variant-picker"
+                        className="rounded-lg bg-[#081121] border border-[#10B981]/60 p-1.5 space-y-1.5"
+                      >
+                        <p className="text-[8.5px] font-black text-emerald-300">
+                          Düymə növünü seçin (6 variant):
+                        </p>
+                        <div className="grid grid-cols-2 gap-1">
+                          {BLUEPRINT_BUTTON_VARIANTS.map((v) => (
+                            <button
+                              key={v.id}
+                              type="button"
+                              data-testid={`pult-variant-${v.id}`}
+                              onClick={() => handleCreateBlueprintButton(v.id)}
+                              className="!min-w-0 p-1.5 rounded-lg bg-[#10233D] hover:bg-[#0B4F3F] border border-sky-500/50 hover:border-[#D4AF37] text-left cursor-pointer transition-colors"
+                            >
+                              <span className="block text-[8.5px] font-black text-white leading-tight">
+                                {v.label}
+                              </span>
+                              <span className="block text-[7.5px] text-slate-300 truncate">
+                                {v.shortDesc}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center justify-between gap-1 pt-0.5">
+                          <div className="flex items-center gap-1">
+                            {BLUEPRINT_COLOR_TONES.map((t) => (
+                              <button
+                                key={t.id}
+                                type="button"
+                                title={t.label}
+                                onClick={() => setCreateBtnTone(t.id)}
+                                className={`!min-w-0 w-4 h-4 rounded-full border cursor-pointer ${
+                                  createBtnTone === t.id ? 'border-white scale-110' : 'border-transparent'
+                                }`}
+                                style={{ backgroundColor: t.swatchHex }}
+                              />
+                            ))}
+                          </div>
+                          <select
+                            aria-label="İkon"
+                            value={createBtnIcon}
+                            onChange={(e) => setCreateBtnIcon(e.target.value as BlueprintIconName)}
+                            className="h-5 px-1 rounded bg-[#0E1729] border border-slate-600 text-[8px] text-slate-100"
+                          >
+                            {BLUEPRINT_ICON_LIST.map((ic) => (
+                              <option key={ic.id} value={ic.id}>
+                                {ic.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Quick Add Button Drawer (+) inside Pult */}

@@ -325,6 +325,7 @@ export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_marketing_prefs_v1',
   'worklife_staff_accounts_v1',
   'worklife_staff_exchange_v1',
+  'worklife_custom_blueprint_v1',
   'worklife_system_errors_v1',
   'worklife_audit_ledger_v3',
 ]);

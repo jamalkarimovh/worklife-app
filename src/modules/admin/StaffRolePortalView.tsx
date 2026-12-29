@@ -62,6 +62,7 @@ import {
   loadMarketOrders,
   loadMarketingCampaigns,
   loadMarketPromotions,
+  getBoardExecutiveLetters,
   loadStaffAccounts,
   loadStaffExchangeItems,
   loadSupportMessages,
@@ -221,7 +222,7 @@ function StandardStaffRolePortalView({
   const [hrNoteDrafts, setHrNoteDrafts] = useState<Record<string, string>>({});
   const [directiveTitle, setDirectiveTitle] = useState('');
   const [directiveBody, setDirectiveBody] = useState('');
-  const [directiveScope, setDirectiveScope] = useState<'all' | 'role'>('all');
+  const [directiveScope, setDirectiveScope] = useState<string>('all_board');
   const [activeDiagnostic, setActiveDiagnostic] = useState<ErrorDiagnosticReport | null>(null);
 
   const bump = () => setRefreshTick((t) => t + 1);
@@ -2311,52 +2312,71 @@ function StandardStaffRolePortalView({
                 </div>
               </div>
 
-              {/* Executive Directive Form */}
+              {/* Executive Directive Form (Strictly Management Board Only) */}
               <div className="p-3 rounded-xl bg-[#0E1729] border border-[#FACC15]/50 space-y-2">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-[11px] font-black text-amber-300">
-                    Direktor Göstərişi / İdarə Heyəti Məktubu
-                  </p>
-                  <AdminInfoHelpButton
-                    size="xs"
-                    content={ADMIN_ACTION_HELP_META.executiveDirective}
-                  />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[11px] font-black text-amber-300">
+                      Direktor Göstərişi / İdarə Heyəti Məktubu
+                    </p>
+                    <AdminInfoHelpButton
+                      size="xs"
+                      content={ADMIN_ACTION_HELP_META.executiveDirective}
+                    />
+                  </div>
+                  <span
+                    data-testid="director-directive-board-only-badge"
+                    className="px-2 py-0.5 rounded-full bg-[#2A220B] border border-[#FACC15]/70 text-amber-200 text-[9px] font-extrabold shrink-0"
+                  >
+                    Yalnız İdarə Heyəti
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
+                    data-testid="director-directive-title-input"
                     value={directiveTitle}
                     onChange={(e) => setDirectiveTitle(e.target.value)}
                     placeholder="Göstəriş başlığı..."
                     className="sm:col-span-2 h-8 px-2.5 rounded-lg bg-[#081121] border border-[#334155] text-xs text-slate-100"
                   />
                   <select
+                    data-testid="director-directive-target-select"
                     value={directiveScope}
-                    onChange={(e) => setDirectiveScope(e.target.value as 'all' | 'role')}
+                    onChange={(e) => setDirectiveScope(e.target.value)}
                     className="h-8 px-2 rounded-lg bg-[#081121] border border-[#334155] text-xs text-slate-100"
                   >
-                    <option value="all">Hamıya</option>
-                    <option value="role">Yalnız Ustalara</option>
+                    <option value="all_board">Bütün İdarə Heyəti</option>
+                    <option value="super_admin">Super Admin</option>
+                    <option value="admin">Admin</option>
+                    {(Object.keys(STAFF_ROLE_TEMPLATES) as StaffRoleId[]).map((rid) => (
+                      <option key={rid} value={rid}>
+                        {STAFF_ROLE_TEMPLATES[rid].shortTitle}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="flex gap-1.5">
                   <input
                     type="text"
+                    data-testid="director-directive-body-input"
                     value={directiveBody}
                     onChange={(e) => setDirectiveBody(e.target.value)}
-                    placeholder="Mətn..."
+                    placeholder="Mətn (yalnız İdarə Heyəti görəcək)..."
                     className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#081121] border border-[#334155] text-xs text-slate-100"
                   />
                   <button
                     type="button"
+                    data-testid="director-directive-send-btn"
                     onClick={() => {
                       if (!directiveTitle.trim() || !directiveBody.trim()) return;
                       sendExecutiveLetter({
                         title: directiveTitle.trim(),
                         body: directiveBody.trim(),
                         kind: 'letter',
-                        targetScope: directiveScope,
-                        targetRole: directiveScope === 'role' ? 'worker' : undefined,
+                        targetScope: 'board',
+                        boardOnly: true,
+                        targetBoardRole: directiveScope || 'all_board',
                         senderName: 'WorkLife Direktor',
                         senderRole: 'admin',
                         actorUid,
@@ -2365,7 +2385,7 @@ function StandardStaffRolePortalView({
                       setDirectiveTitle('');
                       setDirectiveBody('');
                       bump();
-                      onShowToast('Direktor göstərişi göndərildi');
+                      onShowToast('Direktor göstərişi yalnız İdarə Heyətinə göndərildi');
                     }}
                     className="!min-w-0 !min-h-8 px-3 rounded-lg bg-[#2A220B] border border-[#FACC15] text-amber-200 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
                   >
@@ -2373,6 +2393,44 @@ function StandardStaffRolePortalView({
                     Göndər
                   </button>
                 </div>
+                {(() => {
+                  const boardLetters = getBoardExecutiveLetters(staffAccount.roleId);
+                  if (boardLetters.length === 0) return null;
+                  const formatBoardTarget = (target?: string) => {
+                    if (!target || target === 'all_board') return 'Bütün İdarə Heyəti';
+                    if (target === 'super_admin') return 'Super Admin';
+                    if (target === 'admin') return 'Admin';
+                    const roleTpl = STAFF_ROLE_TEMPLATES[target as StaffRoleId];
+                    return roleTpl ? roleTpl.shortTitle : target;
+                  };
+                  return (
+                    <div
+                      data-testid="director-board-letters-list"
+                      className="pt-2 mt-1 border-t border-[#FACC15]/25 space-y-1.5 max-h-48 overflow-y-auto"
+                    >
+                      <p className="text-[10px] font-black text-amber-200">
+                        İdarə Heyəti Daxili Məktubları ({boardLetters.length})
+                      </p>
+                      {boardLetters.slice(0, 8).map((ltr) => (
+                        <div
+                          key={ltr.id}
+                          className="p-2 rounded-lg bg-[#081121] border border-[#334155] space-y-0.5 text-[10.5px]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-100 truncate">{ltr.title}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#2A220B] text-amber-200 text-[8.5px] font-bold shrink-0">
+                              {formatBoardTarget(ltr.targetBoardRole)}
+                            </span>
+                          </div>
+                          <p className="text-slate-300 leading-snug">{ltr.body}</p>
+                          <p className="text-[9px] text-slate-500">
+                            {ltr.senderName} · {new Date(ltr.createdAtIso).toLocaleString('az-AZ')}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {perms.viewAuditLogs && audits.length > 0 && (

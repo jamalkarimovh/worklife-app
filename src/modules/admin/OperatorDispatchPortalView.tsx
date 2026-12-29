@@ -370,13 +370,20 @@ export function OperatorDispatchPortalView({
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const bump = () => setRefreshTick((v) => v + 1);
 
-  const selectTicketWithTab = (ticketId: string) => {
+  const selectTicketWithTab = (
+    ticketId: string,
+    options?: { openChatPanel?: boolean }
+  ) => {
     setSelectedTicketId(ticketId);
     setTranslatedPreview('');
     setOpenChatTabIds((prev) => {
       if (prev.includes(ticketId)) return prev;
       return [...prev, ticketId].slice(-4);
     });
+    if (options?.openChatPanel || activeNav !== 'panel') {
+      setActiveNav('panel');
+      window.setTimeout(() => chatInputRef.current?.focus(), 40);
+    }
   };
 
   useEffect(() => {
@@ -1090,8 +1097,7 @@ export function OperatorDispatchPortalView({
                 data-testid={`operator-ticket-reply-btn-${ticket.id}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedTicketId(ticket.id);
-                  setTimeout(() => chatInputRef.current?.focus(), 20);
+                  selectTicketWithTab(ticket.id, { openChatPanel: true });
                 }}
                 className="!min-w-0 !min-h-0 h-5 pl-3 pr-1.5 rounded-md bg-[#142536] hover:bg-[#1B354B] border border-[#24465E] text-slate-200 text-[8.5px] font-semibold cursor-pointer whitespace-nowrap"
               >
@@ -3139,12 +3145,17 @@ export function OperatorDispatchPortalView({
             <section className="relative rounded-2xl bg-[#101E2B] border border-[#1B3548] pl-5 pr-4 py-4 space-y-3 shrink-0">
               <OpHelp k="sub_customer_queries" className="top-1.5 left-1.5" />
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
-                  <Headphones className="w-4 h-4 text-[#14B8A6]" />
-                  <span>
-                    Müştəri Sorğuları ({customerTickets.length} müraciət · {suggestions.length} təklif)
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <h2 className="text-sm font-extrabold text-white inline-flex items-center gap-2">
+                    <Headphones className="w-4 h-4 text-[#14B8A6]" />
+                    <span>
+                      Müştəri Sorğuları ({customerTickets.length} müraciət · {suggestions.length} təklif)
+                    </span>
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-[#0E2B33] border border-[#14B8A6]/50 text-[#2DD4BF] text-[9.5px] font-bold">
+                    Sorğuya toxunun → Baş Paneldə Yazışma
                   </span>
-                </h2>
+                </div>
                 <SectionCloseButton variant="dark" onClick={() => setActiveNav('panel')} />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -3155,15 +3166,57 @@ export function OperatorDispatchPortalView({
                   <p className="text-xs font-bold text-[#2DD4BF]">
                     İstifadəçi Təklif &amp; Şikayətləri ({suggestions.length})
                   </p>
-                  {suggestions.map((sg) => (
-                    <div
-                      key={sg.id}
-                      className="p-2.5 rounded-xl bg-[#0D1A26] border border-[#1B3548] text-xs"
-                    >
-                      <p className="font-bold text-white">{sg.target}</p>
-                      <p className="text-[11px] text-slate-300">{sg.text}</p>
-                    </div>
-                  ))}
+                  {suggestions.map((sg) => {
+                    const openSuggestionChat = () => {
+                      const targetLower = (sg.target || '').toLowerCase();
+                      const textSnippet = (sg.text || '').toLowerCase().slice(0, 28);
+                      const existing = tickets.find(
+                        (tk) =>
+                          (targetLower && tk.requesterName.toLowerCase().includes(targetLower)) ||
+                          (textSnippet && tk.subject.toLowerCase().includes(textSnippet))
+                      );
+                      const chosen =
+                        existing ||
+                        createOperatorTicket({
+                          requesterName: sg.target || 'Müştəri',
+                          requesterRole: 'employer',
+                          subject: (sg.text || sg.target || 'Müştəri sorğusu').slice(0, 120),
+                          category: 'general',
+                          channel: 'chat',
+                          initialMessage: sg.text || sg.target || 'Müştəri təklif / şikayəti',
+                          actorUid,
+                        });
+                      if (chosen) {
+                        selectTicketWithTab(chosen.id, { openChatPanel: true });
+                        bump();
+                        onShowToast('Baş Paneldə müştəri yazışması açıldı');
+                      }
+                    };
+                    return (
+                      <div
+                        key={sg.id}
+                        role="button"
+                        tabIndex={0}
+                        data-testid={`operator-customer-suggestion-${sg.id}`}
+                        onClick={openSuggestionChat}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openSuggestionChat();
+                          }
+                        }}
+                        className="p-2.5 rounded-xl bg-[#0D1A26] border border-[#1B3548] hover:border-[#14B8A6] transition-colors cursor-pointer text-xs flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-white truncate">{sg.target}</p>
+                          <p className="text-[11px] text-slate-300">{sg.text}</p>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-md bg-[#0E2B33] border border-[#14B8A6]/60 text-[#2DD4BF] text-[9px] font-bold shrink-0 whitespace-nowrap">
+                          Yazışmaya keç →
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>

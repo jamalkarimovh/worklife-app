@@ -77,6 +77,8 @@ import {
 } from './services/systemNotificationBridge.ts';
 import { ErrorBoundary } from './shared/components/ErrorBoundary.tsx';
 import { AdminDashboardModal } from './modules/admin/AdminDashboardModal.tsx';
+import { CustomBlueprintCanvas } from './modules/admin/CustomBlueprintCanvas.tsx';
+import { loadCustomBlueprints, type CustomBlueprintElement } from './modules/admin/customBlueprintStore.ts';
 import { StaffRolePortalView } from './modules/admin/StaffRolePortalView.tsx';
 import { MarketOrderChatModal } from './shared/components/MarketOrderChatModal.tsx';
 import { NetworkStatusBanner } from './shared/components/NetworkStatusBanner.tsx';
@@ -123,6 +125,15 @@ function WorkLifeWorkspace({
   const [previewUserView, setPreviewUserView] = useState(false);
   const [adminAuthPreview, setAdminAuthPreview] = useState(false);
   const [adminSectionKey, setAdminSectionKey] = useState('overview');
+  const [staffBlueprints, setStaffBlueprints] = useState<CustomBlueprintElement[]>(() =>
+    loadCustomBlueprints()
+  );
+
+  useEffect(() => {
+    return subscribeWorkLifeState(() => {
+      setStaffBlueprints(loadCustomBlueprints());
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -698,6 +709,16 @@ function WorkLifeWorkspace({
           : undefined
       }
       onExecuteAction={handleExecuteUniversalAction}
+      onShowToast={showToast}
+    />
+  ) : account && isStaffAccount ? (
+    <CustomBlueprintCanvas
+      items={staffBlueprints}
+      activeContextKey={`staff:${account.staffRoleId || 'portal'}`}
+      activeContextLabel={account.staffRoleId || 'Vəzifə Paneli'}
+      canEdit={false}
+      isDesignActive={false}
+      actorUid={account.uid}
       onShowToast={showToast}
     />
   ) : null;
