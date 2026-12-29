@@ -18,6 +18,7 @@ import {
   Power,
   Receipt,
   ScrollText,
+  Shield,
   ShieldAlert,
   Truck,
   UserCheck,
@@ -50,6 +51,8 @@ export function StaffRoleIcon({
       return <ShieldAlert className={className} />;
     case 'dispute_legal':
       return <Gavel className={className} />;
+    case 'security_cyber':
+      return <Shield className={className} />;
   }
 }
 
@@ -101,6 +104,8 @@ export function StaffPermissionIcon({
       return <ClipboardCheck className={className} />;
     case 'viewAuditLogs':
       return <ScrollText className={className} />;
+    case 'manageCyberSecuritySoc':
+      return <Shield className={className} />;
   }
 }
 
@@ -136,6 +141,8 @@ export function StaffModuleIcon({
       return <Users className={className} />;
     case 'executive':
       return <Crown className={className} />;
+    case 'security_soc':
+      return <Shield className={className} />;
     default:
       return <FileText className={className} />;
   }

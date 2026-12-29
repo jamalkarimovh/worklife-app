@@ -162,6 +162,24 @@ export const STAFF_ROLE_HELP_META: Record<StaffRoleId, StaffRoleHelpMeta> = {
       'Bütün qərarların dəyişdirilməz Audit jurnalında izini saxlamaq.',
     ],
   },
+  security_cyber: {
+    iconKey: 'shieldAlert',
+    accentHex: '#22D3EE',
+    tagline: 'SOC, kiber hücum müdafiəsi, IP blok, audit və Admin canlı nəzarəti',
+    title: 'Təhlükəsizlik & Kiber Müdafiə Mütəxəssisi (SOC)',
+    badge: 'Şöbə Vəzifəsi · 9/9',
+    whatItDoes:
+      'Admin sistem göstəricilərini (spidometrlər, topologiya, xəritə), kiber hücum və təhdidləri, IP bloklarını, kriptoqrafik audit zəncirini və fövqəladə kilidi idarə edir.',
+    usageExample:
+      'Nümunə: Şübhəli IP-dən brute-force cəhdi olduqda hadisə yaradılır, IP bloklanır, audit zənciri yoxlanılır və lazım olsa Fövqəladə Kilid aktivləşdirilir.',
+    whenEnabled: 'SOC mərkəzi, Admin Əsas telemetriya keçidi, IP blok və Audit zəncir təmiri açılır.',
+    whenDisabled: 'Kiber müdafiə və fövqəladə kilid idarəetməsi bağlanır.',
+    extraNotes: [
+      'Admin Əsas bölməsi ilə birbaşa keçid və canlı spidometr/topologiya izləməsi.',
+      'Kiber hücum/təhdid (SIEM) siyahısı, Firewall/XSS/Rate-limit nəzarəti.',
+      'SHA-256 audit zənciri yoxlaması, təmiri və Təhlükəsizlik Arxivinə sinxronizasiya.',
+    ],
+  },
 };
 
 export const STAFF_PERMISSION_HELP_META: Record<
@@ -365,6 +383,12 @@ export const STAFF_PERMISSION_HELP_META: Record<
     whenDisabled: 'Heyət cədvəli və növbə dəyişmə imkanları gizlədilir.',
     usageExample:
       'Nümunə: İş qrafiki dəyişən əməkdaşın növbəsini 09:00–18:00-dan 12:00–21:00-a keçirmək.',
+    extraNotes: [
+      'Ştat cədvəli, ƏMAS müqavilələri və HR əmrlərini idarə etmək.',
+      '2026 AR Vergi / DSMF əməkhaqqı hesablayıcısı və CSV ixracı.',
+      'Davamiyyət, 21 günlük əsas və 14 günlük atalıq məzuniyyəti təsdiqləri.',
+      'ATS, Onboarding, Offboarding, NDA/SƏTƏM və KPI/Təlim analitikası.',
+    ],
   },
   viewExecutiveSummary: {
     title: 'Direktor İcra Xülasəsi',
@@ -387,6 +411,17 @@ export const STAFF_PERMISSION_HELP_META: Record<
     whenDisabled: 'Sistem tarixçəsi və kriptoqrafik izlər gizlədilir.',
     usageExample:
       'Nümunə: Hansı əməkdaşın nə vaxt sanksiya və ya KYC təsdiqi verdiyini dəqiq yoxlamaq.',
+  },
+  manageCyberSecuritySoc: {
+    title: 'Kiber Təhlükəsizlik & SOC Müdafiəsi',
+    badge: 'İcazə · Kritik',
+    accentHex: '#22D3EE',
+    whatItDoes:
+      'Kiber hücum monitorinqi, IP blok siyahısı, audit zəncirinin yoxlanışı/təmiri və fövqəladə kilid rejimini idarə etməyə icazə verir.',
+    whenEnabled: 'SOC paneli, təhdid siyasəti, IP bloklama və Fövqəladə Kilid düymələri aktiv olur.',
+    whenDisabled: 'Kiber müdafiə əməliyyatları yalnız Super Admin üçün görünür.',
+    usageExample:
+      'Nümunə: Şübhəli IP-ni bloklayıb SOC hadisəsini bağlayaraq Arxivə göndərmək.',
   },
 };
 
@@ -472,8 +507,15 @@ export const STAFF_MODULE_HELP_META: Record<string, AdminHelpModalContent> = {
     title: 'Direktor İcmalı Modulu',
     badge: 'Portal Bölməsi',
     accentHex: '#FACC15',
-    whatItDoes: 'Bütün 8 şöbənin performans matrisini, audit jurnalını və rəhbərlik göstəriş panelini birləşdirir.',
+    whatItDoes: 'Bütün 9 şöbənin performans matrisini, audit jurnalını və rəhbərlik göstəriş panelini birləşdirir.',
     usageExample: 'Nümunə: Bütün heyətə rəsmi göstəriş məktubu yayıb icra PDF-ni endirmək.',
+  },
+  security_soc: {
+    title: 'Kiber Təhlükəsizlik (SOC) Modulu',
+    badge: 'Portal Bölməsi',
+    accentHex: '#22D3EE',
+    whatItDoes: 'Admin sistem göstəriciləri, kiber təhdid monitorinqi, IP blok, audit zəncir təmiri və fövqəladə kilid idarəsini birləşdirir.',
+    usageExample: 'Nümunə: Təhlükəli IP-ni bloklayıb hesabatı JSON/CSV kimi ixrac etmək.',
   },
 };
 

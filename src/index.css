@@ -1289,7 +1289,18 @@
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#08121E]"]:not([data-testid="admin-left-sidebar"]),
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0B1324]"]:not([data-testid="admin-left-sidebar"]),
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#162033]"]:not([data-testid="admin-left-sidebar"]),
-:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#17233B]"]:not([data-testid="admin-left-sidebar"]) {
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#17233B]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0B1624]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0D1A29]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0F1E30]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0A1822]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0C1725]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#060C16]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#081220]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#08111E]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0B1726]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-slate-900"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-slate-950"]:not([data-testid="admin-left-sidebar"]) {
   background-color: #FFFFFF !important;
   border-color: #D4AF37 !important;
 }
@@ -1411,8 +1422,83 @@
   color: #FFFFFF !important;
 }
 
+/* Crisp light-mode contrast for Archive, HR Suite & Security SOC tabs, badges, and buttons */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-archive-section"] button[class*="bg-slate-800"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="hr-suite-panel"] button[class*="bg-slate-800"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] button[class*="bg-slate-800"] {
+  background-color: #F4F5F6 !important;
+  border-color: #D4AF37 !important;
+  color: #1F2428 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="hr-tab-"][class*="bg-teal-500/20"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="security-nav-"][class*="bg-cyan-500/20"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="archive-cat-"][class*="bg-sky-500/20"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="hr-tab-"][class*="bg-teal-500/20"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="security-nav-"][class*="bg-cyan-500/20"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="archive-cat-"][class*="bg-sky-500/20"] * {
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-archive-section"] .text-amber-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="hr-suite-panel"] .text-amber-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] .text-amber-300 {
+  color: #9A6B00 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-archive-section"] .text-emerald-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="hr-suite-panel"] .text-emerald-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] .text-emerald-300 {
+  color: #0B4F3F !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-archive-section"] .text-sky-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="hr-suite-panel"] .text-teal-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] .text-cyan-300 {
+  color: #0F5C73 !important;
+}
+
+/* Fix Archive / HR / SOC inputs & selects legibility on light theme */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-archive-section"] input,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-archive-section"] select,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="hr-suite-panel"] input,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="hr-suite-panel"] select,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] input,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] select {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  color: #1F2428 !important;
+}
+
+/* High-contrast Topology status badge in light mode */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-topology-card"] .bg-rose-950\/80 {
+  background-color: #DC2626 !important;
+  border-color: #991B1B !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-topology-card"] .bg-amber-950\/80 {
+  background-color: #B45309 !important;
+  border-color: #92400E !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-topology-card"] .bg-emerald-950\/80 {
+  background-color: #047857 !important;
+  border-color: #065F46 !important;
+  color: #FFFFFF !important;
+}
+
 /* Live Topology status badges (CANLI / YÜKDƏ / XƏTA / 0.2s Canlı) */
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-overall-badge"] {
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-overall-badge"][class*="rose"] {
+  background-color: #DC2626 !important;
+  border-color: #991B1B !important;
   color: #FFFFFF !important;
 }
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-overall-badge"][class*="emerald"] {

@@ -46,16 +46,17 @@ const ALL_EIGHT_ROLES: StaffRoleId[] = [
   'finance_accounting',
   'moderation_safety',
   'dispute_legal',
+  'security_cyber',
 ];
 
-describe('Admin RBAC, 8 Role Panels, Reviews Split & Universal Close X Buttons', () => {
+describe('Admin RBAC, 9 Role Panels, Reviews Split & Universal Close X Buttons', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
   it('removes legacy demo human names from default staff templates and migrates stored entries', () => {
     const defaults = loadStaffAccounts();
-    expect(defaults).toHaveLength(8);
+    expect(defaults).toHaveLength(9);
     for (const acct of defaults) {
       expect(LEGACY_DEMO_NAMES).not.toContain(acct.fullName);
     }
@@ -160,13 +161,23 @@ describe('Admin RBAC, 8 Role Panels, Reviews Split & Universal Close X Buttons',
         />
       );
 
-      expect(screen.getByTestId('staff-role-portal')).toHaveAttribute('data-staff-role', roleId);
-      const firstMod = STAFF_ROLE_TEMPLATES[roleId].defaultModules[0];
-      expect(screen.getByTestId(`staff-module-${firstMod}`)).toBeInTheDocument();
+      if (roleId === 'security_cyber') {
+        expect(screen.getByTestId('security-defense-portal')).toHaveAttribute(
+          'data-staff-role',
+          roleId
+        );
+        expect(screen.getByTestId('security-tab-overview')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('security-portal-close-btn'));
+        expect(onClose).toHaveBeenCalledTimes(1);
+      } else {
+        expect(screen.getByTestId('staff-role-portal')).toHaveAttribute('data-staff-role', roleId);
+        const firstMod = STAFF_ROLE_TEMPLATES[roleId].defaultModules[0];
+        expect(screen.getByTestId(`staff-module-${firstMod}`)).toBeInTheDocument();
 
-      // Close X button works on every role portal
-      fireEvent.click(screen.getByTestId('staff-portal-close-x-btn'));
-      expect(onClose).toHaveBeenCalledTimes(1);
+        // Close X button works on every role portal
+        fireEvent.click(screen.getByTestId('staff-portal-close-x-btn'));
+        expect(onClose).toHaveBeenCalledTimes(1);
+      }
       unmount();
     }
 

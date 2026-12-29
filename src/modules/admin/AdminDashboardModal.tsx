@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
   AlertTriangle,
+  Archive,
   ArrowLeft,
   ArrowLeftRight,
   Ban,
@@ -183,6 +184,7 @@ import type {
 } from '../../services/liveTelemetry.ts';
 import type { MetricDetailId } from './MatteSpeedometerPrimitives.tsx';
 import { AdminUnlimitedControlCenter } from './AdminUnlimitedControlCenter.tsx';
+import { AdminArchiveSection } from './AdminArchiveSection.tsx';
 import { StaffExchangeHubPanel } from './StaffExchangeHubPanel.tsx';
 import { StaffRoleIcon } from './StaffRoleIcons.tsx';
 import { StaffRolePortalView } from './StaffRolePortalView.tsx';
@@ -215,6 +217,7 @@ type BottomSectionId =
   | 'jobs'
   | 'map'
   | 'exchange'
+  | 'archive'
   | 'roles'
   | 'system'
   | 'profile'
@@ -1466,6 +1469,7 @@ export function AdminDashboardModal({
     jobs: { id: 'jobs', testId: 'admin-tab-jobs', label: 'Elanlar', icon: BriefcaseBusiness },
     map: { id: 'map', testId: 'admin-tab-map', label: 'Xəritə', icon: MapPin },
     exchange: { id: 'exchange', testId: 'admin-tab-exchange', label: 'Mübadilə', icon: ArrowLeftRight },
+    archive: { id: 'archive', testId: 'admin-nav-archive', label: 'Arxiv', icon: Archive },
     roles: { id: 'roles', testId: 'admin-tab-roles', label: 'Yetkiləndir', icon: ShieldCheck },
     themes: { id: 'themes', testId: 'admin-tab-themes', label: 'Temalar', icon: Palette },
     system: { id: 'system', testId: 'admin-tab-system', label: 'Sistem', icon: Settings },
@@ -1593,8 +1597,13 @@ export function AdminDashboardModal({
     },
     roles: {
       title: 'Yetkiləndir & Vəzifələndir Mərkəzi',
-      subtitle: '8 şöbə rolu, fərdi login, parol və görmə-icra icazələri',
+      subtitle: '9 şöbə rolu, fərdi login, parol və görmə-icra icazələri',
       accent: 'border-amber-500 bg-amber-950/30 text-amber-300',
+    },
+    archive: {
+      title: 'Vahid Sistem Arxivi',
+      subtitle: 'Elan, qaimə, arbitraj, HR, SOC və manual arxiv',
+      accent: 'border-amber-500/70 bg-amber-950/25 text-amber-300',
     },
     themes: {
       title: 'Tema & Dizayn Mərkəzi (4 Stil)',
@@ -2159,7 +2168,7 @@ export function AdminDashboardModal({
                     id: 'ops',
                     testId: 'admin-sidebar-group-ops',
                     title: 'Əməliyyat',
-                    ids: new Set(['jobs', 'map', 'exchange', 'menu']),
+                    ids: new Set(['jobs', 'map', 'exchange', 'archive', 'menu']),
                   },
                   {
                     id: 'system',
@@ -2172,7 +2181,7 @@ export function AdminDashboardModal({
                 const items = bottomTabs.filter((tab) =>
                   group.id === 'system'
                     ? group.ids.has(tab.id) ||
-                      (!['overview', 'users', 'finance', 'jobs', 'map', 'exchange', 'menu'].includes(tab.id))
+                      (!['overview', 'users', 'finance', 'jobs', 'map', 'exchange', 'archive', 'menu'].includes(tab.id))
                     : group.ids.has(tab.id)
                 );
                 if (items.length === 0) return null;
@@ -2448,7 +2457,8 @@ export function AdminDashboardModal({
         {!superAdminView &&
           activeStaffPanelRole &&
           activeStaffPanelRole !== 'operator_dispatch_tech' &&
-          activeStaffPanelRole !== 'marketing_analytics' && (
+          activeStaffPanelRole !== 'marketing_analytics' &&
+          activeStaffPanelRole !== 'security_cyber' && (
             <div data-testid="admin-inline-staff-panel" className="space-y-2">
               <div className="flex items-center justify-between gap-2 pb-1">
                 <button
@@ -3996,6 +4006,21 @@ export function AdminDashboardModal({
             }
             actorUid={accountUid}
             onShowToast={onShowToast}
+          />
+        )}
+
+        {/* SECTION 3D: UNIFIED ADMIN & SUPERADMIN ARCHIVE */}
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'archive' && (
+          <AdminArchiveSection
+            actorUid={accountUid}
+            actorName={
+              activeSubAdmin?.displayName ||
+              auth?.account?.displayName ||
+              (isSuperAdmin ? 'Super Admin' : 'Admin')
+            }
+            isSuperAdmin={isSuperAdmin}
+            onShowToast={onShowToast}
+            onJumpToAudit={handleFindInAudit}
           />
         )}
 
@@ -5908,9 +5933,10 @@ export function AdminDashboardModal({
         />
       )}
 
-      {/* FULL-SCREEN COMMAND PORTALS (Operator Panel & Marketing Panel) */}
+      {/* FULL-SCREEN COMMAND PORTALS (Operator, Marketing & Security SOC Panels) */}
       {(activeStaffPanelRole === 'operator_dispatch_tech' ||
-        activeStaffPanelRole === 'marketing_analytics') && (
+        activeStaffPanelRole === 'marketing_analytics' ||
+        activeStaffPanelRole === 'security_cyber') && (
         <div
           data-testid="admin-staff-panel-overlay"
           className="fixed inset-0 z-[65] bg-[#060B15]"
@@ -5936,6 +5962,11 @@ export function AdminDashboardModal({
           <StaffRolePortalView
             staffAccount={resolveStaffAccountForRole(activeStaffPanelRole)}
             isPreviewMode
+            onOpenAdminOverview={() => {
+              setActiveStaffPanelRole(null);
+              setSuperAdminView(null);
+              setBottomSection('overview');
+            }}
             onExitPreview={() => setActiveStaffPanelRole(null)}
             onClose={() => setActiveStaffPanelRole(null)}
             onShowToast={onShowToast}

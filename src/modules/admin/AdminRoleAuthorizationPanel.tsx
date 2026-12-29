@@ -58,6 +58,7 @@ const ROLE_ORDER: StaffRoleId[] = [
   'finance_accounting',
   'moderation_safety',
   'dispute_legal',
+  'security_cyber',
 ];
 
 const GROUP_LABELS: Record<'ops' | 'users' | 'finance' | 'governance', string> = {

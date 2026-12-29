@@ -14,3 +14,6 @@ export * from './store/operatorDeskStore.ts';
 export * from './store/operatorProOpsStore.ts';
 export * from './store/marketingAnalyticsStore.ts';
 export * from './store/staffExchangeStore.ts';
+export * from './store/archiveStore.ts';
+export * from './store/hrSuiteStore.ts';
+export * from './store/securitySocStore.ts';

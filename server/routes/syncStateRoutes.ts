@@ -328,6 +328,9 @@ export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_custom_blueprint_v1',
   'worklife_system_errors_v1',
   'worklife_audit_ledger_v3',
+  'worklife_archive_v1',
+  'worklife_hr_suite_v1',
+  'worklife_security_soc_v1',
 ]);
 
 const MANAGEMENT_NAMES = new Set(['*admin*', '*superadmin*', 'admin', 'super admin', 'superadmin']);

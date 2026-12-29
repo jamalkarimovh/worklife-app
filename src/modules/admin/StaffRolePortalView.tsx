@@ -95,8 +95,10 @@ import {
   type ErrorDiagnosticReport,
 } from './AdminErrorDiagnosticsModal.tsx';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { HrSuitePanel } from './HrSuitePanel.tsx';
 import { MarketingAnalyticsPortalView } from './MarketingAnalyticsPortalView.tsx';
 import { OperatorDispatchPortalView } from './OperatorDispatchPortalView.tsx';
+import { SecurityDefensePortalView } from './SecurityDefensePortalView.tsx';
 import { StaffExchangeHubPanel } from './StaffExchangeHubPanel.tsx';
 import {
   ADMIN_ACTION_HELP_META,
@@ -109,6 +111,7 @@ import { StaffModuleIcon, StaffPermissionIcon, StaffRoleIcon } from './StaffRole
 interface StaffRolePortalViewProps {
   staffAccount: StaffMemberAccount;
   isPreviewMode?: boolean;
+  onOpenAdminOverview?: () => void;
   onExitPreview?: () => void;
   onClose?: () => void;
   onSignOut?: () => void;
@@ -146,6 +149,7 @@ function triggerJsonExport(prefix: string, payload: Record<string, unknown>): vo
 export function StaffRolePortalView({
   staffAccount,
   isPreviewMode = false,
+  onOpenAdminOverview,
   onExitPreview,
   onClose,
   onSignOut,
@@ -168,6 +172,19 @@ export function StaffRolePortalView({
       <MarketingAnalyticsPortalView
         staffAccount={staffAccount}
         isPreviewMode={isPreviewMode}
+        onExitPreview={onExitPreview}
+        onClose={onClose}
+        onSignOut={onSignOut}
+        onShowToast={onShowToast}
+      />
+    );
+  }
+  if (staffAccount.roleId === 'security_cyber') {
+    return (
+      <SecurityDefensePortalView
+        staffAccount={staffAccount}
+        isPreviewMode={isPreviewMode}
+        onOpenAdminOverview={onOpenAdminOverview}
         onExitPreview={onExitPreview}
         onClose={onClose}
         onSignOut={onSignOut}
@@ -302,6 +319,13 @@ function StandardStaffRolePortalView({
   const roleKpis: Array<{ label: string; value: string; borderHex: string; textClass: string }> =
     (() => {
       switch (staffAccount.roleId) {
+        case 'security_cyber':
+          return [
+            { label: 'Ping / CPU', value: `${telemetry.pingMs} ms · ${telemetry.cpuPercent}%`, borderHex: '#22D3EE', textClass: 'text-cyan-300' },
+            { label: 'Aktiv Cihaz', value: String(telemetry.connectedDevices.length), borderHex: '#38BDF8', textClass: 'text-sky-300' },
+            { label: 'Açıq Xəta', value: String(unresolvedErrors.length), borderHex: '#EF4444', textClass: 'text-rose-300' },
+            { label: 'Audit Qeyd', value: String(audits.length), borderHex: '#10B981', textClass: 'text-emerald-300' },
+          ];
         case 'operator_dispatch_tech':
           return [
             { label: 'Dəstək Mesajları', value: String(supportMsgs.length), borderHex: '#38BDF8', textClass: 'text-sky-300' },
@@ -2047,6 +2071,12 @@ function StandardStaffRolePortalView({
                   <AdminInfoHelpButton size="xs" content={STAFF_MODULE_HELP_META.hr} />
                 </div>
               </div>
+
+              <HrSuitePanel
+                staffAccount={staffAccount}
+                onRefreshStaff={bump}
+                onShowToast={onShowToast}
+              />
 
               <HrWorkforceProHelper
                 allStaff={allStaff}

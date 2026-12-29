@@ -8,6 +8,7 @@ export type AdminCornerHelpKey =
   | 'tab_jobs'
   | 'tab_map'
   | 'tab_exchange'
+  | 'tab_archive'
   | 'tab_menu'
   | 'tab_roles'
   | 'tab_themes'
@@ -22,6 +23,7 @@ export type AdminCornerHelpKey =
   | 'panel_hr_manager'
   | 'panel_moderation_safety'
   | 'panel_dispute_legal'
+  | 'panel_security_cyber'
   | 'speedometer_section'
   | 'live_metrics_section'
   | 'topology_section'
@@ -153,7 +155,34 @@ export type AdminCornerHelpKey =
   | 'super_operators_center'
   | 'inspector_360_header'
   | 'exchange_composer'
-  | 'exchange_filters';
+  | 'exchange_filters'
+  // Arxiv
+  | 'archive_search'
+  | 'archive_filter'
+  | 'archive_add'
+  | 'archive_restore'
+  | 'archive_export'
+  | 'archive_sync'
+  // HR Suite
+  | 'hr_tab_core'
+  | 'hr_tab_contracts'
+  | 'hr_tab_payroll'
+  | 'hr_tab_attendance'
+  | 'hr_tab_leave'
+  | 'hr_tab_ats'
+  | 'hr_tab_compliance'
+  | 'hr_tab_analytics'
+  | 'hr_send_finance'
+  | 'hr_archive_order'
+  // Security SOC
+  | 'sec_admin_overview'
+  | 'sec_threats'
+  | 'sec_topology_map'
+  | 'sec_audit_chain'
+  | 'sec_ip_sanctions'
+  | 'sec_lockdown'
+  | 'sec_export'
+  | 'sec_new_incident';
 
 const A = '#38BDF8';
 
@@ -304,6 +333,20 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
     accentHex: '#A855F7',
     whatItDoes: 'Avtomatik sübut paketi (Evidence Packet), JSON ixracı və mərhələli arbitraj qərar mexanizmi.',
     usageExample: 'Ləğv edilən iş və ya şikayət üzrə sübutları toplayıb qərar verin.',
+  },
+  panel_security_cyber: {
+    title: 'Təhlükəsizlik & Kiber Müdafiə (SOC)',
+    badge: 'Vəzifə Paneli',
+    accentHex: '#22D3EE',
+    whatItDoes: 'Admin canlı göstəriciləri, kiber hücum monitorinqi, IP blok, SHA-256 audit zəncir təmiri və fövqəladə kilid mərkəzi.',
+    usageExample: 'Təhdidləri izləyin, IP bloklayın və bir kliklə Admin Əsas bölməsinə keçin.',
+  },
+  tab_archive: {
+    title: 'Sistem Arxivi (Admin & SuperAdmin)',
+    badge: 'Sol Menyu',
+    accentHex: '#D4A017',
+    whatItDoes: 'Bütün sistem və vəzifə panellərindən tamamlanmış elan, qaimə, arbitraj, HR əmri, sanksiya və SOC hadisələrini sinxron arxivləyir.',
+    usageExample: 'Kod və ya kateqoriya ilə köhnə sənədi tapın, bərpa edin və ya CSV/JSON ixrac edin.',
   },
   speedometer_section: {
     title: 'Sistemin İşləmə Sürəti',
@@ -557,6 +600,33 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
   inspector_360_header: { title: '360° İstifadəçi Müfəttişi', badge: 'Profil', accentHex: A, whatItDoes: 'Seçilmiş üzvün profili, cüzdanı, elanları, sifarişləri, rəyləri və sanksiyalarını tək pəncərədə göstərir.', usageExample: 'Qərar çıxarmazdan öncə tam tarixçəni yoxlayın.' },
   exchange_composer: { title: 'Yeni Mübadilə Göndər', badge: 'Əlaqə', accentHex: '#D4A017', whatItDoes: 'İstənilən vəzifə roluna EX- seriya nömrəli mesaj, fayl əlavəsi və ya təsdiq sorğusu göndərir.', usageExample: 'Sənədi yönləndirmək üçün hədəf rolu seçin.' },
   exchange_filters: { title: 'Mübadilə Filtrləri', badge: 'Axtarış', accentHex: A, whatItDoes: 'Gələn, göndərilən və təsdiq gözləyən sənədləri dərhal ayırır.', usageExample: 'Axtarışa EX- kodunu yazıb sənədi tapın.' },
+  // Arxiv
+  archive_search: { title: 'Arxiv Axtarışı', badge: 'Arxiv', accentHex: '#D4A017', whatItDoes: 'Referans kodu (JOB-, EMR-, SOC-, EX-, ARB-), başlıq, mənbə rol və icraçı üzrə bütün arxivdə axtarış edir.', usageExample: 'Kodunu yapışdırıb aidiyyati sənədi dərhal tapın.' },
+  archive_filter: { title: 'Arxiv Kateqoriya & Status Filtri', badge: 'Arxiv', accentHex: A, whatItDoes: 'Elan, qaimə, arbitraj, sanksiya, dəstək, mübadilə, HR və təhlükəsizlik arxivlərini süzgəcdən keçirir.', usageExample: 'Yalnız "HR & Kadr Əmrləri" və ya "Bərpa edilmiş" qeydləri göstərin.' },
+  archive_add: { title: 'Yeni Manual Arxiv Qeydi', badge: 'Arxiv', accentHex: '#10B981', whatItDoes: 'Admin və ya Super Admin tərəfindən xüsusi sənəd, qərar və ya qeydi birbaşa arxivə əlavə edir.', usageExample: 'Rəsmi protokol nömrəsi ilə arxivləmə yaradın.' },
+  archive_restore: { title: 'Arxivdən Bərpa Et', badge: 'Arxiv', accentHex: '#10B981', whatItDoes: 'Arxivlənmiş qeydi silmədən "Bərpa edilib" statusuna keçirir və Audit jurnalına yazır.', usageExample: 'Səhvən arxivlənmiş qeydi geri qaytarmaq üçün sıxın.' },
+  archive_export: { title: 'Arxiv İxracı (JSON / CSV)', badge: 'Arxiv', accentHex: A, whatItDoes: 'Süzgəcdən keçirilmiş arxiv siyahısını CSV (Excel) və ya JSON faylı kimi endirir.', usageExample: 'Rəhbərlik hesabatı üçün arxiv kopyası çıxarın.' },
+  archive_sync: { title: 'Sinxron Sistem Arxivi', badge: 'Sinxron', accentHex: '#10B981', whatItDoes: 'Bütün 8+ moduldan (Elan, Qaimə, Arbitraj, Sanksiya, Operator, Mübadilə, HR, SOC) avtomatik sinxron məlumat çəkir.', usageExample: 'HR-də verilən hər əmr və SOC-da bağlanan hadisə buraya düşür.' },
+  // HR Suite
+  hr_tab_core: { title: 'Ştat Cədvəli & İşçi Dosyesi', badge: 'HR Modul 1/8', accentHex: '#14B8A6', whatItDoes: 'Bütün 9 şöbə rolunun əməkdaş dosyesini, FİN, iş rejimi (Ofis/Remote/Hibrid), növbə və maaşını idarə edir.', usageExample: 'İstənilən əməkdaşın maaşını və ya iş rejimini yeniləyin.' },
+  hr_tab_contracts: { title: 'ƏMAS Müqavilələr & Əmrlər', badge: 'HR Modul 2/8', accentHex: '#14B8A6', whatItDoes: 'ƏMAS qeydiyyatı, ASAN/SİMA İmza hazırlığı, maddi məsuliyyət və rəsmi HR əmrlərini idarə edir.', usageExample: 'Verilən hər əmr avtomatik Arxivə göndərilir.' },
+  hr_tab_payroll: { title: 'Əməkhaqqı & 2026 AR Vergi', badge: 'HR Modul 3/8', accentHex: '#10B981', whatItDoes: '2026 Azərbaycan Vergi Məcəlləsi (azTaxEngine) ilə brutto→net, gəlir vergisi, DSMF, İTS və işsizlik hesablayır.', usageExample: 'Bir kliklə CSV ixrac edin və ya Maliyyəyə göndərin.' },
+  hr_tab_attendance: { title: 'İşə Giriş–Çıxış (Davamiyyət)', badge: 'HR Modul 4/8', accentHex: '#38BDF8', whatItDoes: 'Gündəlik Clock-In / Clock-Out, gecikmə dəqiqələri və əlavə iş saatlarını (overtime) qeydə alır.', usageExample: 'Remote və ya Ofis rejimində giriş/çıxışı vurun.' },
+  hr_tab_leave: { title: 'Məzuniyyət & İcazələr (2025–2026 ƏM)', badge: 'HR Modul 5/8', accentHex: '#F59E0B', whatItDoes: 'Min. 21 günlük əsas məzuniyyət, 14 günlük ödənişli atalıq məzuniyyəti, bülleten və icazələri idarə edir.', usageExample: 'Təsdiqlənən sorğu avtomatik HR əmri yaradıb Arxivə düşür.' },
+  hr_tab_ats: { title: 'İşə Qəbul (ATS), Onboarding & Offboarding', badge: 'HR Modul 6/8', accentHex: '#A855F7', whatItDoes: 'Namizəd axını, 4 addımlı Onboarding yoxlama siyahısı və hesabı dayandıran Offboarding prosesi.', usageExample: 'Offboarding əməkdaşın girişini bağlayır və dosyesini arxivləyir.' },
+  hr_tab_compliance: { title: 'Məxfilik (NDA), SƏTƏM & İntizam', badge: 'HR Modul 7/8', accentHex: '#EF4444', whatItDoes: 'NDA razılaşmaları, SƏTƏM təhlükəsizlik təlimi, daxili siyasətlər və intizam/kənarlaşdırma qeydləri.', usageExample: 'Xəbərdarlıq və ya kənarlaşdırma əmri birbaşa Arxivdə saxlanılır.' },
+  hr_tab_analytics: { title: 'KPI, Təlim & HR Analitika', badge: 'HR Modul 8/8', accentHex: '#EC4899', whatItDoes: 'KPI balı (0–100), təlim/sertifikat qeydiyyatı və orta maaş/davamiyyət/remote statistikaları.', usageExample: 'Aylıq KPI nəticəsini yeniləyib təlim əlavə edin.' },
+  hr_send_finance: { title: 'Maliyyəyə Göndər (Mübadilə)', badge: 'Sinxron', accentHex: '#10B981', whatItDoes: 'Aylıq əməkhaqqı cədvəli xülasəsini EX- seriya kodu ilə birbaşa Maliyyə şöbəsinin Mübadilə qutusuna göndərir.', usageExample: 'Ödəniş təsdiqi üçün tək kliklə yönləndirin.' },
+  hr_archive_order: { title: 'HR Əmri Yarat & Arxivlə', badge: 'Arxiv', accentHex: '#D4A017', whatItDoes: 'Rəsmi HR əmri yaradır və eyni anda Admin/SuperAdmin Arxiv bölməsinə sinxron nüsxəsini əlavə edir.', usageExample: 'İşə qəbul, məzuniyyət və ya ezamiyyət əmri verin.' },
+  // Security SOC
+  sec_admin_overview: { title: 'Admin Əsas & Sistem Göstəriciləri', badge: 'SOC', accentHex: '#22D3EE', whatItDoes: 'Birbaşa Admin Əsas bölməsinə keçid edir və ya canlı spidometr, topologiya və sistem sağlamlığını göstərir.', usageExample: 'Hücum zamanı CPU, RAM və gecikmə sıçrayışını dərhal yoxlayın.' },
+  sec_threats: { title: 'Kiber Hücumlar & Təhdid (SIEM)', badge: 'SOC', accentHex: '#EF4444', whatItDoes: 'Brute-force, rate-limit, XSS, şübhəli IP və icazəsiz giriş hadisələrini izləyir və idarə edir.', usageExample: 'Hadisəni "Bağlandı" edəndə avtomatik Təhlükəsizlik Arxivinə düşür.' },
+  sec_topology_map: { title: 'Canlı Xəritə & Cihaz IP', badge: 'SOC', accentHex: '#38BDF8', whatItDoes: 'Qoşulu cihazların coğrafi yerini və IP ünvanlarını canlı xəritədə göstərir.', usageExample: 'Şübhəli cihazı tək kliklə IP blok siyahısına atın.' },
+  sec_audit_chain: { title: 'Kriptoqrafik Audit Zənciri', badge: 'SOC', accentHex: '#10B981', whatItDoes: 'SHA-256 hash zəncirinin bütövlüyünü yoxlayır, pozuntu olarsa təmir edir və axtarışlı jurnal təqdim edir.', usageExample: 'Hər hansı şübhədən sonra "Zənciri Təmir Et" düyməsini sıxın.' },
+  sec_ip_sanctions: { title: 'IP Blok & Hesab Sanksiyaları', badge: 'SOC', accentHex: '#F97316', whatItDoes: 'IP ünvanlarını bloklayır/açır və qayda pozan istifadəçi hesablarına blok/xəbərdarlıq tətbiq edir.', usageExample: 'Hücum mənbəyi olan IP-ni 1 kliklə bloklayın.' },
+  sec_lockdown: { title: 'Fövqəladə Kilid & Müdafiə Siyasəti', badge: 'Kritik', accentHex: '#EF4444', whatItDoes: 'Fövqəladə kilid (Lockdown), texniki baxım elanı, sərt Firewall, XSS qoruması və Rate-Limit ayarlarını idarə edir.', usageExample: 'Kritik DDoS/hücum anında Fövqəladə Kilidi dərhal aktiv edin.' },
+  sec_export: { title: 'SOC Hesabat İxracı', badge: 'SOC', accentHex: '#22D3EE', whatItDoes: 'Təhlükəsizlik hadisələrini, IP bloklarını və audit zəncir vəziyyətini JSON və ya CSV kimi endirir.', usageExample: 'İnsident sonrası rəsmi hesabat kimi saxlayın.' },
+  sec_new_incident: { title: 'Yeni Təhlükəsizlik Hadisəsi', badge: 'SOC', accentHex: '#F59E0B', whatItDoes: 'Aşkarlanmış kiber təhdid və ya şübhəli IP barədə rəsmi SOC insidenti yaradır.', usageExample: 'Tip, kritik səviyyə və mənbə IP daxil edib qeydə alın.' },
 };
 
 export function AdminCornerHelp({

@@ -21,7 +21,8 @@ export type StaffRoleId =
   | 'director'
   | 'finance_accounting'
   | 'moderation_safety'
-  | 'dispute_legal';
+  | 'dispute_legal'
+  | 'security_cyber';
 
 export interface StaffPermissionsMap {
   viewOverviewKpis: boolean;
@@ -44,6 +45,7 @@ export interface StaffPermissionsMap {
   manageStaffShiftsHr: boolean;
   viewExecutiveSummary: boolean;
   viewAuditLogs: boolean;
+  manageCyberSecuritySoc: boolean;
 }
 
 export interface StaffPermissionMeta {
@@ -174,6 +176,12 @@ export const STAFF_PERMISSION_META: StaffPermissionMeta[] = [
     desc: 'Kriptoqrafik sistem audit qeydlərinə baxmaq',
     group: 'governance',
   },
+  {
+    key: 'manageCyberSecuritySoc',
+    label: 'Kiber Təhlükəsizlik & SOC Müdafiəsi',
+    desc: 'Kiber hücum monitorinqi, IP bloklama, audit zəncir təmiri və fövqəladə kilid idarəsi',
+    group: 'governance',
+  },
 ];
 
 export interface StaffModuleDef {
@@ -196,6 +204,7 @@ export const STAFF_MODULE_DEFS: StaffModuleDef[] = [
   { id: 'disputes', label: 'Mübahisə & Arbitraj', requiredPerm: 'resolveDisputesArbitration', accentHex: '#A855F7' },
   { id: 'hr', label: 'HR & Növbələr', requiredPerm: 'manageStaffShiftsHr', accentHex: '#14B8A6' },
   { id: 'executive', label: 'Direktor İcmalı', requiredPerm: 'viewExecutiveSummary', accentHex: '#FACC15' },
+  { id: 'security_soc', label: 'Kiber Təhlükəsizlik (SOC)', requiredPerm: 'manageCyberSecuritySoc', accentHex: '#22D3EE' },
 ];
 
 export interface StaffRoleTemplate {
@@ -399,6 +408,30 @@ export const STAFF_ROLE_TEMPLATES: Record<StaffRoleId, StaffRoleTemplate> = {
     ],
     defaultModules: ['disputes', 'moderation', 'finance'],
   },
+  security_cyber: {
+    roleId: 'security_cyber',
+    title: 'Təhlükəsizlik & Kiber Müdafiə Mütəxəssisi (SOC)',
+    shortTitle: 'Təhlükəsizlik',
+    deptName: 'Kiber Təhlükəsizlik (SOC)',
+    accentHex: '#22D3EE',
+    summary:
+      'Admin sistem göstəricilərini, kiber hücumları, şübhəli IP-ləri, kriptoqrafik audit zəncirini və fövqəladə kilidi idarə edir.',
+    defaultLogin: '*tehlukesizlik*',
+    defaultPasswordHash: 'sha256$54a7042a09fe3c02bc6c80c013ef8597b86f963264c424d9e65ed4054c7f2e4b',
+    defaultFullName: 'Təhlükəsizlik & Kiber Müdafiə',
+    defaultShift: '24/7 SOC Növbə',
+    defaultPerms: [
+      'viewOverviewKpis',
+      'manageCyberSecuritySoc',
+      'viewSystemTelemetryErrors',
+      'viewAuditLogs',
+      'applyUserSanctions',
+      'toggleMaintenanceMode',
+      'viewUsersDirectory',
+      'exportPdfReports',
+    ],
+    defaultModules: ['security_soc', 'telemetry', 'moderation'],
+  },
 };
 
 export interface StaffMemberAccount {
@@ -469,6 +502,7 @@ export function createEmptyPermissionsMap(): StaffPermissionsMap {
     manageStaffShiftsHr: false,
     viewExecutiveSummary: false,
     viewAuditLogs: false,
+    manageCyberSecuritySoc: false,
   };
 }
 
@@ -616,6 +650,10 @@ const STAFF_LOGIN_ALIASES: Record<string, StaffRoleId> = {
   marketinganalitika: 'marketing_analytics',
   marketinqanalitika: 'marketing_analytics',
   '*marketinq1*': 'marketing_analytics',
+  tehlukesizlik: 'security_cyber',
+  '*tehlukesizlik1*': 'security_cyber',
+  '*security*': 'security_cyber',
+  security: 'security_cyber',
 };
 
 export function findStaffAccountByLogin(login: string): StaffMemberAccount | null {

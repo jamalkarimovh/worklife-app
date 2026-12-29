@@ -56,6 +56,7 @@ export const EXCHANGE_ROLE_LABELS: Record<ExchangeRoleKey, string> = {
   hr_manager: 'HR & Heyət',
   moderation_safety: 'Moderasiya & Təhlükəsizlik',
   dispute_legal: 'Mübahisə & Arbitraj',
+  security_cyber: 'Təhlükəsizlik (SOC)',
   all_roles: 'Bütün Vəzifələr',
 };
 

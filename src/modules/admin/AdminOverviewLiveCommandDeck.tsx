@@ -37,6 +37,7 @@ export const ORDERED_STAFF_PANEL_ITEMS: Array<{
   { roleId: 'hr_manager', shortLabel: 'HR', fullLabel: 'HR Panel' },
   { roleId: 'moderation_safety', shortLabel: 'Moderasiya', fullLabel: 'Moderasiya Panel' },
   { roleId: 'dispute_legal', shortLabel: 'Arbitraj', fullLabel: 'Arbitraj Panel' },
+  { roleId: 'security_cyber', shortLabel: 'Təhlükəsizlik', fullLabel: 'Təhlükəsizlik Panel' },
 ];
 
 interface AdminOverviewLiveCommandDeckProps {

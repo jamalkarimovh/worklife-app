@@ -176,10 +176,10 @@ export function AdminLiveTopologyCard({
     overallState === 'disconnected'
       ? 'bg-slate-800 border-slate-500 text-slate-300'
       : overallState === 'error'
-        ? 'bg-rose-950/80 border-rose-500 text-rose-300'
+        ? 'bg-rose-700 border-rose-400 text-white'
         : overallState === 'degraded'
-          ? 'bg-amber-950/80 border-amber-500 text-amber-300'
-          : 'bg-emerald-950/80 border-emerald-400/70 text-emerald-300';
+          ? 'bg-amber-700 border-amber-400 text-white'
+          : 'bg-emerald-700 border-emerald-400 text-white';
 
   const errorRatePct =
     telemetry.reqPerSec > 0
