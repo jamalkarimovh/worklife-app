@@ -182,7 +182,47 @@ export type AdminCornerHelpKey =
   | 'sec_ip_sanctions'
   | 'sec_lockdown'
   | 'sec_export'
-  | 'sec_new_incident';
+  | 'sec_new_incident'
+  // AI AGENT & AI DEDEKTİV
+  | 'sec_ai_agent'
+  | 'sec_ai_agent_auto'
+  | 'sec_ai_agent_scan'
+  | 'sec_ai_agent_mitigate'
+  | 'sec_ai_agent_sim'
+  | 'sec_ai_agent_cmd'
+  | 'sec_ai_detective'
+  | 'sec_ai_detective_run'
+  | 'sec_ai_detective_osint'
+  | 'sec_ai_detective_dossier'
+  | 'sec_ai_detective_export'
+  | 'sec_ai_detective_archive'
+  | 'sec_ai_detective_escalate'
+  | 'sec_rate_limit'
+  | 'sec_firewall_toggle'
+  | 'sec_xss_toggle'
+  | 'sec_maint_toggle'
+  | 'sec_audit_repair'
+  | 'sec_ip_block_btn'
+  | 'sec_user_sanction_btn'
+  // Limitsiz İdarəetmə (Tam ? əhatəsi)
+  | 'unlimited_tab_presets'
+  | 'unlimited_cms_edited_filter'
+  | 'unlimited_cms_edit_row'
+  | 'unlimited_cms_reset_row'
+  | 'unlimited_block_save'
+  | 'unlimited_block_duplicate'
+  | 'unlimited_block_edit_btn'
+  | 'unlimited_block_move_btn'
+  | 'unlimited_block_toggle_btn'
+  | 'unlimited_block_delete_btn'
+  | 'unlimited_block_filter'
+  | 'unlimited_feature_toggle_btn'
+  | 'unlimited_save_limits_btn'
+  | 'unlimited_backup_import'
+  | 'unlimited_archive_snapshot'
+  | 'unlimited_preset_apply'
+  | 'unlimited_ai_bridge'
+  | 'unlimited_blueprint_delete';
 
 const A = '#38BDF8';
 
@@ -627,6 +667,46 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
   sec_lockdown: { title: 'Fövqəladə Kilid & Müdafiə Siyasəti', badge: 'Kritik', accentHex: '#EF4444', whatItDoes: 'Fövqəladə kilid (Lockdown), texniki baxım elanı, sərt Firewall, XSS qoruması və Rate-Limit ayarlarını idarə edir.', usageExample: 'Kritik DDoS/hücum anında Fövqəladə Kilidi dərhal aktiv edin.' },
   sec_export: { title: 'SOC Hesabat İxracı', badge: 'SOC', accentHex: '#22D3EE', whatItDoes: 'Təhlükəsizlik hadisələrini, IP bloklarını və audit zəncir vəziyyətini JSON və ya CSV kimi endirir.', usageExample: 'İnsident sonrası rəsmi hesabat kimi saxlayın.' },
   sec_new_incident: { title: 'Yeni Təhlükəsizlik Hadisəsi', badge: 'SOC', accentHex: '#F59E0B', whatItDoes: 'Aşkarlanmış kiber təhdid və ya şübhəli IP barədə rəsmi SOC insidenti yaradır.', usageExample: 'Tip, kritik səviyyə və mənbə IP daxil edib qeydə alın.' },
+  // AI AGENT & AI DEDEKTİV
+  sec_ai_agent: { title: 'AGENT · AI Avtonom Müdafiə', badge: 'AI Motor 1/2', accentHex: '#10B981', whatItDoes: 'Sistemin təhlükəsizliyini davamlı skan edən, kiber hücumları aşkarlayan, audit zəncirini təmir edən və şübhəli IP-ləri bloklayan süni intellekt müdafiə motorudur.', usageExample: 'Dərhal Skan, Avtomatik Zərərsizləşdir və ya Hücum Testini işə salın.' },
+  sec_ai_agent_auto: { title: 'Avto-Müdafiə Açarları & Həssaslıq', badge: 'AI AGENT', accentHex: '#10B981', whatItDoes: 'AGENT-in avtomatik reaksiya rejimini və həssaslığını (Balans / Sərt / Paranoid) təyin edir.', usageExample: 'Hücum riski yüksəldikdə “Sərt” və ya “Paranoid” seçin.' },
+  sec_ai_agent_scan: { title: 'Dərhal Skan Et', badge: 'AI AGENT', accentHex: '#22D3EE', whatItDoes: 'Audit zəncirini, Firewall/XSS statusunu, Rate-Limit ayarını, açıq SOC insidentlərini və cihaz IP-lərini yoxlayıb 0–100 müdafiə balı çıxarır.', usageExample: 'Növbə başlayanda 1 kliklə sistem sağlamlığını yoxlayın.' },
+  sec_ai_agent_mitigate: { title: 'Avtomatik Zərərsizləşdir', badge: 'AI AGENT', accentHex: '#10B981', whatItDoes: 'Aşkarlanmış riskləri avtomatik bağlayır: audit zəncirini təmir edir, Firewall/XSS açır və kritik IP-ləri bloklayır.', usageExample: 'Aktiv təhdidlər varsa bir kliklə neytrallaşdırın.' },
+  sec_ai_agent_sim: { title: 'Təhlükəsiz Hücum Testi (Simulyasiya)', badge: 'AI AGENT', accentHex: '#F59E0B', whatItDoes: 'RFC-5737 sınaq IP-si (198.51.100.77) ilə real istifadəçilərə toxunmadan brute-force testi yaradıb AGENT-in avtomatik bloklama reaksiyasını yoxlayır.', usageExample: 'Müdafiə sisteminin işlədiyini canlı sübut etmək üçün basın.' },
+  sec_ai_agent_cmd: { title: 'AGENT Komanda Konsolu', badge: 'AI AGENT', accentHex: '#38BDF8', whatItDoes: 'Təbii Azərbaycan dilində əmrləri (“skan”, “zərərsizləşdir”, “audit təmir”, “test simulyasiya”) qəbul edib icra edir.', usageExample: '“skan et” və ya “hücum testi et” yazıb Enter basın.' },
+  sec_ai_detective: { title: 'DEDEKTİV · AI Kəşfiyyat & Təhqiqat', badge: 'AI Motor 2/2', accentHex: '#A855F7', whatItDoes: 'Hücum edən tərəf (IP, SOC kodu, istifadəçi ID/adı) haqqında maksimum müdafiə məlumatı toplayıb rəsmi dosye hazırlayır.', usageExample: 'IP və ya hadisə kodunu yazaraq dərin təhqiqat başladın.' },
+  sec_ai_detective_run: { title: 'Dərin Təhqiqat Başlat', badge: 'AI DEDEKTİV', accentHex: '#A855F7', whatItDoes: 'Audit jurnalı, SOC insidentləri, cihaz telemetriyası, sanksiyalar və IP/Subnet bazasından bütün əlaqəli izləri birləşdirir.', usageExample: 'Nəticədə 0–100 Risk Skoru, MITRE taktikaları və xronologiya yaranır.' },
+  sec_ai_detective_osint: { title: 'Canlı IP Geo/ISP (OSINT)', badge: 'AI DEDEKTİV', accentHex: '#38BDF8', whatItDoes: 'İctimai IP ünvanları üçün ölkə, şəhər, ISP, təşkilat, ASN və saat qurşağını canlı ipwho.is sorğusu ilə əldə edir (oflayn/LAN olduqda təhlükəsiz geri düşür).', usageExample: 'Xarici şübhəli IP araşdırarkən açıq saxlayın.' },
+  sec_ai_detective_dossier: { title: 'Hücumçu Dosyesi (Attacker Dossier)', badge: 'AI DEDEKTİV', accentHex: '#F59E0B', whatItDoes: 'Şəbəkə/ISP, cihaz izi, əlaqəli istifadəçi, hücum vektorları, MITRE taktikaları və sübut xronologiyasını vahid hesabatda göstərir.', usageExample: 'Qərar vermədən öncə risk skorunu və xronologiyanı oxuyun.' },
+  sec_ai_detective_export: { title: 'Dosye İxracı (JSON / CSV)', badge: 'AI DEDEKTİV', accentHex: '#22D3EE', whatItDoes: 'Toplanmış hücumçu dosyesini rəsmi JSON və ya bütün dosyələri CSV formatında endirir.', usageExample: 'Hüquqi/texniki sübut kimi saxlayın.' },
+  sec_ai_detective_archive: { title: 'Dosyeni Arxivə Göndər', badge: 'Sinxron', accentHex: '#D4A017', whatItDoes: 'Hazırlanmış DEDEKTİV dosyesini birbaşa Admin/SuperAdmin Arxiv bölməsinə sinxron saxlayır.', usageExample: 'Təhqiqat bitdikdən sonra arxivləyin.' },
+  sec_ai_detective_escalate: { title: 'Direktor / Hüquqa Göndər', badge: 'Mübadilə', accentHex: '#A855F7', whatItDoes: 'Dosye xülasəsini EX- seriya nömrəli sənəd kimi birbaşa Direktor və ya Hüquq şöbəsinə göndərir.', usageExample: 'Rəsmi tədbir və sanksiya təsdiqi üçün yönləndirin.' },
+  sec_rate_limit: { title: 'Rate-Limit (Dəqiqədə Maks. Sorğu)', badge: 'Müdafiə', accentHex: '#F59E0B', whatItDoes: 'Bir IP-dən dəqiqə ərzində göndərilə biləcək maksimum sorğu sayını (RPM) təyin edir.', usageExample: 'Bot/DDoS artanda dəyəri 60–120 aralığına salın.' },
+  sec_firewall_toggle: { title: 'Firewall Sərt Rejim', badge: 'Müdafiə', accentHex: '#10B981', whatItDoes: 'Şübhəli nümunəli və icazəsiz sorğulara qarşı sərt süzgəc qaydalarını açıb-bağlayır.', usageExample: 'Həmişə AKTİV saxlamaq tövsiyə olunur.' },
+  sec_xss_toggle: { title: 'XSS & Link Qoruması', badge: 'Müdafiə', accentHex: '#22D3EE', whatItDoes: 'Zərərli skript (HTML/JS) və şübhəli keçidlərin icrasını bloklayır.', usageExample: 'Təhlükəsizlik üçün AKTİV saxlayın.' },
+  sec_maint_toggle: { title: 'Texniki Baxım Elanı', badge: 'Əməliyyat', accentHex: '#F59E0B', whatItDoes: 'Bütün istifadəçilərə sistemdə texniki yoxlama getdiyini göstərən yuxarı banneri açıb-bağlayır.', usageExample: 'Yeniləmə zamanı aktivləşdirin.' },
+  sec_audit_repair: { title: 'Zənciri Yoxla & Təmir Et', badge: 'Audit', accentHex: '#10B981', whatItDoes: 'Bütün SHA-256 audit qeydlərinin hash ardıcıllığını yenidən hesablayıb zəncir pozuntusunu təmir edir.', usageExample: 'Pozuntu xəbərdarlığı gördükdə basın.' },
+  sec_ip_block_btn: { title: 'IP Ünvanı Blokla', badge: 'Sanksiya', accentHex: '#F97316', whatItDoes: 'Seçilmiş IP ünvanını dərhal aktiv blok siyahısına əlavə edir və auditdə qeydə alır.', usageExample: 'Hücum mənbəyi olan IP-ni 1 kliklə kəsin.' },
+  sec_user_sanction_btn: { title: 'İstifadəçiyə 24s Blok', badge: 'Sanksiya', accentHex: '#EF4444', whatItDoes: 'Qayda pozan və ya şübhəli hesaba dərhal 24 saatlıq məhdudiyyət tətbiq edir.', usageExample: 'SOC hadisəsi ilə bağlı hesabı müvəqqəti dondurun.' },
+  // Limitsiz İdarəetmə (Tam ? əhatəsi)
+  unlimited_tab_presets: { title: 'Hazır Sistem Rejimləri & AI Körpü', badge: 'Limitsiz Tab 5', accentHex: '#22D3EE', whatItDoes: '1 kliklə hazır platforma rejimlərini (Standart, Pik Saat, Pilot, Tam Kilid) tətbiq edir və SOC AI AGENT/DEDEKTİV ilə canlı körpü yaradır.', usageExample: 'Kritik vəziyyətdə “Tam Kilid” rejimini dərhal aktivləşdirin.' },
+  unlimited_cms_edited_filter: { title: 'Yalnız Redaktə Olunanlar', badge: 'Filtr', accentHex: '#F59E0B', whatItDoes: 'Minlərlə yazı arasından yalnız Admin tərəfindən dəyişdirilmiş mətnləri süzüb göstərir.', usageExample: 'Hansı mətnləri özəlləşdirdiyinizi dərhal görün.' },
+  unlimited_cms_edit_row: { title: 'Mətni Redaktə Formasına Yüklə', badge: 'Düymə', accentHex: '#F59E0B', whatItDoes: 'Seçilmiş açar sözü və hazır mətni yuxarıdakı canlı redaktora köçürür.', usageExample: 'Dəyişiklik edib “Mətni yadda saxla” basın.' },
+  unlimited_cms_reset_row: { title: 'Tək Mətni İlkin Hala Qaytar', badge: 'Düymə', accentHex: '#EF4444', whatItDoes: 'Yalnız seçilmiş açar sözün dəyişikliyini silib ilkin sistem mətninə qaytarır.', usageExample: 'Səhv dəyişdirilmiş bir yazını bərpa edin.' },
+  unlimited_block_save: { title: 'Dinamik Bloku Yadda Saxla', badge: 'Düymə', accentHex: '#38BDF8', whatItDoes: 'Yeni dinamik bölmə/kart yaradır və ya redaktə edilən bloku yeniləyir.', usageExample: 'Kampaniya və ya xüsusi elan blokunu əlavə edin.' },
+  unlimited_block_duplicate: { title: 'Bloku Kopyala (Duplicate)', badge: 'Düymə', accentHex: '#A855F7', whatItDoes: 'Mövcud dinamik blokun eynisini “Kopya” olaraq bir kliklə yaradır.', usageExample: 'Oxşar elan kartlarını sıfırdan yazmadan çoxaldın.' },
+  unlimited_block_edit_btn: { title: 'Bloku Redaktə Et', badge: 'Düymə', accentHex: '#38BDF8', whatItDoes: 'Blokun başlıq, təsvir, rol, yerləşmə və rəngini yuxarı formaya yükləyir.', usageExample: 'Mövcud elanın mətnini yeniləyin.' },
+  unlimited_block_move_btn: { title: 'Blok Sırasını Dəyiş', badge: 'Düymə', accentHex: '#94A3B8', whatItDoes: 'Bloku siyahıda bir pillə yuxarı və ya aşağı sürüşdürür.', usageExample: 'Vacib elanı ən üstə qaldırın.' },
+  unlimited_block_toggle_btn: { title: 'Bloku Göstər / Gizlət', badge: 'Düymə', accentHex: '#F59E0B', whatItDoes: 'Bloku silmədən istifadəçilər üçün görünən və ya gizli edir.', usageExample: 'Bitmiş aksiyanı müvəqqəti gizlədin.' },
+  unlimited_block_delete_btn: { title: 'Bloku Sil', badge: 'Düymə', accentHex: '#EF4444', whatItDoes: 'Seçilmiş dinamik bloku sistemdən silir (Geri Al ilə qaytarıla bilər).', usageExample: 'Artıq lazım olmayan kartı təmizləyin.' },
+  unlimited_block_filter: { title: 'Blok Rol Filtri', badge: 'Filtr', accentHex: '#38BDF8', whatItDoes: 'Dinamik blokları yalnız seçilmiş portala (İşsahibi, Usta, Market, Kuryer, Şirkət) görə ayırır.', usageExample: 'Yalnız Market bloklarını yoxlayın.' },
+  unlimited_feature_toggle_btn: { title: 'Modul Açarı (Açıq / Bağlı)', badge: 'Düymə', accentHex: '#10B981', whatItDoes: 'Seçilmiş platforma modulunu real vaxtda bütün istifadəçilər üçün açır və ya bağlayır.', usageExample: 'Müvəqqəti texniki işdə “Elan Paylaşımı”nı bağlayın.' },
+  unlimited_save_limits_btn: { title: 'Qlobal Qaydaları Tətbiq Et', badge: 'Düymə', accentHex: '#F59E0B', whatItDoes: 'Xidmət komissiyası, maksimum axtarış radiusu və üst banneri canlı tətbiq edir.', usageExample: 'Dəyişikliklərdən sonra təsdiq üçün basın.' },
+  unlimited_backup_import: { title: 'JSON Ehtiyat Nüsxədən Bərpa (Import)', badge: 'Ehtiyat', accentHex: '#A855F7', whatItDoes: 'Əvvəl ixrac edilmiş JSON faylından bütün mətn, blok, açar və limit ayarlarını yoxlayaraq geri yükləyir.', usageExample: 'Köhnə işlək konfiqurasiyaya qayıtmaq üçün JSON yapışdırın.' },
+  unlimited_archive_snapshot: { title: 'Arxivə Snapshot Yaz', badge: 'Sinxron', accentHex: '#D4A017', whatItDoes: 'Cari Limitsiz İdarəetmə vəziyyətinin tam nüsxəsini Admin/SuperAdmin Arxiv bölməsinə tarixlə saxlayır.', usageExample: 'Böyük dəyişiklikdən əvvəl 1 kliklə arxiv nüsxəsi alın.' },
+  unlimited_preset_apply: { title: 'Hazır Rejimi Tətbiq Et', badge: 'Rejim', accentHex: '#22D3EE', whatItDoes: 'Bir kliklə bütün modul açarlarını, radiusu, banneri və müdafiə səviyyəsini seçilmiş şablona uyğunlaşdırır.', usageExample: '“Standart İş Rejimi” ilə bütün normal funksiyaları açın.' },
+  unlimited_ai_bridge: { title: 'SOC AI AGENT & DEDEKTİV Körpüsü', badge: 'AI Sinxron', accentHex: '#10B981', whatItDoes: 'Limitsiz İdarəetmə içindən birbaşa Təhlükəsizlik AI motorlarının vəziyyətini izləyir, Avto-Müdafiəni dəyişir və sürətli skan başladır.', usageExample: 'Paneldən çıxmadan təhlükəsizlik statusunu yoxlayın.' },
+  unlimited_blueprint_delete: { title: 'Pult Elementini Sil', badge: 'Konstruktor', accentHex: '#EF4444', whatItDoes: 'Pult konstruktorundan yaradılmış xüsusi düymə və ya bölməni silir.', usageExample: 'Artıq istifadə olunmayan test düyməsini təmizləyin.' },
 };
 
 export function AdminCornerHelp({

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Ban,
+  Bot,
   Download,
   FileJson,
   Lock,
@@ -60,6 +61,7 @@ import { AdminLiveMapSection } from './AdminLiveMapSection.tsx';
 import { AdminLiveMetricsGrid } from './AdminLiveMetricsGrid.tsx';
 import { AdminLiveTopologyCard } from './AdminLiveTopologyCard.tsx';
 import { AdminSpeedometerGauge } from './AdminSpeedometerGauge.tsx';
+import { SecurityAgentAiView, SecurityDetectiveAiView } from './SecurityAiEnginesPanel.tsx';
 import { StaffExchangeHubPanel } from './StaffExchangeHubPanel.tsx';
 
 interface SecurityDefensePortalViewProps {
@@ -74,6 +76,8 @@ interface SecurityDefensePortalViewProps {
 
 type SocTabId =
   | 'overview'
+  | 'agent_ai'
+  | 'detective_ai'
   | 'threats'
   | 'map_devices'
   | 'audit'
@@ -89,6 +93,8 @@ const SOC_NAV_ITEMS: Array<{
   icon: typeof Shield;
 }> = [
   { id: 'overview', label: 'Admin Əsas & Sistem', helpKey: 'sec_admin_overview', icon: Activity },
+  { id: 'agent_ai', label: 'AI AGENT · Müdafiə', helpKey: 'sec_ai_agent', icon: Bot },
+  { id: 'detective_ai', label: 'AI DEDEKTİV · Təhqiqat', helpKey: 'sec_ai_detective', icon: ShieldAlert },
   { id: 'threats', label: 'Kiber Hücumlar & Təhdid', helpKey: 'sec_threats', icon: ShieldAlert },
   { id: 'map_devices', label: 'Canlı Xəritə & Cihaz IP', helpKey: 'sec_topology_map', icon: MapPin },
   { id: 'audit', label: 'Audit & Hash Zənciri', helpKey: 'sec_audit_chain', icon: ScrollText },
@@ -145,6 +151,8 @@ export function SecurityDefensePortalView({
 
   // Lockdown reason
   const [lockReason, setLockReason] = useState('Kritik kiber təhdid / sistem müdafiəsi');
+  const [detectivePrefill, setDetectivePrefill] = useState('');
+  const [rateLimitDraft, setRateLimitDraft] = useState(() => String(loadSecuritySocState().rateLimitRpm));
 
   const refresh = () => setTick((t) => t + 1);
 
@@ -380,14 +388,17 @@ export function SecurityDefensePortalView({
             </button>
             <AdminCornerHelp k="sec_export" className="top-0.5 left-0.5" />
           </div>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="px-2.5 h-8 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-[11px] font-bold text-emerald-200 inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            CSV
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="pl-5 pr-2.5 h-8 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-[11px] font-bold text-emerald-200 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              CSV
+            </button>
+            <AdminCornerHelp k="sec_export" className="top-0.5 left-0.5" />
+          </div>
           {(onClose || onExitPreview) && (
             <SectionCloseButton
               testId="security-portal-close-btn"
@@ -495,6 +506,37 @@ export function SecurityDefensePortalView({
             </div>
           )}
 
+          {/* TAB 1B: AI ENGINE "AGENT" (AUTONOMOUS DEFENSE) */}
+          {activeTab === 'agent_ai' && (
+            <SecurityAgentAiView
+              soc={soc}
+              staffAccount={staffAccount}
+              connectedDevices={telemetry.connectedDevices}
+              systemErrorsCount={openIncidentsCount}
+              onRefresh={refresh}
+              onShowToast={onShowToast}
+              onInvestigateTarget={(target) => {
+                setDetectivePrefill(target);
+                setActiveTab('detective_ai');
+              }}
+            />
+          )}
+
+          {/* TAB 1C: AI ENGINE "DEDEKTİV" (ATTACKER INTELLIGENCE) */}
+          {activeTab === 'detective_ai' && (
+            <SecurityDetectiveAiView
+              key={detectivePrefill || 'det_default'}
+              soc={soc}
+              staffAccount={staffAccount}
+              connectedDevices={telemetry.connectedDevices}
+              users={users}
+              sanctions={sanctions}
+              initialQuery={detectivePrefill}
+              onRefresh={refresh}
+              onShowToast={onShowToast}
+            />
+          )}
+
           {/* TAB 2: CYBER ATTACKS & THREAT MONITOR (SIEM) */}
           {activeTab === 'threats' && (
             <div data-testid="security-tab-threats" className="space-y-3">
@@ -593,13 +635,30 @@ export function SecurityDefensePortalView({
                         <div className="text-[11px] text-slate-400">{inc.details}</div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleBlockIp(inc.sourceIp, inc.title)}
-                          className="px-2.5 py-1 rounded-lg bg-orange-600/20 hover:bg-orange-600/35 border border-orange-500/40 text-[10.5px] font-bold text-orange-200 cursor-pointer"
-                        >
-                          IP Blokla
-                        </button>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            data-testid={`soc-detective-${inc.code}`}
+                            onClick={() => {
+                              setDetectivePrefill(inc.sourceIp);
+                              setActiveTab('detective_ai');
+                            }}
+                            className="pl-5 pr-2.5 py-1 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/45 text-[10.5px] font-bold text-purple-200 cursor-pointer"
+                          >
+                            Dedektivlə Araşdır
+                          </button>
+                          <AdminCornerHelp k="sec_ai_detective" className="top-0.5 left-0.5" />
+                        </div>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => handleBlockIp(inc.sourceIp, inc.title)}
+                            className="pl-5 pr-2.5 py-1 rounded-lg bg-orange-600/20 hover:bg-orange-600/35 border border-orange-500/40 text-[10.5px] font-bold text-orange-200 cursor-pointer"
+                          >
+                            IP Blokla
+                          </button>
+                          <AdminCornerHelp k="sec_ip_block_btn" className="top-0.5 left-0.5" />
+                        </div>
                         {(['investigating', 'mitigated', 'closed'] as SecurityIncidentItem['status'][]).map((st) => (
                           <button
                             key={st}
@@ -656,13 +715,25 @@ export function SecurityDefensePortalView({
                         <span className="font-mono text-amber-300 ml-2">{d.ip}</span>
                         <span className="text-slate-400 ml-2">({d.cityLabel || 'Azərbaycan'})</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleBlockIp(d.ip, `Cihaz bloku: ${d.userAgentShort}`)}
-                        className="px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-[10.5px] font-bold text-rose-200 cursor-pointer"
-                      >
-                        IP-ni Blokla
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDetectivePrefill(d.ip);
+                            setActiveTab('detective_ai');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/45 text-[10.5px] font-bold text-purple-200 cursor-pointer"
+                        >
+                          Dedektiv
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleBlockIp(d.ip, `Cihaz bloku: ${d.userAgentShort}`)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-[10.5px] font-bold text-rose-200 cursor-pointer"
+                        >
+                          IP-ni Blokla
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -688,14 +759,17 @@ export function SecurityDefensePortalView({
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  data-testid="soc-repair-audit-btn"
-                  onClick={handleRepairChain}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer"
-                >
-                  Zənciri Yoxla & Təmir Et
-                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="soc-repair-audit-btn"
+                    onClick={handleRepairChain}
+                    className="pl-5 pr-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer"
+                  >
+                    Zənciri Yoxla & Təmir Et
+                  </button>
+                  <AdminCornerHelp k="sec_audit_repair" className="top-1 left-1" />
+                </div>
               </div>
 
               <div className="rounded-2xl border border-slate-700/70 bg-[#0B1624] p-4 space-y-2.5">
@@ -750,14 +824,17 @@ export function SecurityDefensePortalView({
                     placeholder="Bloklama səbəbi..."
                     className="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-100"
                   />
-                  <button
-                    type="button"
-                    data-testid="soc-block-ip-btn"
-                    onClick={() => handleBlockIp(blockIp, blockReason)}
-                    className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-black cursor-pointer"
-                  >
-                    IP Blokla
-                  </button>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="soc-block-ip-btn"
+                      onClick={() => handleBlockIp(blockIp, blockReason)}
+                      className="pl-5 pr-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-black cursor-pointer"
+                    >
+                      IP Blokla
+                    </button>
+                    <AdminCornerHelp k="sec_ip_block_btn" className="top-1 left-1" />
+                  </div>
                 </div>
                 <div className="space-y-1.5">
                   {soc.blockedIps.map((b) => (
@@ -906,66 +983,109 @@ export function SecurityDefensePortalView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSecurityDefensePolicy(
-                      { firewallStrictMode: !soc.firewallStrictMode },
-                      staffAccount.id
-                    );
-                    refresh();
-                  }}
-                  className={`rounded-2xl border p-4 text-left cursor-pointer ${
-                    soc.firewallStrictMode
-                      ? 'bg-emerald-500/10 border-emerald-500/45 text-emerald-200'
-                      : 'bg-slate-900 border-slate-700 text-slate-300'
-                  }`}
-                >
-                  <div className="text-xs font-black">Firewall Sərt Rejim</div>
-                  <div className="text-lg font-black mt-1">
-                    {soc.firewallStrictMode ? 'AKTİV ✓' : 'Normal'}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSecurityDefensePolicy(
-                      { xssGuardActive: !soc.xssGuardActive },
-                      staffAccount.id
-                    );
-                    refresh();
-                  }}
-                  className={`rounded-2xl border p-4 text-left cursor-pointer ${
-                    soc.xssGuardActive
-                      ? 'bg-cyan-500/10 border-cyan-500/45 text-cyan-200'
-                      : 'bg-slate-900 border-slate-700 text-slate-300'
-                  }`}
-                >
-                  <div className="text-xs font-black">XSS & Link Qoruması</div>
-                  <div className="text-lg font-black mt-1">
-                    {soc.xssGuardActive ? 'AKTİV ✓' : 'Passiv'}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    toggleMaintenanceBanner({
-                      enabled: !maintenanceOn,
-                      message: 'SOC təhlükəsizlik yoxlaması aparılır.',
-                      actorUid: staffAccount.id,
-                    });
-                    refresh();
-                    onShowToast(maintenanceOn ? 'Texniki baxım söndürüldü.' : 'Texniki baxım aktiv edildi.');
-                  }}
-                  className={`rounded-2xl border p-4 text-left cursor-pointer ${
-                    maintenanceOn
-                      ? 'bg-amber-500/15 border-amber-500/45 text-amber-200'
-                      : 'bg-slate-900 border-slate-700 text-slate-300'
-                  }`}
-                >
-                  <div className="text-xs font-black">Texniki Baxım Elanı</div>
-                  <div className="text-lg font-black mt-1">{maintenanceOn ? 'AKTİV' : 'Sönülü'}</div>
-                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateSecurityDefensePolicy(
+                        { firewallStrictMode: !soc.firewallStrictMode },
+                        staffAccount.id
+                      );
+                      refresh();
+                    }}
+                    className={`w-full rounded-2xl border p-4 pl-6 text-left cursor-pointer ${
+                      soc.firewallStrictMode
+                        ? 'bg-emerald-500/10 border-emerald-500/45 text-emerald-200'
+                        : 'bg-slate-900 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <div className="text-xs font-black">Firewall Sərt Rejim</div>
+                    <div className="text-lg font-black mt-1">
+                      {soc.firewallStrictMode ? 'AKTİV ✓' : 'Normal'}
+                    </div>
+                  </button>
+                  <AdminCornerHelp k="sec_firewall_toggle" className="top-1.5 left-1.5" />
+                </div>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateSecurityDefensePolicy(
+                        { xssGuardActive: !soc.xssGuardActive },
+                        staffAccount.id
+                      );
+                      refresh();
+                    }}
+                    className={`w-full rounded-2xl border p-4 pl-6 text-left cursor-pointer ${
+                      soc.xssGuardActive
+                        ? 'bg-cyan-500/10 border-cyan-500/45 text-cyan-200'
+                        : 'bg-slate-900 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <div className="text-xs font-black">XSS & Link Qoruması</div>
+                    <div className="text-lg font-black mt-1">
+                      {soc.xssGuardActive ? 'AKTİV ✓' : 'Passiv'}
+                    </div>
+                  </button>
+                  <AdminCornerHelp k="sec_xss_toggle" className="top-1.5 left-1.5" />
+                </div>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleMaintenanceBanner({
+                        enabled: !maintenanceOn,
+                        message: 'SOC təhlükəsizlik yoxlaması aparılır.',
+                        actorUid: staffAccount.id,
+                      });
+                      refresh();
+                      onShowToast(maintenanceOn ? 'Texniki baxım söndürüldü.' : 'Texniki baxım aktiv edildi.');
+                    }}
+                    className={`w-full rounded-2xl border p-4 pl-6 text-left cursor-pointer ${
+                      maintenanceOn
+                        ? 'bg-amber-500/15 border-amber-500/45 text-amber-200'
+                        : 'bg-slate-900 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    <div className="text-xs font-black">Texniki Baxım Elanı</div>
+                    <div className="text-lg font-black mt-1">{maintenanceOn ? 'AKTİV' : 'Sönülü'}</div>
+                  </button>
+                  <AdminCornerHelp k="sec_maint_toggle" className="top-1.5 left-1.5" />
+                </div>
+              </div>
+
+              <div className="relative rounded-2xl border border-cyan-500/35 bg-[#0B1624] p-4 pl-6 flex flex-wrap items-center justify-between gap-3">
+                <AdminCornerHelp k="sec_rate_limit" className="top-1.5 left-1.5" />
+                <div>
+                  <div className="text-xs font-black text-cyan-300">Rate-Limit (Dəqiqədə Maks. Sorğu / IP)</div>
+                  <div className="text-[11px] text-slate-400">Cari hədd: {soc.rateLimitRpm} rpm (tövsiyə: 60–240 rpm)</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={20}
+                    max={2000}
+                    data-testid="soc-rate-limit-input"
+                    value={rateLimitDraft}
+                    onChange={(e) => setRateLimitDraft(e.target.value)}
+                    className="w-28 rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-slate-100 font-mono"
+                  />
+                  <button
+                    type="button"
+                    data-testid="soc-rate-limit-save-btn"
+                    onClick={() => {
+                      updateSecurityDefensePolicy(
+                        { rateLimitRpm: Number(rateLimitDraft) || 120 },
+                        staffAccount.id
+                      );
+                      refresh();
+                      onShowToast(`Rate-Limit yeniləndi: ${rateLimitDraft} rpm`);
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer"
+                  >
+                    Tətbiq Et
+                  </button>
+                </div>
               </div>
             </div>
           )}

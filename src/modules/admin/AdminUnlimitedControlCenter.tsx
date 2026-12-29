@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
+  Bot,
+  Copy,
   Download,
   Edit3,
   Eye,
@@ -16,18 +19,25 @@ import {
   ShieldAlert,
   Sliders,
   Trash2,
+  Upload,
+  Zap,
 } from 'lucide-react';
 import { azTranslations } from '../../core/locales/az.ts';
 import {
+  archiveRecordItem,
   deleteAdminCustomBlock,
+  loadSecuritySocState,
   removeAdminTextOverride,
   reorderAdminCustomBlock,
   resetAllAdminTextOverrides,
+  runAgentDefenseScan,
   saveAdminCustomBlock,
   setAdminTextOverride,
   toggleAdminCustomBlock,
+  toggleSecurityLockdown,
   updateAdminFeatureControls,
   updateAdminSystemSettings,
+  updateAgentConfig,
   type AdminCustomBlock,
   type AdminFeatureControls,
   type AdminSystemConfig,
@@ -51,7 +61,7 @@ interface AdminUnlimitedControlCenterProps {
   onShowToast: (msg: string) => void;
 }
 
-type ControlCenterTab = 'texts' | 'blocks' | 'controls' | 'backup';
+type ControlCenterTab = 'texts' | 'blocks' | 'controls' | 'backup' | 'presets';
 
 const ROLE_LABELS: Record<AdminCustomBlock['targetRole'], string> = {
   all: 'Bütün Bölmələr',
@@ -123,6 +133,7 @@ export function AdminUnlimitedControlCenter({
   const [textSearch, setTextSearch] = useState('');
   const [cmsKey, setCmsKey] = useState('');
   const [cmsValue, setCmsValue] = useState('');
+  const [showEditedOnly, setShowEditedOnly] = useState(false);
 
   // Unlimited Dynamic Blocks Manager
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
@@ -131,6 +142,7 @@ export function AdminUnlimitedControlCenter({
   const [blockRole, setBlockRole] = useState<AdminCustomBlock['targetRole']>('all');
   const [blockPlacement, setBlockPlacement] = useState<AdminCustomBlock['placement']>('home');
   const [blockAccent, setBlockAccent] = useState<AdminCustomBlock['accent']>('amber');
+  const [blockRoleFilter, setBlockRoleFilter] = useState<AdminCustomBlock['targetRole'] | 'filter_all'>('filter_all');
 
   // Global System Controls
   const [radiusDraft, setRadiusDraft] = useState(
@@ -141,11 +153,17 @@ export function AdminUnlimitedControlCenter({
     String(config.featureControls?.commissionPercent ?? 5)
   );
 
-  // Blueprint Constructor Overview (Backup & Monitoring tab)
+  // Blueprint Constructor Overview + JSON Import + SOC AI Bridge
   const [blueprints, setBlueprints] = useState<CustomBlueprintElement[]>(() => loadCustomBlueprints());
+  const [importJsonDraft, setImportJsonDraft] = useState('');
+  const [aiTick, setAiTick] = useState(0);
+  void aiTick;
+  const socState = loadSecuritySocState();
 
   const searchLower = (textSearch || externalSearchQuery).trim().toLowerCase();
   const filteredDictionary = ALL_DICTIONARY_ENTRIES.filter(([key, val]) => {
+    const isOverridden = config.textOverrides[key] !== undefined;
+    if (showEditedOnly && !isOverridden) return false;
     const liveVal = config.textOverrides[key] ?? val;
     if (!searchLower) return true;
     return (
@@ -273,8 +291,191 @@ export function AdminUnlimitedControlCenter({
     );
   };
 
+  const handleImportConfigJson = () => {
+    if (!canManageGovernance) {
+      onShowToast('Ehtiyat nüsxə bərpası üçün səlahiyyət bağlıdır.');
+      return;
+    }
+    const raw = importJsonDraft.trim();
+    if (!raw) {
+      onShowToast('JSON ehtiyat məzmununu yapışdırın.');
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw) as {
+        textOverrides?: Record<string, string>;
+        customBlocks?: AdminCustomBlock[];
+        featureControls?: Partial<AdminFeatureControls>;
+        systemSettings?: Partial<AdminSystemConfig['systemSettings']>;
+        customBlueprints?: CustomBlueprintElement[];
+      };
+      onBeforeConfigChange?.('JSON Ehtiyat Bərpası', config);
+      let latest = config;
+      if (parsed.textOverrides && typeof parsed.textOverrides === 'object') {
+        for (const [k, v] of Object.entries(parsed.textOverrides)) {
+          if (typeof v === 'string') {
+            latest = setAdminTextOverride({ key: k, value: v, actorUid: accountUid });
+          }
+        }
+      }
+      if (Array.isArray(parsed.customBlocks)) {
+        for (const blk of parsed.customBlocks) {
+          if (blk && typeof blk.title === 'string') {
+            latest = saveAdminCustomBlock({
+              id: blk.id,
+              title: blk.title,
+              description: blk.description || '',
+              targetRole: blk.targetRole || 'all',
+              placement: blk.placement || 'home',
+              accent: blk.accent || 'amber',
+              actorUid: accountUid,
+            });
+          }
+        }
+      }
+      if (parsed.featureControls && typeof parsed.featureControls === 'object') {
+        latest = updateAdminFeatureControls({
+          controls: parsed.featureControls,
+          actorUid: accountUid,
+        });
+      }
+      if (parsed.systemSettings && typeof parsed.systemSettings === 'object') {
+        latest = updateAdminSystemSettings({
+          settings: parsed.systemSettings,
+          actorUid: accountUid,
+        });
+      }
+      if (Array.isArray(parsed.customBlueprints)) {
+        setBlueprints(parsed.customBlueprints);
+        saveCustomBlueprints(parsed.customBlueprints, accountUid, 'JSON bərpa');
+      }
+      onConfigUpdated(latest);
+      setImportJsonDraft('');
+      onShowToast('JSON ehtiyat nüsxə uğurla bərpa edildi ✓');
+    } catch {
+      onShowToast('Yanlış JSON formatı — bərpa edilə bilmədi.');
+    }
+  };
+
+  const handleArchiveSnapshot = () => {
+    const refCode = `CFG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(Date.now()).slice(-3)}`;
+    archiveRecordItem(
+      {
+        refCode,
+        category: 'manual',
+        title: `Limitsiz İdarəetmə Snapshot (${refCode})`,
+        summary: `Mətn: ${Object.keys(config.textOverrides).length} · Blok: ${(config.customBlocks || []).length} · Pult: ${blueprints.length} · Komissiya: ${commissionDraft}% · Radius: ${radiusDraft} km`,
+        sourceRole: 'Limitsiz İdarəetmə',
+        actorName: accountUid,
+        tags: ['snapshot', 'konfiqurasiya', 'limitsiz'],
+        payloadJson: JSON.stringify({
+          textOverrides: config.textOverrides,
+          customBlocks: config.customBlocks || [],
+          featureControls: config.featureControls,
+          systemSettings: config.systemSettings,
+        }),
+      },
+      accountUid
+    );
+    onShowToast(`Konfiqurasiya snapshotu Admin Arxivə yazıldı: ${refCode}`);
+  };
+
+  const handleApplyPreset = (presetId: 'standard' | 'peak' | 'pilot' | 'lockdown') => {
+    if (!canManageGovernance) {
+      onShowToast('Sistem rejimlərini dəyişmək üçün səlahiyyət bağlıdır.');
+      return;
+    }
+    onBeforeConfigChange?.(`Hazır rejim: ${presetId}`, config);
+    if (presetId === 'standard') {
+      updateAdminFeatureControls({
+        controls: {
+          registrationOpen: true,
+          jobPublishingOpen: true,
+          marketOrdersOpen: true,
+          courierDispatchOpen: true,
+          chatsOpen: true,
+          reviewsOpen: true,
+          commissionPercent: 5,
+        },
+        actorUid: accountUid,
+      });
+      setCommissionDraft('5');
+      setRadiusDraft('500');
+      setBannerDraft('');
+      toggleSecurityLockdown(false, '', accountUid);
+      const next = updateAdminSystemSettings({
+        settings: { maxSearchRadiusKm: 500, maintenanceBanner: '' },
+        actorUid: accountUid,
+      });
+      onConfigUpdated(next);
+      onShowToast('Standart İş Rejimi tətbiq edildi ✓');
+    } else if (presetId === 'peak') {
+      updateAdminFeatureControls({
+        controls: {
+          registrationOpen: true,
+          jobPublishingOpen: true,
+          marketOrdersOpen: true,
+          courierDispatchOpen: true,
+          chatsOpen: true,
+          reviewsOpen: true,
+        },
+        actorUid: accountUid,
+      });
+      setRadiusDraft('150');
+      setBannerDraft('Pik saat — çatdırılma və cavablar sürətləndirilmiş rejimdə işləyir.');
+      const next = updateAdminSystemSettings({
+        settings: {
+          maxSearchRadiusKm: 150,
+          maintenanceBanner: 'Pik saat — çatdırılma və cavablar sürətləndirilmiş rejimdə işləyir.',
+        },
+        actorUid: accountUid,
+      });
+      onConfigUpdated(next);
+      onShowToast('Pik Saat Rejimi tətbiq edildi (Radius: 150 km).');
+    } else if (presetId === 'pilot') {
+      updateAdminFeatureControls({
+        controls: {
+          registrationOpen: true,
+          jobPublishingOpen: true,
+          marketOrdersOpen: false,
+          courierDispatchOpen: true,
+          chatsOpen: true,
+          reviewsOpen: true,
+        },
+        actorUid: accountUid,
+      });
+      setBannerDraft('Pilot test rejimi aktivdir.');
+      const next = updateAdminSystemSettings({
+        settings: { maintenanceBanner: 'Pilot test rejimi aktivdir.' },
+        actorUid: accountUid,
+      });
+      onConfigUpdated(next);
+      onShowToast('Pilot / Məhdud Rejim tətbiq edildi.');
+    } else {
+      updateAdminFeatureControls({
+        controls: {
+          registrationOpen: false,
+          jobPublishingOpen: false,
+          marketOrdersOpen: false,
+          courierDispatchOpen: false,
+        },
+        actorUid: accountUid,
+      });
+      toggleSecurityLockdown(true, 'Limitsiz İdarəetmə: Tam Kilid Rejimi', accountUid);
+      setBannerDraft('Təcili təhlükəsizlik kilidi aktivdir.');
+      const next = updateAdminSystemSettings({
+        settings: { maintenanceBanner: 'Təcili təhlükəsizlik kilidi aktivdir.' },
+        actorUid: accountUid,
+      });
+      onConfigUpdated(next);
+      onShowToast('Tam Kilid & Müdafiə Rejimi aktivləşdirildi!');
+    }
+    setAiTick((t) => t + 1);
+  };
+
   const sortedBlocks = [...(config.customBlocks || [])]
     .filter((blk) => {
+      if (blockRoleFilter !== 'filter_all' && blk.targetRole !== blockRoleFilter) return false;
       if (!searchLower) return true;
       return (
         blk.title.toLowerCase().includes(searchLower) ||
@@ -304,7 +505,7 @@ export function AdminUnlimitedControlCenter({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
           <div className="relative">
             <button
               type="button"
@@ -374,6 +575,26 @@ export function AdminUnlimitedControlCenter({
               <span className="truncate">İxrac &amp; Ehtiyat</span>
             </button>
             <AdminCornerHelp k="unlimited_tab_backup" className="top-0.5 left-0.5" />
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-unlimited-tab-presets"
+              onClick={() => {
+                setAiTick((t) => t + 1);
+                setActiveTab('presets');
+              }}
+              className={`w-full !min-w-0 !min-h-9 pl-4 pr-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'presets'
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                  : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Rejimlər &amp; AI</span>
+            </button>
+            <AdminCornerHelp k="unlimited_tab_presets" className="top-0.5 left-0.5" />
           </div>
         </div>
       </div>
@@ -502,16 +723,19 @@ export function AdminUnlimitedControlCenter({
                           <p className="text-[10px] font-mono text-amber-400 truncate">{k}</p>
                           <p className="text-xs text-slate-200 truncate">{v}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onBeforeConfigChange?.(`Mətn sıfırlandı (${k})`, config);
-                            onConfigUpdated(removeAdminTextOverride(k, accountUid));
-                          }}
-                          className="!min-w-0 px-2 py-1 rounded bg-rose-950 text-rose-300 text-[10px] font-bold shrink-0 cursor-pointer"
-                        >
-                          Sıfırla
-                        </button>
+                        <div className="relative shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onBeforeConfigChange?.(`Mətn sıfırlandı (${k})`, config);
+                              onConfigUpdated(removeAdminTextOverride(k, accountUid));
+                            }}
+                            className="!min-w-0 pl-4 pr-2 py-1 rounded bg-rose-950 text-rose-300 text-[10px] font-bold cursor-pointer"
+                          >
+                            Sıfırla
+                          </button>
+                          <AdminCornerHelp k="unlimited_cms_reset_row" className="top-0.5 left-0.5" />
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -524,16 +748,33 @@ export function AdminUnlimitedControlCenter({
                 <p className="text-xs font-extrabold text-sky-300">
                   Bütün Proqram Yazıları Kataloqu ({ALL_DICTIONARY_ENTRIES.length} element)
                 </p>
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    data-testid="admin-unlimited-text-search"
-                    value={textSearch}
-                    onChange={(e) => setTextSearch(e.target.value)}
-                    placeholder="İstənilən söz, düymə adı və ya açar axtar..."
-                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-sky-500/25 bg-[#0A1323] text-slate-100 text-xs"
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      data-testid="admin-unlimited-text-search"
+                      value={textSearch}
+                      onChange={(e) => setTextSearch(e.target.value)}
+                      placeholder="İstənilən söz, düymə adı və ya açar axtar..."
+                      className="w-full h-9 pl-8 pr-3 rounded-lg border border-sky-500/25 bg-[#0A1323] text-slate-100 text-xs"
+                    />
+                  </div>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      data-testid="admin-cms-edited-only-btn"
+                      onClick={() => setShowEditedOnly((v) => !v)}
+                      className={`!min-w-0 h-9 pl-4 pr-3 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
+                        showEditedOnly
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
+                          : 'bg-slate-900/70 text-slate-300 border-sky-500/25'
+                      }`}
+                    >
+                      {showEditedOnly ? 'Yalnız Redaktəli ✓' : 'Yalnız Redaktə Olunanlar'}
+                    </button>
+                    <AdminCornerHelp k="unlimited_cms_edited_filter" className="top-0.5 left-0.5" />
+                  </div>
                 </div>
                 <div className="space-y-1.5 max-h-64 overflow-y-auto">
                   {filteredDictionary.map(([key, baseValue]) => {
@@ -553,16 +794,19 @@ export function AdminUnlimitedControlCenter({
                             )}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCmsKey(key);
-                            setCmsValue(effective);
-                          }}
-                          className="!min-w-0 px-2.5 py-1 rounded wl-btn-glass-amber text-amber-200 text-[10px] font-extrabold shrink-0 cursor-pointer"
-                        >
-                          Redaktə et
-                        </button>
+                        <div className="relative shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCmsKey(key);
+                              setCmsValue(effective);
+                            }}
+                            className="!min-w-0 pl-4 pr-2.5 py-1 rounded wl-btn-glass-amber text-amber-200 text-[10px] font-extrabold cursor-pointer"
+                          >
+                            Redaktə et
+                          </button>
+                          <AdminCornerHelp k="unlimited_cms_edit_row" className="top-0.5 left-0.5" />
+                        </div>
                       </div>
                     );
                   })}
@@ -644,15 +888,18 @@ export function AdminUnlimitedControlCenter({
                   <option value="violet">Bənövşəyi</option>
                 </select>
               </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  data-testid="admin-block-save-btn"
-                  onClick={handleSaveCustomBlock}
-                  className="!min-w-0 min-h-9 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer"
-                >
-                  {editingBlockId ? 'Dəyişikliyi Saxla' : 'Bloku Əlavə Et'}
-                </button>
+              <div className="flex flex-wrap gap-2">
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="admin-block-save-btn"
+                    onClick={handleSaveCustomBlock}
+                    className="!min-w-0 min-h-9 pl-4 pr-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer"
+                  >
+                    {editingBlockId ? 'Dəyişikliyi Saxla' : 'Bloku Əlavə Et'}
+                  </button>
+                  <AdminCornerHelp k="unlimited_block_save" className="top-0.5 left-0.5" />
+                </div>
                 {editingBlockId && (
                   <button
                     type="button"
@@ -672,9 +919,29 @@ export function AdminUnlimitedControlCenter({
 
           <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
             <AdminCornerHelp k="unlimited_block_list" className="top-1.5 left-1.5" />
-            <p className="text-xs font-extrabold text-amber-300">
-              Aktiv Dinamik Bloklar ({sortedBlocks.length})
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-amber-300">
+                Aktiv Dinamik Bloklar ({sortedBlocks.length})
+              </p>
+              <div className="relative">
+                <select
+                  data-testid="admin-block-filter-select"
+                  value={blockRoleFilter}
+                  onChange={(e) =>
+                    setBlockRoleFilter(e.target.value as AdminCustomBlock['targetRole'] | 'filter_all')
+                  }
+                  className="h-8 pl-5 pr-2 rounded-lg border border-sky-500/25 bg-[#0A1323] text-slate-100 text-[10.5px]"
+                >
+                  <option value="filter_all">Hamısı (Bütün Portallar)</option>
+                  {Object.entries(ROLE_LABELS).map(([k, lbl]) => (
+                    <option key={k} value={k}>
+                      {lbl}
+                    </option>
+                  ))}
+                </select>
+                <AdminCornerHelp k="unlimited_block_filter" className="top-0.5 left-0.5" />
+              </div>
+            </div>
             {sortedBlocks.length === 0 ? (
               <p className="text-xs text-slate-400">
                 Hələ dinamik blok əlavə edilməyib. Yuxarıdakı formdan istənilən sayda bölmə və kart yarada bilərsiniz.
@@ -696,41 +963,73 @@ export function AdminUnlimitedControlCenter({
                       {blk.description ? ` — ${blk.description}` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      data-testid={`admin-block-edit-${blk.id}`}
-                      aria-label="Redaktə et"
-                      onClick={() => {
-                        setEditingBlockId(blk.id);
-                        setBlockTitle(blk.title);
-                        setBlockDesc(blk.description || '');
-                        setBlockRole(blk.targetRole);
-                        setBlockPlacement(blk.placement);
-                        setBlockAccent(blk.accent);
-                        onShowToast(`"${blk.title}" redaktə formasına yükləndi`);
-                      }}
-                      className="!min-w-0 p-1.5 rounded bg-sky-950 border border-sky-500/50 text-sky-200 cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Yuxarı"
-                      onClick={() => {
-                        onBeforeConfigChange?.(`Blok sırası (${blk.title})`, config);
-                        onConfigUpdated(
-                          reorderAdminCustomBlock({
-                            blockId: blk.id,
-                            direction: -1,
-                            actorUid: accountUid,
-                          })
-                        );
-                      }}
-                      className="!min-w-0 p-1.5 rounded wl-btn-glass-slate text-slate-200 cursor-pointer"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
+                  <div className="flex flex-wrap items-center gap-1 shrink-0">
+                    <div className="relative">
+                      <button
+                        type="button"
+                        data-testid={`admin-block-dup-${blk.id}`}
+                        aria-label="Kopyala"
+                        title="Bloku kopyala"
+                        onClick={() => {
+                          onBeforeConfigChange?.(`Blok kopyalandı (${blk.title})`, config);
+                          onConfigUpdated(
+                            saveAdminCustomBlock({
+                              title: `${blk.title} (Kopya)`,
+                              description: blk.description || '',
+                              targetRole: blk.targetRole,
+                              placement: blk.placement,
+                              accent: blk.accent,
+                              actorUid: accountUid,
+                            })
+                          );
+                          onShowToast(`"${blk.title}" kopyalandı`);
+                        }}
+                        className="!min-w-0 p-1.5 pl-4 rounded bg-purple-950 border border-purple-500/50 text-purple-200 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <AdminCornerHelp k="unlimited_block_duplicate" className="top-0.5 left-0.5" />
+                    </div>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        data-testid={`admin-block-edit-${blk.id}`}
+                        aria-label="Redaktə et"
+                        onClick={() => {
+                          setEditingBlockId(blk.id);
+                          setBlockTitle(blk.title);
+                          setBlockDesc(blk.description || '');
+                          setBlockRole(blk.targetRole);
+                          setBlockPlacement(blk.placement);
+                          setBlockAccent(blk.accent);
+                          onShowToast(`"${blk.title}" redaktə formasına yükləndi`);
+                        }}
+                        className="!min-w-0 p-1.5 pl-4 rounded bg-sky-950 border border-sky-500/50 text-sky-200 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <AdminCornerHelp k="unlimited_block_edit_btn" className="top-0.5 left-0.5" />
+                    </div>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-label="Yuxarı"
+                        onClick={() => {
+                          onBeforeConfigChange?.(`Blok sırası (${blk.title})`, config);
+                          onConfigUpdated(
+                            reorderAdminCustomBlock({
+                              blockId: blk.id,
+                              direction: -1,
+                              actorUid: accountUid,
+                            })
+                          );
+                        }}
+                        className="!min-w-0 p-1.5 pl-4 rounded wl-btn-glass-slate text-slate-200 cursor-pointer"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <AdminCornerHelp k="unlimited_block_move_btn" className="top-0.5 left-0.5" />
+                    </div>
                     <button
                       type="button"
                       aria-label="Aşağı"
@@ -748,33 +1047,39 @@ export function AdminUnlimitedControlCenter({
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      aria-label="Görünürlüyü dəyiş"
-                      onClick={() => {
-                        onBeforeConfigChange?.(`Blok görünürlüyü (${blk.title})`, config);
-                        onConfigUpdated(
-                          toggleAdminCustomBlock({ blockId: blk.id, actorUid: accountUid })
-                        );
-                      }}
-                      className="!min-w-0 p-1.5 rounded wl-btn-glass-amber text-amber-300 cursor-pointer"
-                    >
-                      {blk.active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Sil"
-                      onClick={() => {
-                        onBeforeConfigChange?.(`Blok silindi (${blk.title})`, config);
-                        onConfigUpdated(
-                          deleteAdminCustomBlock({ blockId: blk.id, actorUid: accountUid })
-                        );
-                        onShowToast('Dinamik blok silindi');
-                      }}
-                      className="!min-w-0 p-1.5 rounded bg-rose-950 text-rose-300 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-label="Görünürlüyü dəyiş"
+                        onClick={() => {
+                          onBeforeConfigChange?.(`Blok görünürlüyü (${blk.title})`, config);
+                          onConfigUpdated(
+                            toggleAdminCustomBlock({ blockId: blk.id, actorUid: accountUid })
+                          );
+                        }}
+                        className="!min-w-0 p-1.5 pl-4 rounded wl-btn-glass-amber text-amber-300 cursor-pointer"
+                      >
+                        {blk.active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      </button>
+                      <AdminCornerHelp k="unlimited_block_toggle_btn" className="top-0.5 left-0.5" />
+                    </div>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-label="Sil"
+                        onClick={() => {
+                          onBeforeConfigChange?.(`Blok silindi (${blk.title})`, config);
+                          onConfigUpdated(
+                            deleteAdminCustomBlock({ blockId: blk.id, actorUid: accountUid })
+                          );
+                          onShowToast('Dinamik blok silindi');
+                        }}
+                        className="!min-w-0 p-1.5 pl-4 rounded bg-rose-950 text-rose-300 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                      <AdminCornerHelp k="unlimited_block_delete_btn" className="top-0.5 left-0.5" />
+                    </div>
                   </div>
                 </div>
               ))
@@ -803,26 +1108,29 @@ export function AdminUnlimitedControlCenter({
                       <p className="text-xs font-bold text-slate-100 truncate">{sw.label}</p>
                       <p className="text-[10px] text-slate-400 truncate">{sw.hint}</p>
                     </div>
-                    <button
-                      type="button"
-                      data-testid={`admin-feature-toggle-${sw.key}`}
-                      onClick={() => {
-                        onBeforeConfigChange?.(`Modul açarı (${sw.label})`, config);
-                        const next = updateAdminFeatureControls({
-                          controls: { [sw.key]: !enabled },
-                          actorUid: accountUid,
-                        });
-                        onConfigUpdated(next);
-                        onShowToast(`${sw.label}: ${!enabled ? 'Açıq' : 'Bağlı'}`);
-                      }}
-                      className={`!min-w-0 min-h-8 px-3 rounded-lg text-[11px] font-extrabold shrink-0 cursor-pointer ${
-                        enabled
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-rose-950 border border-rose-700 text-rose-200'
-                      }`}
-                    >
-                      {enabled ? 'Açıqdır' : 'Bağlıdır'}
-                    </button>
+                    <div className="relative shrink-0">
+                      <button
+                        type="button"
+                        data-testid={`admin-feature-toggle-${sw.key}`}
+                        onClick={() => {
+                          onBeforeConfigChange?.(`Modul açarı (${sw.label})`, config);
+                          const next = updateAdminFeatureControls({
+                            controls: { [sw.key]: !enabled },
+                            actorUid: accountUid,
+                          });
+                          onConfigUpdated(next);
+                          onShowToast(`${sw.label}: ${!enabled ? 'Açıq' : 'Bağlı'}`);
+                        }}
+                        className={`!min-w-0 min-h-8 pl-4 pr-3 rounded-lg text-[11px] font-extrabold cursor-pointer ${
+                          enabled
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-rose-950 border border-rose-700 text-rose-200'
+                        }`}
+                      >
+                        {enabled ? 'Açıqdır' : 'Bağlıdır'}
+                      </button>
+                      <AdminCornerHelp k="unlimited_feature_toggle_btn" className="top-0.5 left-0.5" />
+                    </div>
                   </div>
                 );
               })}
@@ -868,29 +1176,32 @@ export function AdminUnlimitedControlCenter({
                 className="w-full h-9 px-3 rounded-lg border border-sky-500/25 bg-[#0A1323] text-slate-100 text-xs"
               />
             </label>
-            <button
-              type="button"
-              data-testid="admin-feature-save-limits-btn"
-              onClick={() => {
-                onBeforeConfigChange?.('Qlobal limitlər və banner', config);
-                updateAdminFeatureControls({
-                  controls: { commissionPercent: Number(commissionDraft) || 0 },
-                  actorUid: accountUid,
-                });
-                const next = updateAdminSystemSettings({
-                  settings: {
-                    maxSearchRadiusKm: Number(radiusDraft) || 500,
-                    maintenanceBanner: bannerDraft.trim(),
-                  },
-                  actorUid: accountUid,
-                });
-                onConfigUpdated(next);
-                onShowToast('Qlobal limitlər və banner yeniləndi');
-              }}
-              className="!min-w-0 min-h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer"
-            >
-              Qlobal Qaydaları Tətbiq Et
-            </button>
+            <div className="relative inline-block">
+              <button
+                type="button"
+                data-testid="admin-feature-save-limits-btn"
+                onClick={() => {
+                  onBeforeConfigChange?.('Qlobal limitlər və banner', config);
+                  updateAdminFeatureControls({
+                    controls: { commissionPercent: Number(commissionDraft) || 0 },
+                    actorUid: accountUid,
+                  });
+                  const next = updateAdminSystemSettings({
+                    settings: {
+                      maxSearchRadiusKm: Number(radiusDraft) || 500,
+                      maintenanceBanner: bannerDraft.trim(),
+                    },
+                    actorUid: accountUid,
+                  });
+                  onConfigUpdated(next);
+                  onShowToast('Qlobal limitlər və banner yeniləndi');
+                }}
+                className="!min-w-0 min-h-9 pl-4 pr-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+              >
+                Qlobal Qaydaları Tətbiq Et
+              </button>
+              <AdminCornerHelp k="unlimited_save_limits_btn" className="top-0.5 left-0.5" />
+            </div>
           </div>
         </div>
       )}
@@ -907,14 +1218,27 @@ export function AdminUnlimitedControlCenter({
               <p className="text-[10.5px] text-slate-400">
                 Bütün mətn dəyişiklikləri ({Object.keys(config.textOverrides).length}), dinamik bloklar ({(config.customBlocks || []).length}), modul açarları və Pult elementlərini ({blueprints.length}) JSON faylı kimi endirin.
               </p>
-              <button
-                type="button"
-                data-testid="admin-unlimited-export-json-btn"
-                onClick={handleExportConfigJson}
-                className="!min-w-0 min-h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" /> JSON İxrac Et
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="admin-unlimited-export-json-btn"
+                  onClick={handleExportConfigJson}
+                  className="!min-w-0 min-h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> JSON İxrac Et
+                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="admin-unlimited-archive-snapshot-btn"
+                    onClick={handleArchiveSnapshot}
+                    className="!min-w-0 min-h-8 pl-5 pr-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Archive className="w-3.5 h-3.5" /> Arxivə Snapshot
+                  </button>
+                  <AdminCornerHelp k="unlimited_archive_snapshot" className="top-0.5 left-0.5" />
+                </div>
+              </div>
             </div>
 
             <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2 border border-rose-500/50">
@@ -943,6 +1267,29 @@ export function AdminUnlimitedControlCenter({
             </div>
           </div>
 
+          <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2 border border-purple-500/40">
+            <AdminCornerHelp k="unlimited_backup_import" className="top-1.5 left-1.5" />
+            <p className="text-xs font-extrabold text-purple-300 inline-flex items-center gap-1.5">
+              <Upload className="w-4 h-4" /> JSON Ehtiyat Nüsxədən Bərpa Et (Import)
+            </p>
+            <textarea
+              data-testid="admin-unlimited-import-json-input"
+              value={importJsonDraft}
+              onChange={(e) => setImportJsonDraft(e.target.value)}
+              rows={3}
+              placeholder='Əvvəl ixrac edilmiş JSON məzmununu buraya yapışdırın ({"textOverrides": ...})'
+              className="w-full p-2.5 rounded-lg border border-purple-500/30 bg-[#0A1323] text-slate-100 text-[11px] font-mono"
+            />
+            <button
+              type="button"
+              data-testid="admin-unlimited-import-json-btn"
+              onClick={handleImportConfigJson}
+              className="!min-w-0 min-h-8 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" /> JSON-dan Bərpa Et
+            </button>
+          </div>
+
           <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
             <AdminCornerHelp k="unlimited_blueprints_list" className="top-1.5 left-1.5" />
             <p className="text-xs font-extrabold text-amber-300 inline-flex items-center gap-1.5">
@@ -968,23 +1315,128 @@ export function AdminUnlimitedControlCenter({
                         Ekran: {bp.contextLabel} ({bp.contextKey}) · {bp.width}×{bp.height}px
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      aria-label="Sil"
-                      onClick={() => {
-                        const next = deleteBlueprintElement(blueprints, bp.id);
-                        setBlueprints(next);
-                        saveCustomBlueprints(next, accountUid, `Pult elementi silindi: ${bp.code}`);
-                        onShowToast(`${bp.code} silindi`);
-                      }}
-                      className="!min-w-0 p-1.5 rounded bg-rose-950 text-rose-300 cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="relative shrink-0">
+                      <button
+                        type="button"
+                        aria-label="Sil"
+                        onClick={() => {
+                          const next = deleteBlueprintElement(blueprints, bp.id);
+                          setBlueprints(next);
+                          saveCustomBlueprints(next, accountUid, `Pult elementi silindi: ${bp.code}`);
+                          onShowToast(`${bp.code} silindi`);
+                        }}
+                        className="!min-w-0 p-1.5 pl-4 rounded bg-rose-950 text-rose-300 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                      <AdminCornerHelp k="unlimited_blueprint_delete" className="top-0.5 left-0.5" />
+                    </div>
                   </div>
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: ONE-CLICK SYSTEM PRESETS & SOC AI BRIDGE */}
+      {activeTab === 'presets' && (
+        <div data-testid="admin-unlimited-presets-view" className="space-y-3">
+          <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2.5 border border-cyan-500/40">
+            <AdminCornerHelp k="unlimited_preset_apply" className="top-1.5 left-1.5" />
+            <p className="text-xs font-extrabold text-cyan-300 inline-flex items-center gap-1.5">
+              <Zap className="w-4 h-4" /> Hazır Sistem Rejimləri (1-Klik Şablonlar)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {[
+                { id: 'standard' as const, title: 'Standart İş Rejimi', desc: 'Bütün 6 modul açıq, 500 km radius, 5% komissiya, kilid sönülü', color: 'border-emerald-500/45 bg-emerald-950/30 text-emerald-200' },
+                { id: 'peak' as const, title: 'Pik Saat Rejimi', desc: '150 km fokus radiusu, sürətli çatdırılma bildirişi aktiv', color: 'border-sky-500/45 bg-sky-950/30 text-sky-200' },
+                { id: 'pilot' as const, title: 'Pilot / Məhdud Rejim', desc: 'Market sifarişləri bağlı, əsas axın və test banneri açıq', color: 'border-amber-500/45 bg-amber-950/30 text-amber-200' },
+                { id: 'lockdown' as const, title: 'Tam Kilid & Müdafiə', desc: 'SOC Fövqəladə Kilid aktiv, qeydiyyat/elan/sifariş dayandırılır', color: 'border-rose-500/50 bg-rose-950/35 text-rose-200' },
+              ].map((pr) => (
+                <div key={pr.id} className="relative">
+                  <button
+                    type="button"
+                    data-testid={`unlimited-preset-${pr.id}`}
+                    onClick={() => handleApplyPreset(pr.id)}
+                    className={`w-full rounded-xl border p-3 pl-5 text-left cursor-pointer ${pr.color}`}
+                  >
+                    <p className="text-xs font-black">{pr.title}</p>
+                    <p className="text-[10.5px] opacity-85 mt-0.5">{pr.desc}</p>
+                  </button>
+                  <AdminCornerHelp k="unlimited_preset_apply" className="top-1 left-1" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div
+            data-testid="unlimited-ai-bridge-card"
+            className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2.5 border border-emerald-500/45"
+          >
+            <AdminCornerHelp k="unlimited_ai_bridge" className="top-1.5 left-1.5" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-emerald-300 inline-flex items-center gap-1.5">
+                <Bot className="w-4 h-4" /> SOC AI AGENT &amp; DEDEKTİV Canlı Körpüsü
+              </p>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                Həssaslıq: {socState.agentSensitivity}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="p-2 rounded-lg wl-cockpit-subcard">
+                <p className="text-slate-400 text-[9.5px]">AI AGENT Status</p>
+                <p className="font-black text-emerald-300">{socState.agentAutoProtect ? 'Aktiv ✓' : 'Passiv'}</p>
+              </div>
+              <div className="p-2 rounded-lg wl-cockpit-subcard">
+                <p className="text-slate-400 text-[9.5px]">AGENT Əməliyyatı</p>
+                <p className="font-black text-sky-300">{socState.agentActions.length}</p>
+              </div>
+              <div className="p-2 rounded-lg wl-cockpit-subcard">
+                <p className="text-slate-400 text-[9.5px]">DEDEKTİV Dosye</p>
+                <p className="font-black text-purple-300">{socState.detectiveDossiers.length}</p>
+              </div>
+              <div className="p-2 rounded-lg wl-cockpit-subcard">
+                <p className="text-slate-400 text-[9.5px]">Açıq SOC Təhdid</p>
+                <p className="font-black text-rose-300">
+                  {socState.incidents.filter((i) => i.status !== 'closed').length}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="unlimited-ai-toggle-btn"
+                onClick={() => {
+                  updateAgentConfig({ agentAutoProtect: !socState.agentAutoProtect }, accountUid);
+                  setAiTick((t) => t + 1);
+                  onShowToast(
+                    !socState.agentAutoProtect
+                      ? 'AI AGENT Avto-Müdafiə aktivləşdirildi'
+                      : 'AI AGENT Avto-Müdafiə dayandırıldı'
+                  );
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold cursor-pointer"
+              >
+                {socState.agentAutoProtect ? 'Avto-Müdafiəni Dayandır' : 'Avto-Müdafiəni Aç'}
+              </button>
+              <button
+                type="button"
+                data-testid="unlimited-ai-scan-btn"
+                onClick={() => {
+                  const res = runAgentDefenseScan({
+                    actorUid: accountUid,
+                    actorName: 'Limitsiz İdarəetmə',
+                    autoMitigate: true,
+                  });
+                  setAiTick((t) => t + 1);
+                  onShowToast(res.summary);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-[11px] font-extrabold cursor-pointer"
+              >
+                Dərhal AI Skan &amp; Müdafiə
+              </button>
+            </div>
           </div>
         </div>
       )}

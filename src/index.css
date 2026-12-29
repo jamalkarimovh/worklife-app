@@ -1462,6 +1462,37 @@
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] .text-cyan-300 {
   color: #0F5C73 !important;
 }
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-export-json-btn"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-export-json-btn"] * {
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] button[class*="bg-cyan-600/2"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] button[class*="bg-cyan-500/10"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] button[class*="bg-cyan-600/2"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="security-defense-portal"] button[class*="bg-cyan-500/10"] * {
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-unlimited-control-center"] .wl-btn-glass-amber {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-staff-panel-back-btn"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-staff-panel-back-btn"] * {
+  color: #FFFFFF !important;
+}
 
 /* Fix Archive / HR / SOC inputs & selects legibility on light theme */
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-archive-section"] input,
