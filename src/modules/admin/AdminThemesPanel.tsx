@@ -1,4 +1,4 @@
-import { Check, Eye, Layers, Palette, Sparkles, Sun, Moon } from 'lucide-react';
+import { Box, Check, Eye, Layers, Palette, Sparkles, Sun, Moon } from 'lucide-react';
 import { ADMIN_APP_THEMES, useTheme } from '../../core/theme.tsx';
 import type { AdminAppThemeId } from '../../services/store/adminStore.ts';
 import { AdminCornerHelp } from './adminCornerHelp.tsx';
@@ -27,7 +27,7 @@ export function AdminThemesPanel({ actorUid, onShowToast }: AdminThemesPanelProp
             </span>
             <div className="min-w-0">
               <h3 className="text-xs font-black text-white truncate">
-                Qlobal Tema &amp; Dizayn Mərkəzi (5 Peşəkar Stil)
+                Qlobal Tema &amp; Dizayn Mərkəzi (6 Peşəkar Stil · 3D Daxil)
               </h3>
               <p className="text-[10.5px] text-slate-400">
                 Yalnız Admin və Super Admin səlahiyyətindədir — seçilən tema rəng, arxa plan, struktur və ikonları bütün proqram üzrə yeniləyir.
@@ -53,9 +53,15 @@ export function AdminThemesPanel({ actorUid, onShowToast }: AdminThemesPanelProp
                 onClick={() => handleSelectTheme(item.id, item.name)}
                 style={{
                   backgroundColor: item.cardHex,
+                  backgroundImage: item.is3d
+                    ? 'linear-gradient(160deg, rgba(30, 58, 95, 0.92) 0%, rgba(11, 21, 38, 0.98) 100%)'
+                    : undefined,
                   borderColor: isSelected ? '#FACC15' : item.borderHex,
                   borderRadius: `${item.cardRadiusPx}px`,
                   borderWidth: isSelected ? '2px' : `${item.borderWidthPx}px`,
+                  boxShadow: item.is3d
+                    ? 'inset 0 1px 0 rgba(186, 230, 253, 0.35), inset 0 -3px 0 rgba(2, 6, 23, 0.9), 0 12px 24px -6px rgba(2, 6, 23, 0.85)'
+                    : undefined,
                 }}
                 className="w-full p-3 pl-5 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 min-w-0"
               >
@@ -70,6 +76,15 @@ export function AdminThemesPanel({ actorUid, onShowToast }: AdminThemesPanelProp
                     >
                       {item.name}
                     </span>
+                    {item.is3d && (
+                      <span
+                        data-testid="theme-3d-premium-badge"
+                        className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-gradient-to-r from-cyan-400 to-amber-400 text-slate-950 inline-flex items-center gap-0.5"
+                      >
+                        <Box className="w-2.5 h-2.5" />
+                        <span>3D PREMİUM</span>
+                      </span>
+                    )}
                     <span
                       className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold inline-flex items-center gap-0.5 ${
                         item.baseMode === 'light'

@@ -127,7 +127,7 @@ export const LAYOUT_ITEM_LABELS: Record<string, string> = {
   tasks: 'Tasks Paneli',
   roles: 'Yetkiləndir Paneli',
   themes: 'Temalar Paneli',
-  themes_tile: 'Temalar (4 Stil)',
+  themes_tile: 'Temalar (6 Stil)',
   system: 'Sistem Paneli',
   profile: 'Profil Paneli',
   // Overview Blocks

@@ -95,6 +95,8 @@ const SETTINGS_THEME_LOCK_COPY: Record<
       'warm-sand': 'İlıq Gündüz (Açıq)',
       'emerald-nordic': 'Zümrüd Sakit',
       'royal-obsidian': 'Zərif Antrasit',
+      'emerald-gold-ivory': 'Zümrüd & Qızılı (Açıq)',
+      'titanium-3d-pro': 'Titan 3D Kristal (Premium)',
     },
   },
   tr: {
@@ -105,6 +107,8 @@ const SETTINGS_THEME_LOCK_COPY: Record<
       'warm-sand': 'Ilık Gündüz (Açık)',
       'emerald-nordic': 'Zümrüt Sakin',
       'royal-obsidian': 'Zarif Antrasit',
+      'emerald-gold-ivory': 'Zümrüt & Altın (Açık)',
+      'titanium-3d-pro': 'Titanyum 3D Kristal (Premium)',
     },
   },
   ru: {
@@ -115,6 +119,8 @@ const SETTINGS_THEME_LOCK_COPY: Record<
       'warm-sand': 'Тёплый дневной',
       'emerald-nordic': 'Изумрудный',
       'royal-obsidian': 'Графитовый',
+      'emerald-gold-ivory': 'Изумруд и Золото',
+      'titanium-3d-pro': 'Титан 3D Кристалл (Премиум)',
     },
   },
   en: {
@@ -125,6 +131,8 @@ const SETTINGS_THEME_LOCK_COPY: Record<
       'warm-sand': 'Warm Sand (Light)',
       'emerald-nordic': 'Emerald Nordic',
       'royal-obsidian': 'Royal Obsidian',
+      'emerald-gold-ivory': 'Emerald & Gold (Light)',
+      'titanium-3d-pro': 'Titanium 3D Crystal (Premium)',
     },
   },
 };

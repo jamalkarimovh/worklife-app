@@ -39,6 +39,7 @@ export interface AdminAppThemeDefinition {
   iconStrokeWidth: number;
   structureLabel: string;
   iconStyleLabel: string;
+  is3d?: boolean;
 }
 
 export const ADMIN_APP_THEMES: AdminAppThemeDefinition[] = [
@@ -142,6 +143,28 @@ export const ADMIN_APP_THEMES: AdminAppThemeDefinition[] = [
     iconStrokeWidth: 1.85,
     structureLabel: '14px Qızılı Çərçivə',
     iconStyleLabel: '1.85px Klassik İkon',
+  },
+  {
+    id: 'titanium-3d-pro',
+    name: 'Titan 3D Kristal (Premium)',
+    tagline:
+      'Çoxqatlı 3D titan-şüşə relyef kartlar, fiziki basılan mexaniki düymələr, prizma işıq kənarları və 3D kokpit spidometrləri',
+    eyeComfortBadge: '3D Relyef & Dərinlik',
+    baseMode: 'dark',
+    is3d: true,
+    appBgHex: '#070E1A',
+    cardHex: '#101D33',
+    subCardHex: '#0A1424',
+    borderHex: '#38BDF8',
+    primaryHex: '#0EA5E9',
+    strongHex: '#0284C7',
+    accentHex: '#F59E0B',
+    surfaceTintHex: '#0D2238',
+    cardRadiusPx: 18,
+    borderWidthPx: 1.5,
+    iconStrokeWidth: 1.95,
+    structureLabel: '18px 3D Titan Relyef',
+    iconStyleLabel: '1.95px Prizma 3D İkon',
   },
 ];
 

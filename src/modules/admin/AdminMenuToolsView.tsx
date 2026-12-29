@@ -453,7 +453,7 @@ export function AdminMenuToolsView({
     tileRegistry.set('themes_tile', {
       id: 'themes_tile',
       testId: 'admin-menu-themes-btn',
-      label: 'Temalar (4 Stil)',
+      label: 'Temalar (6 Stil)',
       borderHex: '#A855F7',
       iconBoxClass: 'bg-[#24143A] border-[#A855F7] text-purple-300',
       icon: <Palette className="w-4 h-4" />,

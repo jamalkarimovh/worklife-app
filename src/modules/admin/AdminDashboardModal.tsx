@@ -1606,8 +1606,8 @@ export function AdminDashboardModal({
       accent: 'border-amber-500/70 bg-amber-950/25 text-amber-300',
     },
     themes: {
-      title: 'Tema & Dizayn Mərkəzi (4 Stil)',
-      subtitle: 'Rəng, arxa plan, kart strukturu və ikon üslubu idarəetməsi',
+      title: 'Tema & Dizayn Mərkəzi (6 Stil · 3D Premium)',
+      subtitle: 'Rəng, 3D relyef, arxa plan, kart strukturu və ikon üslubu idarəetməsi',
       accent: 'border-amber-500 bg-amber-950/30 text-amber-300',
     },
     menu: {

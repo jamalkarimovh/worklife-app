@@ -1195,7 +1195,12 @@ export function deleteOperatorTemplate(templateId: string): OperatorQuickTemplat
 
 export const OPERATOR_PREFS_KEY = 'worklife_operator_prefs_v1';
 
-export type OperatorThemeId = 'deep-teal' | 'emerald-forest' | 'royal-violet' | 'daylight-slate';
+export type OperatorThemeId =
+  | 'deep-teal'
+  | 'emerald-forest'
+  | 'royal-violet'
+  | 'daylight-slate'
+  | 'titanium-3d';
 export type OperatorDensity = 'compact' | 'comfortable';
 
 export interface OperatorPanelPrefs {
@@ -1225,6 +1230,7 @@ const VALID_THEMES = new Set<OperatorThemeId>([
   'emerald-forest',
   'royal-violet',
   'daylight-slate',
+  'titanium-3d',
 ]);
 
 export function loadOperatorPrefs(): OperatorPanelPrefs {

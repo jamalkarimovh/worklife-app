@@ -1732,3 +1732,223 @@
   background-color: #0B1520 !important;
   color: #FFFFFF !important;
 }
+
+/* =========================================================================
+   NEW 3D PREMIUM THEME: "Titan 3D Kristal (Premium)" (titanium-3d-pro)
+   Multi-layer 3D machined titanium-glass elevation, specular rim lighting,
+   physical mechanical push-buttons, recessed input wells & 3D cockpit gauges.
+   Semantic Green / Amber / Red status & alert colors remain strictly preserved.
+   ========================================================================= */
+
+:root[data-wl-app-theme="titanium-3d-pro"] body,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="auth-screen-root"],
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-desktop-shell,
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-scroll-area,
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-admin-cockpit,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="staff-role-portal"],
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="security-defense-portal"] {
+  background-color: #070E1A !important;
+  background-image:
+    radial-gradient(110% 75% at 15% 0%, rgba(14, 165, 233, 0.16) 0%, rgba(7, 14, 26, 0) 58%),
+    radial-gradient(85% 65% at 88% 10%, rgba(245, 158, 11, 0.10) 0%, rgba(7, 14, 26, 0) 54%),
+    linear-gradient(180deg, #081120 0%, #050B15 100%) !important;
+  color: #F1F5F9 !important;
+}
+
+/* 1. 3D Brushed Titanium Elevated Sidebars & Top Headers */
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-admin-cockpit [data-testid="admin-left-sidebar"],
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="security-defense-portal"] aside,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="staff-role-portal"] aside,
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-desktop-shell nav[aria-label="Main navigation"],
+.wl-operator-panel[data-op-theme="titanium-3d"] aside {
+  background: linear-gradient(180deg, #0D192E 0%, #070E1C 100%) !important;
+  border-right-color: rgba(56, 189, 248, 0.34) !important;
+  box-shadow:
+    8px 0 24px -8px rgba(2, 6, 23, 0.9),
+    inset -1px 0 0 rgba(186, 230, 253, 0.22),
+    inset 0 1px 0 rgba(186, 230, 253, 0.16) !important;
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="security-defense-portal"] header,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="staff-role-portal"] header,
+.wl-operator-panel[data-op-theme="titanium-3d"] header {
+  background: linear-gradient(180deg, #112038 0%, #091323 100%) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.35) !important;
+  box-shadow:
+    0 8px 20px -6px rgba(2, 6, 23, 0.85),
+    inset 0 1px 0 rgba(186, 230, 253, 0.24) !important;
+}
+
+/* 2. 3D Machined Glass-Titanium Cards & Panels Across Entire System */
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-cockpit-card,
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-cockpit-frame,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="admin-archive-section"] > div,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="hr-suite-panel"] > div,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="security-defense-portal"] main .rounded-2xl,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="security-defense-portal"] main .rounded-xl,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="staff-role-portal"] section,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="staff-role-portal"] .rounded-2xl,
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-desktop-shell .rounded-2xl,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="auth-screen-root"] .rounded-2xl,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="auth-screen-root"] .rounded-3xl,
+.wl-operator-panel[data-op-theme="titanium-3d"] [class*="bg-[#101E2B]"],
+.wl-operator-panel[data-op-theme="titanium-3d"] [class*="bg-[#0E1A26]"],
+.wl-operator-panel[data-op-theme="titanium-3d"] [class*="bg-[#0D1A26]"],
+.wl-operator-panel[data-op-theme="titanium-3d"] [class*="bg-[#0C1723]"],
+.wl-operator-panel[data-op-theme="titanium-3d"] .rounded-2xl {
+  background: linear-gradient(165deg, rgba(20, 36, 62, 0.96) 0%, rgba(10, 19, 35, 0.98) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+  border-radius: var(--wl-card-radius, 18px) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.28),
+    inset 1px 0 0 rgba(56, 189, 248, 0.10),
+    inset 0 -3px 0 rgba(2, 6, 23, 0.88),
+    0 14px 28px -8px rgba(2, 6, 23, 0.85),
+    0 4px 12px -2px rgba(14, 165, 233, 0.14) !important;
+}
+
+/* 3. 3D Recessed Data Wells, Subcards, Inputs, Selects & Textareas */
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-cockpit-subcard,
+:root[data-wl-app-theme="titanium-3d-pro"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+:root[data-wl-app-theme="titanium-3d-pro"] textarea,
+:root[data-wl-app-theme="titanium-3d-pro"] select,
+.wl-operator-panel[data-op-theme="titanium-3d"] input:not([type="checkbox"]):not([type="radio"]),
+.wl-operator-panel[data-op-theme="titanium-3d"] textarea,
+.wl-operator-panel[data-op-theme="titanium-3d"] select {
+  background: linear-gradient(180deg, #050B16 0%, #0B1628 100%) !important;
+  color: #F1F5F9 !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+  box-shadow:
+    inset 0 2px 6px rgba(2, 6, 23, 0.92),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.16),
+    0 1px 0 rgba(186, 230, 253, 0.08) !important;
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] input:focus,
+:root[data-wl-app-theme="titanium-3d-pro"] textarea:focus,
+:root[data-wl-app-theme="titanium-3d-pro"] select:focus {
+  border-color: #38BDF8 !important;
+  box-shadow:
+    inset 0 2px 5px rgba(2, 6, 23, 0.92),
+    0 0 0 2px rgba(56, 189, 248, 0.28),
+    0 0 14px rgba(14, 165, 233, 0.22) !important;
+}
+
+/* 4. 3D Mechanical Tactile Push-Buttons (Overrides base shadowless button rule safely) */
+:root[data-wl-app-theme="titanium-3d-pro"] button:not(.wl-op-help-glyph):not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out),
+.wl-operator-panel[data-op-theme="titanium-3d"] button:not(.wl-op-help-glyph) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(2, 6, 23, 0.45),
+    0 3px 0 rgba(2, 6, 23, 0.92),
+    0 7px 14px -4px rgba(2, 6, 23, 0.78) !important;
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 110ms ease, filter 120ms ease;
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] button:not(.wl-op-help-glyph):hover:not(:disabled),
+.wl-operator-panel[data-op-theme="titanium-3d"] button:not(.wl-op-help-glyph):hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] button:not(.wl-op-help-glyph):active:not(:disabled),
+.wl-operator-panel[data-op-theme="titanium-3d"] button:not(.wl-op-help-glyph):active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 1px 0 rgba(2, 6, 23, 0.95),
+    0 2px 6px -1px rgba(2, 6, 23, 0.8) !important;
+}
+
+/* Anodized 3D Metallic Caps for Primary & Semantic Action Buttons */
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-amber-500"],
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-btn-gold-360 {
+  background-image: linear-gradient(180deg, #FBBF24 0%, #D97706 100%) !important;
+  border-color: #FDE68A !important;
+  color: #090F1A !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 3px 0 #78350F,
+    0 8px 18px -4px rgba(245, 158, 11, 0.42) !important;
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-emerald-500"],
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-emerald-600"],
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-teal-500"],
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-teal-600"] {
+  background-image: linear-gradient(180deg, #10B981 0%, #047857 100%) !important;
+  border-color: #6EE7B7 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 3px 0 #064E3B,
+    0 8px 18px -4px rgba(16, 185, 129, 0.38) !important;
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-cyan-500"],
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-sky-500"],
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-sky-600"],
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-btn-cyan-open {
+  background-image: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%) !important;
+  border-color: #BAE6FD !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 3px 0 #0C4A6E,
+    0 8px 18px -4px rgba(14, 165, 233, 0.42) !important;
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-rose-500"],
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-rose-600"],
+:root[data-wl-app-theme="titanium-3d-pro"] button[class*="bg-red-600"] {
+  background-image: linear-gradient(180deg, #F43F5E 0%, #BE123C 100%) !important;
+  border-color: #FDA4AF !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 3px 0 #881337,
+    0 8px 18px -4px rgba(244, 63, 94, 0.4) !important;
+}
+
+/* Active Sidebar 3D Illuminated Navigation Pills */
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .wl-nav-active-glow,
+:root[data-wl-app-theme="titanium-3d-pro"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] button[class*="bg-[#17233B]"],
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid^="security-nav-"][class*="bg-cyan-500/20"],
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid^="hr-tab-"][class*="bg-teal-500/20"] {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.34) 0%, rgba(8, 47, 73, 0.88) 100%) !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.5),
+    0 3px 0 rgba(2, 6, 23, 0.92),
+    0 0 18px rgba(56, 189, 248, 0.26) !important;
+}
+
+/* 5. 3D Cockpit Speedometers, Gauges & Holographic Topology Stage */
+:root[data-wl-app-theme="titanium-3d-pro"] [data-micro-gauge="true"] svg,
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid^="admin-metric-"] svg {
+  filter: drop-shadow(0 3px 6px rgba(56, 189, 248, 0.28));
+}
+
+:root[data-wl-app-theme="titanium-3d-pro"] [data-testid="admin-live-topology-card"] svg[role="img"] {
+  background: radial-gradient(circle at 50% 35%, #0D1E38 0%, #050B16 82%) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 3px 16px rgba(2, 6, 23, 0.95),
+    inset 0 1px 0 rgba(56, 189, 248, 0.22),
+    0 1px 0 rgba(186, 230, 253, 0.16) !important;
+}
+
+/* Operator & Marketing Standalone 3D Theme Variant (data-op-theme="titanium-3d") */
+.wl-operator-panel[data-op-theme="titanium-3d"],
+.wl-operator-panel[data-op-theme="titanium-3d"] [class*="bg-[#0A131C]"] {
+  background-color: #070E1A !important;
+  background-image:
+    radial-gradient(100% 70% at 15% 0%, rgba(14, 165, 233, 0.16) 0%, rgba(7, 14, 26, 0) 56%),
+    linear-gradient(180deg, #081120 0%, #050B15 100%) !important;
+  color: #F1F5F9 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-wl-app-theme="titanium-3d-pro"] button,
+  .wl-operator-panel[data-op-theme="titanium-3d"] button {
+    transition: none !important;
+    transform: none !important;
+  }
+}

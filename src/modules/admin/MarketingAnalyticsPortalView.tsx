@@ -146,6 +146,12 @@ const MKT_THEMES: Array<{
     desc: 'Aydın ofis işığı & yüksək oxunarlıq',
     swatches: ['#E9EFF6', '#FFFFFF', '#0D9488'],
   },
+  {
+    id: 'titanium-3d',
+    name: 'Titan 3D Kristal',
+    desc: '3D relyef kartlar, mexaniki düymələr & prizma işıq',
+    swatches: ['#070E1A', '#101D33', '#38BDF8'],
+  },
 ];
 
 function MktHelp({

@@ -159,6 +159,7 @@ const VALID_MKT_THEMES = new Set<OperatorThemeId>([
   'emerald-forest',
   'royal-violet',
   'daylight-slate',
+  'titanium-3d',
 ]);
 
 export function loadMarketingPrefs(): MarketingPanelPrefs {
