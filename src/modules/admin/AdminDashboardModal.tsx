@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
+  ArrowLeftRight,
   Ban,
   BriefcaseBusiness,
   Building2,
@@ -45,6 +46,7 @@ import {
 import {
   readAuditEvents,
   recordAuditEvent,
+  repairAuditChain,
   verifyAuditChain,
   type AccountType,
 } from '../../core/security.ts';
@@ -67,6 +69,7 @@ import { DEFAULT_CLOUD_API_BASE, triggerManualCloudRefresh } from '../../service
 import {
   getLiveTelemetrySnapshot,
   pollLiveTelemetryFromServer,
+  requestLocalClientGeoOnce,
   subscribeLiveTelemetry,
 } from '../../services/liveTelemetry.ts';
 import {
@@ -180,6 +183,7 @@ import type {
 } from '../../services/liveTelemetry.ts';
 import type { MetricDetailId } from './MatteSpeedometerPrimitives.tsx';
 import { AdminUnlimitedControlCenter } from './AdminUnlimitedControlCenter.tsx';
+import { StaffExchangeHubPanel } from './StaffExchangeHubPanel.tsx';
 import { StaffRoleIcon } from './StaffRoleIcons.tsx';
 import { StaffRolePortalView } from './StaffRolePortalView.tsx';
 import { useLongPressDrag } from './useLongPressDrag.ts';
@@ -210,6 +214,7 @@ type BottomSectionId =
   | 'menu'
   | 'jobs'
   | 'map'
+  | 'exchange'
   | 'roles'
   | 'system'
   | 'profile'
@@ -314,6 +319,7 @@ export function AdminDashboardModal({
   const [activeDiagnostic, setActiveDiagnostic] = useState<ErrorDiagnosticReport | null>(null);
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
   const [focusedMapDeviceId, setFocusedMapDeviceId] = useState<string | null>(null);
+  const [topologyFastMode, setTopologyFastMode] = useState<boolean>(true);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editAddress, setEditAddress] = useState('');
@@ -515,15 +521,31 @@ export function AdminDashboardModal({
     }, 1000);
     let syncTimer: number | null = null;
     let telemetryTimer: number | null = null;
+    let fastUiTimer: number | null = null;
     if (!isTestMode) {
+      void requestLocalClientGeoOnce();
       void triggerManualCloudRefresh();
       void pollLiveTelemetryFromServer(DEFAULT_CLOUD_API_BASE);
       syncTimer = window.setInterval(() => {
         void triggerManualCloudRefresh();
       }, 6000);
       telemetryTimer = window.setInterval(() => {
-        void pollLiveTelemetryFromServer(DEFAULT_CLOUD_API_BASE);
-      }, 4000);
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        if (!isOnline) {
+          setTopologyFastMode(false);
+          return;
+        }
+        void pollLiveTelemetryFromServer(DEFAULT_CLOUD_API_BASE).then(() => {
+          setTopologyFastMode(true);
+        });
+      }, 1000);
+      // 0.2s (200ms) smooth real-time topology UI tick (auto-pauses when offline or degraded)
+      fastUiTimer = window.setInterval(() => {
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        if (isOnline && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+          setTick((v) => (v + 1) % 100000);
+        }
+      }, 200);
     }
     return () => {
       unsub();
@@ -531,6 +553,7 @@ export function AdminDashboardModal({
       window.clearInterval(timer);
       if (syncTimer !== null) window.clearInterval(syncTimer);
       if (telemetryTimer !== null) window.clearInterval(telemetryTimer);
+      if (fastUiTimer !== null) window.clearInterval(fastUiTimer);
     };
   }, []);
 
@@ -757,6 +780,7 @@ export function AdminDashboardModal({
   const handleAutoFixAllErrors = () => {
     let fixedReceipts = 0;
     let fixedErrors = 0;
+    let repairedAudit = false;
     for (const m of missingReceipts) {
       adminReissueMissingReceipt({
         entityType: m.entityType,
@@ -769,17 +793,21 @@ export function AdminDashboardModal({
       resolveSystemError({ errorId: err.id, actorUid: accountUid });
       fixedErrors += 1;
     }
+    if (!verifyAuditChain().valid) {
+      repairAuditChain(accountUid);
+      repairedAudit = true;
+    }
     recordAuditEvent({
       actorUid: accountUid,
       action: 'ADMIN_ACTION',
       targetId: 'AUTO_FIX_BATCH',
-      summary: `Avtomatik düzəliş icra edildi: ${fixedReceipts} qaimə bərpa edildi, ${fixedErrors} sistem xətası bağlandı`,
+      summary: `Avtomatik düzəliş icra edildi: ${fixedReceipts} qaimə bərpa edildi, ${fixedErrors} sistem xətası bağlandı${repairedAudit ? ', audit zənciri bərpa edildi' : ''}`,
       severity: 'info',
     });
     setSystemErrors(loadSystemErrors());
     refreshAll();
     onShowToast(
-      `Avtomatik düzəliş tamamlandı: ${fixedReceipts} qaimə bərpa edildi, ${fixedErrors} xəta bağlandı`
+      `Avtomatik düzəliş tamamlandı: ${fixedReceipts} qaimə, ${fixedErrors} xəta${repairedAudit ? ', audit zənciri bərpa edildi ✓' : ''}`
     );
   };
 
@@ -793,6 +821,12 @@ export function AdminDashboardModal({
             title: 'Audit Zənciri Tamlığı Xəbərdarlığı',
             detail: 'Kriptoqrafik hash zəncirində ardıcıllıq uyğunsuzluğu müşahidə edildi.',
             auditCode: 'AUDIT_CHAIN',
+            autoFixable: true,
+            onFixSingle: () => {
+              repairAuditChain(accountUid);
+              refreshAll();
+              onShowToast('Audit zənciri bərpa edildi ✓');
+            },
           },
         ]
       : []),
@@ -1431,6 +1465,7 @@ export function AdminDashboardModal({
     menu: { id: 'menu', testId: 'admin-tab-menu', label: 'Menyu', icon: LayoutGrid },
     jobs: { id: 'jobs', testId: 'admin-tab-jobs', label: 'Elanlar', icon: BriefcaseBusiness },
     map: { id: 'map', testId: 'admin-tab-map', label: 'Xəritə', icon: MapPin },
+    exchange: { id: 'exchange', testId: 'admin-tab-exchange', label: 'Mübadilə', icon: ArrowLeftRight },
     roles: { id: 'roles', testId: 'admin-tab-roles', label: 'Yetkiləndir', icon: ShieldCheck },
     themes: { id: 'themes', testId: 'admin-tab-themes', label: 'Temalar', icon: Palette },
     system: { id: 'system', testId: 'admin-tab-system', label: 'Sistem', icon: Settings },
@@ -2107,7 +2142,7 @@ export function AdminDashboardModal({
               ref={bottomNavScrollRef}
               data-testid="admin-bottom-nav"
               aria-label="Admin navigation"
-              className="flex-1 min-h-0 flex flex-col justify-between gap-1 overflow-y-auto wl-hide-scrollbar px-1 py-1 lg:justify-start lg:gap-3 lg:px-2 lg:py-2"
+              className="flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-y-auto wl-hide-scrollbar px-1 py-1 lg:justify-start lg:gap-3 lg:px-2 lg:py-2"
             >
               {(
                 [
@@ -2121,7 +2156,7 @@ export function AdminDashboardModal({
                     id: 'ops',
                     testId: 'admin-sidebar-group-ops',
                     title: 'Əməliyyat',
-                    ids: new Set(['jobs', 'map', 'menu']),
+                    ids: new Set(['jobs', 'map', 'exchange', 'menu']),
                   },
                   {
                     id: 'system',
@@ -2134,7 +2169,7 @@ export function AdminDashboardModal({
                 const items = bottomTabs.filter((tab) =>
                   group.id === 'system'
                     ? group.ids.has(tab.id) ||
-                      (!['overview', 'users', 'finance', 'jobs', 'map', 'menu'].includes(tab.id))
+                      (!['overview', 'users', 'finance', 'jobs', 'map', 'exchange', 'menu'].includes(tab.id))
                     : group.ids.has(tab.id)
                 );
                 if (items.length === 0) return null;
@@ -2143,8 +2178,7 @@ export function AdminDashboardModal({
                   <div key={group.id} className="contents">
                     <div
                       data-testid={group.testId}
-                      style={{ flexGrow: items.length }}
-                      className="flex flex-col justify-between gap-0.5 min-h-0 lg:!flex-none lg:shrink-0 lg:justify-start lg:gap-1.5 lg:pt-2.5 lg:border-t lg:border-[#1E293B] lg:first:pt-0 lg:first:border-t-0"
+                      className="flex flex-col flex-none shrink-0 justify-start gap-1 pt-2 border-t border-[#1E293B] first:pt-0 first:border-t-0 lg:gap-1.5 lg:pt-2.5"
                     >
                       <p
                         className={`text-[7.5px] lg:text-[11px] font-black uppercase tracking-wider text-slate-400 px-1 lg:px-2 lg:pb-1 truncate shrink-0 ${
@@ -2153,7 +2187,7 @@ export function AdminDashboardModal({
                       >
                         {group.title}
                       </p>
-                      <div className="flex-1 flex flex-col justify-between gap-0.5 min-h-0 lg:flex-none lg:justify-start lg:gap-1.5">
+                      <div className="flex flex-col flex-none justify-start gap-0.5 lg:gap-1.5">
                         {items.map((item) => {
                           const Icon = item.icon;
                           const isLayoutTab = item.id === 'layout';
@@ -2166,7 +2200,7 @@ export function AdminDashboardModal({
                             isLayoutEditMode && !isLayoutTab && selectedEditItem?.itemId === item.id;
 
                           return (
-                            <div key={item.id} className="relative w-full flex-1 lg:flex-none lg:shrink-0">
+                            <div key={item.id} className="relative w-full shrink-0">
                               <button
                                 type="button"
                                 data-testid={item.testId}
@@ -2352,7 +2386,9 @@ export function AdminDashboardModal({
                     ? 'Elanlar, Sifarişlər & Rəylər'
                     : bottomSection === 'map'
                       ? 'Canlı Cihaz & Əməliyyat Xəritəsi'
-                      : bottomSection === 'menu'
+                      : bottomSection === 'exchange'
+                        ? 'Vəzifələrarası Yazışma & İş Yönləndirmə'
+                        : bottomSection === 'menu'
                       ? 'Admin Menyu Alətləri'
                       : bottomSection === 'themes'
                         ? 'Tema & Görünüş Mərkəzi'
@@ -2975,7 +3011,9 @@ export function AdminDashboardModal({
                   onShowDeviceOnMap={handleShowDeviceOnMap}
                   onFindInAudit={handleFindInAudit}
                   onAutoFixAll={totalSystemErrorsCount > 0 ? handleAutoFixAllErrors : undefined}
+                  refreshCadenceLabel={topologyFastMode ? '0.2s Canlı' : 'Standart'}
                   onTriggerSync={() => {
+                    void pollLiveTelemetryFromServer(DEFAULT_CLOUD_API_BASE);
                     refreshAll();
                     onShowToast('Canlı topologiya yenidən sinxronlaşdırıldı');
                   }}
@@ -3940,6 +3978,20 @@ export function AdminDashboardModal({
             jobs={jobs}
             callouts={callouts}
             stores={marketStores}
+            onShowToast={onShowToast}
+          />
+        )}
+
+        {/* SECTION 3C: INTER-ROLE MESSAGING, DOCUMENT, APPROVAL & TASK HANDOFF HUB */}
+        {!superAdminView && !activeStaffPanelRole && bottomSection === 'exchange' && (
+          <StaffExchangeHubPanel
+            currentRole={isSuperAdmin ? 'super_admin' : 'admin'}
+            currentActorName={
+              activeSubAdmin?.displayName ||
+              auth?.account?.displayName ||
+              (isSuperAdmin ? 'Super Admin' : 'Admin')
+            }
+            actorUid={accountUid}
             onShowToast={onShowToast}
           />
         )}

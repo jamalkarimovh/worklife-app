@@ -108,6 +108,8 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
       expect(topo).toHaveTextContent('Uptime & Yük');
       expect(topo).toHaveTextContent('1 onlayn');
       expect(topo).toHaveTextContent('Çıxış yoxdur');
+      expect(screen.getByTestId('admin-topology-refresh-btn')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('admin-topology-refresh-btn'));
       expect(liveMetrics.compareDocumentPosition(topo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(topo.compareDocumentPosition(deck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -141,11 +143,46 @@ describe('Admin & SuperAdmin gauges (dial/scale/volume), modern topology, sequen
       expect(screen.getByTestId('admin-live-map-section')).toBeInTheDocument();
       expect(screen.getByTestId('admin-map-focused-device')).toHaveTextContent(/IP:/i);
 
-      // Return to Overview and test "Avtomatik Düzəlt" resolves all errors to 0
+      // Return to Overview and test "Avtomatik Düzəlt" resolves all errors (including broken audit chain) to 0
+      localStorage.setItem(
+        'worklife_audit_ledger_v3',
+        JSON.stringify([
+          {
+            id: 'aud-tampered-1',
+            sequence: 1,
+            prevHash: 'BAD_PREV_HASH',
+            entryHash: 'BAD_ENTRY_HASH',
+            timestampIso: new Date().toISOString(),
+            actorUid: 'usr_test',
+            action: 'ADMIN_ACTION',
+            targetId: 'TAMPER_TEST',
+            summary: 'Broken audit chain entry',
+            severity: 'warning',
+            source: 'worklife',
+          },
+        ])
+      );
       fireEvent.click(screen.getByTestId('admin-tab-overview'));
       fireEvent.click(screen.getByTestId('admin-topology-error-card'));
       fireEvent.click(screen.getByTestId('error-diag-autofix-btn'));
       expect(screen.getByTestId('admin-stat-system-errors')).toHaveTextContent('0');
+
+      // Test new Emerald & Gold luxury theme in Themes panel
+      fireEvent.click(screen.getByTestId('admin-tab-themes'));
+      const goldThemeCard = screen.getByTestId('admin-theme-card-emerald-gold-ivory');
+      expect(goldThemeCard).toBeInTheDocument();
+      fireEvent.click(goldThemeCard);
+      expect(document.documentElement.getAttribute('data-wl-app-theme')).toBe('emerald-gold-ivory');
+
+      // Test Inter-Role Messaging, Document & Task Handoff Hub (Admin -> Finance -> Forward)
+      fireEvent.click(screen.getByTestId('admin-tab-exchange'));
+      expect(screen.getByTestId('staff-exchange-hub')).toBeInTheDocument();
+      fireEvent.change(screen.getByTestId('staff-exchange-to-role'), { target: { value: 'finance_accounting' } });
+      fireEvent.change(screen.getByTestId('staff-exchange-subject'), { target: { value: 'Qaimə təsdiq sorğusu' } });
+      fireEvent.change(screen.getByTestId('staff-exchange-body'), { target: { value: 'Zəhmət olmasa təsdiq edib Direktora yönləndirin.' } });
+      fireEvent.click(screen.getByTestId('staff-exchange-submit-btn'));
+      expect(screen.getByTestId('staff-exchange-list')).toHaveTextContent('Qaimə təsdiq sorğusu');
+      fireEvent.click(screen.getByTestId('admin-tab-overview'));
 
       // 3b. Non-obstructive white ? icons on sidebar tabs, role panels, individual gauges, and overview sections
       expect(screen.getByTestId('admin-help-tab_overview')).toBeInTheDocument();

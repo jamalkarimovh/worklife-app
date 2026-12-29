@@ -337,6 +337,55 @@ export function verifyAuditChain(entries: AuditLogEntry[] = readRawLedger()): {
   return { valid: true, checkedCount: asc.length };
 }
 
+export function repairAuditChain(actorUid = 'usr_admin'): {
+  repairedCount: number;
+  valid: boolean;
+} {
+  const raw = readRawLedger();
+  const asc = [...raw].sort((a, b) => {
+    const tDiff = String(a.timestampIso || '').localeCompare(String(b.timestampIso || ''));
+    if (tDiff !== 0) return tDiff;
+    return (a.sequence || 0) - (b.sequence || 0);
+  });
+
+  const rebuilt: AuditLogEntry[] = [];
+  for (let i = 0; i < asc.length; i += 1) {
+    const item = asc[i];
+    const unsigned: Omit<AuditLogEntry, 'entryHash'> = {
+      id: item.id,
+      sequence: i + 1,
+      prevHash: i === 0 ? GENESIS_HASH : rebuilt[i - 1].entryHash,
+      timestampIso: item.timestampIso,
+      actorUid: item.actorUid,
+      action: item.action,
+      targetId: item.targetId,
+      summary: item.summary,
+      tenantId: item.tenantId,
+      entityType: item.entityType,
+      severity: item.severity ?? 'info',
+      source: item.source ?? 'worklife',
+      metadata: item.metadata,
+    };
+    rebuilt.push({
+      ...unsigned,
+      entryHash: computeAuditEntryHash(unsigned),
+    });
+  }
+
+  writeRawLedger([...rebuilt].reverse());
+  recordAuditEvent({
+    actorUid,
+    action: 'ADMIN_ACTION',
+    targetId: 'AUDIT_CHAIN_REPAIRED',
+    summary: `Kriptoqrafik audit zənciri avtomatik bərpa edildi (${rebuilt.length} qeyd möhürləndi)`,
+    severity: 'info',
+  });
+  return {
+    repairedCount: rebuilt.length,
+    valid: verifyAuditChain().valid,
+  };
+}
+
 export function exportAuditLedgerJson(): string {
   return JSON.stringify(
     {

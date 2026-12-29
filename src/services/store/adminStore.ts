@@ -113,7 +113,8 @@ export type AdminAppThemeId =
   | 'midnight-slate'
   | 'warm-sand'
   | 'emerald-nordic'
-  | 'royal-obsidian';
+  | 'royal-obsidian'
+  | 'emerald-gold-ivory';
 
 export interface AdminSystemConfig {
   companyOfficeAddress: string;
@@ -204,7 +205,8 @@ export function loadAdminConfig(): AdminSystemConfig {
     activeAppTheme:
       raw.activeAppTheme === 'warm-sand' ||
       raw.activeAppTheme === 'emerald-nordic' ||
-      raw.activeAppTheme === 'royal-obsidian'
+      raw.activeAppTheme === 'royal-obsidian' ||
+      raw.activeAppTheme === 'emerald-gold-ivory'
         ? raw.activeAppTheme
         : 'midnight-slate',
     adminPermissions: mergedGlobalPerms,

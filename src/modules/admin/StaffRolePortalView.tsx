@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowLeftRight,
   Ban,
   BarChart3,
   BriefcaseBusiness,
@@ -62,6 +63,7 @@ import {
   loadMarketingCampaigns,
   loadMarketPromotions,
   loadStaffAccounts,
+  loadStaffExchangeItems,
   loadSupportMessages,
   loadSystemErrors,
   loadUserSanctions,
@@ -94,6 +96,7 @@ import {
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
 import { MarketingAnalyticsPortalView } from './MarketingAnalyticsPortalView.tsx';
 import { OperatorDispatchPortalView } from './OperatorDispatchPortalView.tsx';
+import { StaffExchangeHubPanel } from './StaffExchangeHubPanel.tsx';
 import {
   ADMIN_ACTION_HELP_META,
   STAFF_MODULE_HELP_META,
@@ -239,7 +242,7 @@ function StandardStaffRolePortalView({
   }, [perms, staffAccount.hiddenModules, staffAccount.moduleOrder]);
 
   const [selectedTab, setSelectedTab] = useState<string>('first');
-  const validTabIds = [...authorizedModules.map((m) => m.id), 'profile'];
+  const validTabIds = [...authorizedModules.map((m) => m.id), 'exchange', 'profile'];
   const activeTab =
     selectedTab !== 'first' && validTabIds.includes(selectedTab)
       ? selectedTab
@@ -266,6 +269,9 @@ function StandardStaffRolePortalView({
   const marketPromos = loadMarketPromotions();
   const disputes = loadDisputeResolutions();
   const allStaff = loadStaffAccounts();
+  const exchangeInboxCount = loadStaffExchangeItems().filter(
+    (i) => i.toRole === staffAccount.roleId || i.toRole === 'all_roles'
+  ).length;
   const onlineUsersCount = users.filter((u) => presenceMap[u.uid]?.online).length;
   const openJobsCount = jobs.filter((j) => j.status === 'open').length;
   const assignedJobsCount = jobs.filter((j) => j.status === 'assigned').length;
@@ -731,6 +737,33 @@ function StandardStaffRolePortalView({
 
           <div
             className={`shrink-0 rounded-xl border-2 px-2 py-1.5 flex items-center gap-1.5 ${
+              activeTab === 'exchange'
+                ? 'bg-[#162033] border-[#D4AF37]'
+                : 'bg-[#0E1729] border-[#293A57]'
+            }`}
+          >
+            <button
+              type="button"
+              data-testid="staff-tab-exchange"
+              onClick={() => setSelectedTab('exchange')}
+              className={`!min-w-0 flex-1 inline-flex items-center justify-between gap-2 text-left text-[11px] font-extrabold cursor-pointer ${
+                activeTab === 'exchange' ? 'text-amber-200' : 'text-slate-300'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <ArrowLeftRight className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="truncate whitespace-nowrap">Mübadilə</span>
+              </span>
+              {exchangeInboxCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 text-[9px] font-black shrink-0">
+                  {exchangeInboxCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <div
+            className={`shrink-0 rounded-xl border-2 px-2 py-1.5 flex items-center gap-1.5 ${
               activeTab === 'profile'
                 ? 'bg-[#162033] border-[#FACC15]'
                 : 'bg-[#0E1729] border-[#293A57]'
@@ -753,7 +786,7 @@ function StandardStaffRolePortalView({
 
         {/* Active Module Content */}
         <main className="min-w-0 space-y-2.5 pb-4">
-          {authorizedModules.length === 0 && activeTab !== 'profile' && (
+          {authorizedModules.length === 0 && activeTab !== 'profile' && activeTab !== 'exchange' && (
             <div className="rounded-2xl bg-[#111B2E] border-2 border-[#EF4444] p-4 text-center space-y-1.5">
               <ShieldAlert className="w-6 h-6 text-rose-400 mx-auto" />
               <p className="text-xs font-extrabold text-rose-200">
@@ -2402,6 +2435,15 @@ function StandardStaffRolePortalView({
               </div>
             </section>
           )}
+          {activeTab === 'exchange' && (
+            <StaffExchangeHubPanel
+              currentRole={staffAccount.roleId}
+              currentActorName={staffAccount.fullName}
+              actorUid={actorUid}
+              onShowToast={onShowToast}
+            />
+          )}
+
         </main>
       </div>
       <AdminErrorDiagnosticsModal

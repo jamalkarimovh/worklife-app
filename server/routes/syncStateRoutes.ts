@@ -99,6 +99,82 @@ function stableHashOffset(seed: string): { dLat: number; dLng: number } {
   };
 }
 
+const ipGeoCache = new Map<string, { lat: number; lng: number; cityLabel: string; fetchedAtMs: number }>();
+const inFlightIpLookups = new Set<string>();
+const IP_GEO_TTL_MS = 12 * 60 * 60 * 1000;
+const IP_GEO_MAX_CACHE = 500;
+
+function isPrivateOrLocalIp(ip: string): boolean {
+  return (
+    !ip ||
+    ip === '127.0.0.1' ||
+    ip === 'localhost' ||
+    ip.startsWith('10.') ||
+    ip.startsWith('192.168.') ||
+    ip.startsWith('172.16.') ||
+    ip.startsWith('172.17.') ||
+    ip.startsWith('172.18.') ||
+    ip.startsWith('172.19.') ||
+    ip.startsWith('172.2') ||
+    ip.startsWith('172.30.') ||
+    ip.startsWith('172.31.')
+  );
+}
+
+function scheduleIpGeoLookup(
+  ip: string,
+  onResolved: (geo: { lat: number; lng: number; cityLabel: string }) => void
+): void {
+  if (process.env.NODE_ENV === 'test' || isPrivateOrLocalIp(ip)) return;
+  const cached = ipGeoCache.get(ip);
+  if (cached && Date.now() - cached.fetchedAtMs < IP_GEO_TTL_MS) return;
+  if (inFlightIpLookups.has(ip) || typeof fetch === 'undefined') return;
+
+  inFlightIpLookups.add(ip);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  void fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: controller.signal })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data: unknown) => {
+      if (!data || typeof data !== 'object') return;
+      const obj = data as {
+        success?: boolean;
+        latitude?: number;
+        longitude?: number;
+        city?: string;
+        country?: string;
+      };
+      if (
+        obj.success === true &&
+        typeof obj.latitude === 'number' &&
+        typeof obj.longitude === 'number' &&
+        Number.isFinite(obj.latitude) &&
+        Number.isFinite(obj.longitude)
+      ) {
+        const cityLabel = [obj.city, obj.country].filter(Boolean).join(', ') || 'IP Mövqe';
+        const entry = {
+          lat: Number(obj.latitude.toFixed(5)),
+          lng: Number(obj.longitude.toFixed(5)),
+          cityLabel: `${cityLabel} (IP)`,
+          fetchedAtMs: Date.now(),
+        };
+        if (ipGeoCache.size >= IP_GEO_MAX_CACHE) {
+          const oldest = ipGeoCache.keys().next().value;
+          if (oldest !== undefined) ipGeoCache.delete(oldest);
+        }
+        ipGeoCache.set(ip, entry);
+        onResolved(entry);
+      }
+    })
+    .catch(() => {
+      // Non-fatal fallback
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      inFlightIpLookups.delete(ip);
+    });
+}
+
 export function resolveClientCoords(
   req: Request,
   clientId: string,
@@ -116,11 +192,22 @@ export function resolveClientCoords(
     return {
       lat: Number(qLat.toFixed(5)),
       lng: Number(qLng.toFixed(5)),
-      cityLabel: 'Canlı GPS',
+      cityLabel: 'Dəqiq GPS',
       geoSource: 'gps',
     };
   }
-  const isLocal = ip === '127.0.0.1' || ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('172.16.');
+  const isLocal = isPrivateOrLocalIp(ip);
+  if (!isLocal) {
+    const cached = ipGeoCache.get(ip);
+    if (cached && Date.now() - cached.fetchedAtMs < IP_GEO_TTL_MS) {
+      return {
+        lat: cached.lat,
+        lng: cached.lng,
+        cityLabel: cached.cityLabel,
+        geoSource: 'ip_estimate',
+      };
+    }
+  }
   const { dLat, dLng } = stableHashOffset(`${clientId}:${ip}`);
   return {
     lat: Number((40.4093 + dLat).toFixed(5)),
@@ -237,6 +324,7 @@ export const ALLOWED_SYNC_KEYS = new Set<string>([
   'worklife_marketing_goals_v1',
   'worklife_marketing_prefs_v1',
   'worklife_staff_accounts_v1',
+  'worklife_staff_exchange_v1',
   'worklife_system_errors_v1',
   'worklife_audit_ledger_v3',
 ]);
@@ -723,6 +811,25 @@ export function createSyncStateRouter(options: SyncStateRouterOptions = {}) {
       next.geoSource = 'gps';
     }
     activeClients.set(next.clientId, { session: next, lastSeenMs: nowMs });
+    if (next.geoSource !== 'gps' && !isPrivateOrLocalIp(next.ip)) {
+      scheduleIpGeoLookup(next.ip, (geo) => {
+        const cur = activeClients.get(next.clientId);
+        if (cur && cur.session.geoSource !== 'gps') {
+          cur.session.lat = geo.lat;
+          cur.session.lng = geo.lng;
+          cur.session.cityLabel = geo.cityLabel;
+          cur.session.geoSource = 'ip_estimate';
+        }
+        for (const meta of sseClientMeta.values()) {
+          if (meta.ip === next.ip && meta.geoSource !== 'gps') {
+            meta.lat = geo.lat;
+            meta.lng = geo.lng;
+            meta.cityLabel = geo.cityLabel;
+            meta.geoSource = 'ip_estimate';
+          }
+        }
+      });
+    }
     pruneActiveClients(nowMs);
     return next;
   };

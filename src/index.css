@@ -1242,3 +1242,356 @@
   height: calc(100vh - 28px) !important;
   min-height: calc(100vh - 28px) !important;
 }
+
+/* =========================================================================
+   NEW PREMIUM THEME: "Zümrüd & Qızılı (Açıq)" (emerald-gold-ivory)
+   Primary Text: #1F2428 | Background: #F4F5F6 | Cards: #FFFFFF
+   Secondary Text: #8C9298 | Button/Nav: #0B4F3F | Tag: #D4A017 | Border: #D4AF37
+   Semantic Green / Yellow / Red notification colors remain strictly preserved!
+   ========================================================================= */
+:root[data-wl-app-theme="emerald-gold-ivory"] body,
+:root[data-wl-app-theme="emerald-gold-ivory"] [data-testid="auth-screen-root"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-scroll-area {
+  background-color: #F4F5F6 !important;
+  color: #1F2428 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit {
+  background-color: #F4F5F6 !important;
+  color: #1F2428 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-cockpit-frame {
+  background-color: #F4F5F6 !important;
+  border-color: #D4AF37 !important;
+  color: #1F2428 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-cockpit-card,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-cockpit-subcard {
+  background-color: #FFFFFF !important;
+  border-color: #D4AF37 !important;
+  color: #1F2428 !important;
+  box-shadow: 0 2px 10px rgba(11, 79, 63, 0.06);
+}
+
+/* Convert dark surface utilities inside main light area (explicitly excluding sidebar) */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#060B15]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0B1220]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0C1626]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0E1729]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#111B2E]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0B1526]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0A1323]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0A1322]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#081121]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#08121B]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#08121E]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0B1324]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#162033]"]:not([data-testid="admin-left-sidebar"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#17233B]"]:not([data-testid="admin-left-sidebar"]) {
+  background-color: #FFFFFF !important;
+  border-color: #D4AF37 !important;
+}
+
+/* Deep Emerald Left Sidebar — higher specificity so nothing overrides it to white */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] {
+  background-color: #0B4F3F !important;
+  border-right-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] [class*="bg-[#111B2E]"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] [class*="bg-[#10233D]"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] [class*="bg-[#0B1220]"] {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(212, 175, 55, 0.45) !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] p {
+  color: #F3D27A !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] button {
+  color: #F4F5F6 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] button:hover {
+  background-color: rgba(212, 175, 55, 0.2) !important;
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .wl-nav-active-glow,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] button[class*="bg-[#17233B]"] {
+  background-color: #07382C !important;
+  border-color: #D4A017 !important;
+  border-left-color: #D4A017 !important;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.65) !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] button[class*="bg-[#1D283F]"] {
+  background-color: rgba(212, 160, 23, 0.22) !important;
+  border-color: #D4A017 !important;
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-white,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-slate-100,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-slate-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-slate-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-slate-400,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] span:not(.wl-op-help-glyph) {
+  color: #FFFFFF !important;
+}
+
+/* Keep the SVG Blueprint Topology canvas deep dark for crisp glowing connectors & telemetry readability */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-topology-card"] svg[role="img"] {
+  background-color: #07101C !important;
+  border-radius: 10px;
+}
+
+/* Primary & Secondary Typography (preserving emerald / amber / rose semantic hues, theme preview cards & dark summary pills) */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-white:not([data-testid^="admin-theme-card-"] *):not([data-testid="admin-left-sidebar"] *):not([data-testid="admin-stat-active-users"] *):not([data-testid="admin-stat-new-24h"] *):not([data-testid="admin-stat-system-errors"] *),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-slate-100:not([data-testid^="admin-theme-card-"] *):not([data-testid="admin-left-sidebar"] *),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-slate-200:not([data-testid^="admin-theme-card-"] *):not([data-testid="admin-left-sidebar"] *) {
+  color: #1F2428 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-slate-300:not([data-testid^="admin-theme-card-"] *):not([data-testid="admin-left-sidebar"] *),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-slate-400:not([data-testid^="admin-theme-card-"] *):not([data-testid="admin-left-sidebar"] *),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-slate-500:not([data-testid^="admin-theme-card-"] *):not([data-testid="admin-left-sidebar"] *) {
+  color: #8C9298 !important;
+}
+
+/* Crisp contrast for Gauge Summary Pills & Topology Header Pills / Buttons */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-devices-pill"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-refresh-btn"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-manual-sync-btn"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-devices-pill"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-refresh-btn"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-manual-sync-btn"] * {
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] {
+  border-color: #D4AF37 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"][class*="bg-[#0E2A2F]"] {
+  background-color: #047857 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"][class*="bg-[#2A121B]"] {
+  background-color: #DC2626 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] * {
+  color: #FFFFFF !important;
+}
+
+/* Gauge Mode Switcher Tabs (Qövs / Şkala / Volume) */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="gauge-mode-"] {
+  background-color: #F4F5F6 !important;
+  border-color: rgba(212, 175, 55, 0.55) !important;
+  color: #1F2428 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="gauge-mode-"][class*="bg-sky-500"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="gauge-mode-"][class*="bg-sky-500"] * {
+  color: #FFFFFF !important;
+}
+
+/* Live Topology status badges (CANLI / YÜKDƏ / XƏTA / 0.2s Canlı) */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-overall-badge"] {
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-overall-badge"][class*="emerald"] {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-overall-badge"][class*="amber"] {
+  background-color: #B45309 !important;
+  border-color: #B45309 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-amber-950"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-amber-950"] * {
+  background-color: #B45309 !important;
+  border-color: #B45309 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-overall-badge"][class*="rose"] {
+  background-color: #DC2626 !important;
+  border-color: #DC2626 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-emerald-950"] {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0E2A2F]"]:not([data-testid="admin-stat-active-users"]):not([data-testid="admin-stat-system-errors"]) {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#2A220B]"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#2A220B]"] * {
+  background-color: #D4A017 !important;
+  border-color: #D4A017 !important;
+  color: #1F2428 !important;
+}
+
+/* Preserve readability of subtle pale lavender/indigo/purple card titles on white cards */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-indigo-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-indigo-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-violet-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-violet-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-purple-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-purple-300 {
+  color: #0B4F3F !important;
+}
+
+/* Restore crisp dark-theme preview text inside Temalar cards */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="admin-theme-card-"]:not([data-testid="admin-theme-card-emerald-gold-ivory"]) .text-white {
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="admin-theme-card-"]:not([data-testid="admin-theme-card-emerald-gold-ivory"]) .text-slate-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid^="admin-theme-card-"]:not([data-testid="admin-theme-card-emerald-gold-ivory"]) .text-slate-300 {
+  color: #E2E8F0 !important;
+}
+
+/* Inputs, Selects & Textareas */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit input,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit textarea,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit select {
+  background-color: #F4F5F6 !important;
+  border-color: #D4AF37 !important;
+  color: #1F2428 !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .wl-op-help-glyph {
+  color: #0B4F3F !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-refresh-btn"] .wl-op-help-glyph {
+  color: #FFFFFF !important;
+}
+
+/* Help glyph positioned directly above dark emerald buttons inside .relative wrappers */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-active-users"]) > .wl-op-help-btn,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-new-24h"]) > .wl-op-help-btn,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-system-errors"]) > .wl-op-help-btn,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-topology-refresh-btn"]) > .wl-op-help-btn {
+  color: #FFFFFF !important;
+}
+
+/* Keep semantic status alert colors (green / yellow / red) vivid and untouched */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-emerald-300:not([class*="bg-emerald-950"]):not([class*="bg-[#0E2A2F]"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-emerald-200:not([class*="bg-emerald-950"]):not([class*="bg-[#0E2A2F]"]),
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-emerald-400:not([class*="bg-emerald-950"]):not([class*="bg-[#0E2A2F]"]) {
+  color: #047857 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-amber-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-amber-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-yellow-300 {
+  color: #D4A017 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-yellow-200 {
+  color: #9A6B00 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-orange-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-orange-300 {
+  color: #C2410C !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-rose-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-rose-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-rose-400 {
+  color: #DC2626 !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-sky-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-sky-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .text-cyan-300 {
+  color: #0B4F3F !important;
+}
+
+/* Final high-specificity overrides: dark emerald/red pills, buttons, numbers & ? glyphs stay crisp white */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-amber-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-sky-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-left-sidebar"] .text-yellow-200 {
+  color: #F3D27A !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-back-btn"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-devices-pill"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-refresh-btn"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-manual-sync-btn"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-back-btn"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] strong,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] span,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] svg,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] .text-white,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] .text-emerald-100,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] .text-emerald-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] .text-emerald-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-active-users"] .text-emerald-400,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] strong,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] span,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] svg,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] .text-white,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] .text-sky-100,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] .text-sky-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] .text-sky-300,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-new-24h"] .text-sky-400,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] strong,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] span,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] svg,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] .text-white,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] .text-emerald-100,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] .text-emerald-400,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] .text-rose-100,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-stat-system-errors"] .text-rose-400,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-devices-pill"] .text-sky-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-devices-pill"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-refresh-btn"] .text-sky-200,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-topology-refresh-btn"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-manual-sync-btn"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-back-btn"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0E2A2F]"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-[#0E2A2F]"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-emerald-950"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [class*="bg-emerald-950"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-active-users"]) > .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-active-users"]) > .wl-op-help-glyph *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-new-24h"]) > .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-new-24h"]) > .wl-op-help-glyph *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-system-errors"]) > .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-system-errors"]) > .wl-op-help-glyph *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-topology-refresh-btn"]) > .wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-topology-refresh-btn"]) > .wl-op-help-glyph *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-active-users"]) > button.wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-new-24h"]) > button.wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-stat-system-errors"]) > button.wl-op-help-glyph,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-topology-refresh-btn"]) > button.wl-op-help-glyph {
+  color: #FFFFFF !important;
+}

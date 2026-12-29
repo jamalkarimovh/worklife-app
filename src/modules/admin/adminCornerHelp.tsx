@@ -7,6 +7,7 @@ export type AdminCornerHelpKey =
   | 'tab_finance'
   | 'tab_jobs'
   | 'tab_map'
+  | 'tab_exchange'
   | 'tab_menu'
   | 'tab_roles'
   | 'tab_themes'
@@ -24,6 +25,7 @@ export type AdminCornerHelpKey =
   | 'speedometer_section'
   | 'live_metrics_section'
   | 'topology_section'
+  | 'topology_refresh'
   | 'command_deck_section'
   | 'event_logs_section'
   | 'nationwide_40_section'
@@ -92,7 +94,8 @@ export type AdminCornerHelpKey =
   | 'admin_map_section'
   | 'audit_search'
   | 'error_autofix'
-  | 'device_show_on_map';
+  | 'device_show_on_map'
+  | 'staff_exchange_hub';
 
 const A = '#38BDF8';
 
@@ -138,6 +141,13 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
     accentHex: '#10B981',
     whatItDoes: 'Qoşulu cihazların (PC, Android, Apple) IP/mövqeyini, elanları, kuryerləri və marketləri real xəritədə göstərir.',
     usageExample: 'Topologiyada “Xəritədə yerini göstər” düyməsinə basdıqda bura açılır.',
+  },
+  tab_exchange: {
+    title: 'Vəzifə Mübadiləsi',
+    badge: 'Sol Menyu',
+    accentHex: '#D4A017',
+    whatItDoes: 'Bütün 10 vəzifə arasında yazışma, sənəd paylaşımı, təsdiq sorğusu və 1 kliklə iş yönləndirmə mərkəzidir.',
+    usageExample: 'Məsələn, Maliyyə qaiməsini təsdiq üçün Direktora və ya Operatora yönləndirin.',
   },
   tab_menu: {
     title: 'Admin Menyu Alətləri',
@@ -257,6 +267,13 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
     accentHex: A,
     whatItDoes: 'Bütün giriş platformaları, Gateway, Server, DB, Keş, WebSocket və xarici API arasındakı əlaqə sağlamlığını göstərir.',
     usageExample: 'Yaşıl: normal · Sarı: yükdə · Qırmızı: xəta · Qırıq xətt: əlaqə yoxdur.',
+  },
+  topology_refresh: {
+    title: 'Topologiyanı Yenilə',
+    badge: 'Real-Vaxt',
+    accentHex: '#10B981',
+    whatItDoes: 'Canlı sistem topologiyası, qoşulu cihazlar, IP ünvanları və server telemetriyasını anında yeniləyir.',
+    usageExample: '0.2s Canlı rejim aktivdir; şəbəkə zəiflədikdə avtomatik standart yeniləməyə keçir.',
   },
   command_deck_section: {
     title: 'Canlı Əməliyyat Xülasəsi',
@@ -423,6 +440,7 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
   audit_search: { title: 'Audit Jurnalı Axtarışı', badge: 'Axtarış', accentHex: '#F59E0B', whatItDoes: 'Qaimə kodu, seriya nömrəsi, elan nömrəsi, köçürmə ID-si və ya audit açarı ilə aidiyyatı əməliyyatı dərhal tapır.', usageExample: 'Xəta pəncərəsindən kopyaladığınız kodu buraya yapışdırın.' },
   error_autofix: { title: 'Avtomatik Düzəlt', badge: 'Bərpa', accentHex: '#10B981', whatItDoes: 'Çatışmayan qaimələri bərpa edir, açıq sistem xətalarını bağlayır və sinxronizasiyanı avtomatik yeniləyir.', usageExample: 'Bir kliklə bütün bərpa edilə bilən xətaları aradan qaldırın.' },
   device_show_on_map: { title: 'Xəritədə Yerini Göstər', badge: 'Mövqe', accentHex: '#38BDF8', whatItDoes: 'Admin / SuperAdmin Xəritə bölməsini açıb seçilmiş cihazın IP/GPS koordinatına dərhal fokuslanır.', usageExample: 'Cihazın hansı bölgədən qoşulduğunu yoxlayın.' },
+  staff_exchange_hub: { title: 'Vəzifələrarası Mübadilə Mərkəzi', badge: 'Bütün Rollar', accentHex: '#D4A017', whatItDoes: 'Operator, Direktor, Marketinq, Maliyyə, KYC, HR, Moderasiya, Arbitraj, Admin və SuperAdmin arasında yazışma, fayl mübadiləsi, təsdiq və iş yönləndirmə aparır.', usageExample: 'Hər sənədə avtomatik EX- seriya kodu verilir və Audit Jurnalına yazılır.' },
 };
 
 export function AdminCornerHelp({

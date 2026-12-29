@@ -8,6 +8,7 @@ export {
   queryAuditEvents,
   readAuditEvents,
   recordAuditEvent,
+  repairAuditChain,
   verifyAuditChain,
   type AuditAction,
   type AuditLogEntry,

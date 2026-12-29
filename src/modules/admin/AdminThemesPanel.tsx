@@ -25,7 +25,7 @@ export function AdminThemesPanel({ actorUid, onShowToast }: AdminThemesPanelProp
             </span>
             <div className="min-w-0">
               <h3 className="text-xs font-black text-white truncate">
-                Qlobal Tema & Dizayn Mərkəzi (4 Göz Qoruyucu Stil)
+                Qlobal Tema &amp; Dizayn Mərkəzi (5 Peşəkar Stil)
               </h3>
               <p className="text-[10.5px] text-slate-400">
                 Yalnız Admin və Super Admin səlahiyyətindədir — seçilən tema rəng, arxa plan, struktur və ikonları bütün proqram üzrə yeniləyir.

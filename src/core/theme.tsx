@@ -122,6 +122,27 @@ export const ADMIN_APP_THEMES: AdminAppThemeDefinition[] = [
     structureLabel: '22px Kapsul Struktur',
     iconStyleLabel: '2.25px Qalın İkon',
   },
+  {
+    id: 'emerald-gold-ivory',
+    name: 'Zümrüd & Qızılı (Açıq)',
+    tagline:
+      'Əsas fon #F4F5F6, ağ kartlar #FFFFFF, tünd zümrüd naviqasiya #0B4F3F, qızılı çərçivə #D4AF37 və etiket #D4A017',
+    eyeComfortBadge: 'Premium Açıq',
+    baseMode: 'light',
+    appBgHex: '#F4F5F6',
+    cardHex: '#FFFFFF',
+    subCardHex: '#F8F9FA',
+    borderHex: '#D4AF37',
+    primaryHex: '#0B4F3F',
+    strongHex: '#083B2F',
+    accentHex: '#D4A017',
+    surfaceTintHex: '#EBF3F0',
+    cardRadiusPx: 14,
+    borderWidthPx: 1.5,
+    iconStrokeWidth: 1.85,
+    structureLabel: '14px Qızılı Çərçivə',
+    iconStyleLabel: '1.85px Klassik İkon',
+  },
 ];
 
 export const THEME_PRESETS: ThemePresetDefinition[] = [

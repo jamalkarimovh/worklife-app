@@ -126,7 +126,7 @@ export function useLeafletMap(params: {
       doubleClickZoom: false,
       boxZoom: false,
       bounceAtZoomLimits: false,
-      scrollWheelZoom: true,
+      scrollWheelZoom: false,
     });
 
     // Layer 1: Offline Obsidian Gold Pro vector canvas base (zIndex 1)
@@ -487,10 +487,33 @@ export function useLeafletMap(params: {
       }
     };
 
+    // Deterministic mouse-wheel zoom handler (eliminates Windows trackpad/wheel bounce & reversal)
+    let lastWheelZoomTs = 0;
+    const handleWheelZoom = (e: WheelEvent) => {
+      if (isMapControlElement(e.target)) return;
+      if (Math.abs(e.deltaY) < 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const now = Date.now();
+      if (now - lastWheelZoomTs < 95) return;
+      lastWheelZoomTs = now;
+      map.stop();
+      const currentZoom = map.getZoom();
+      const baseZoom = Math.round(currentZoom);
+      const nextZoom =
+        e.deltaY < 0
+          ? Math.min(19, baseZoom + 1)
+          : Math.max(4, baseZoom - 1);
+      if (nextZoom !== currentZoom) {
+        map.setZoom(nextZoom, { animate: false });
+      }
+    };
+
     gestureTarget.addEventListener('touchstart', handleTouchStart, { passive: false });
     gestureTarget.addEventListener('touchmove', handleTouchMove, { passive: false });
     gestureTarget.addEventListener('touchend', handleTouchEnd, { passive: true });
     gestureTarget.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+    gestureTarget.addEventListener('wheel', handleWheelZoom, { passive: false });
     gestureTarget.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
@@ -548,6 +571,7 @@ export function useLeafletMap(params: {
       gestureTarget.removeEventListener('touchmove', handleTouchMove);
       gestureTarget.removeEventListener('touchend', handleTouchEnd);
       gestureTarget.removeEventListener('touchcancel', handleTouchEnd);
+      gestureTarget.removeEventListener('wheel', handleWheelZoom);
       if (pinchRafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(pinchRafId);
         pinchRafId = null;

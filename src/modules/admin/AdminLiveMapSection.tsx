@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
   Crosshair,
@@ -13,7 +13,14 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import type { ConnectedDeviceInfo } from '../../services/liveTelemetry.ts';
+import {
+  DEFAULT_CLOUD_API_BASE,
+} from '../../services/cloudSync.ts';
+import {
+  pollLiveTelemetryFromServer,
+  requestLocalClientGeoOnce,
+  type ConnectedDeviceInfo,
+} from '../../services/liveTelemetry.ts';
 import type {
   CourierCallout,
   JobListing,
@@ -79,6 +86,8 @@ export function AdminLiveMapSection({
   const [showCouriers, setShowCouriers] = useState(true);
   const [showMarkets, setShowMarkets] = useState(true);
   const [mapDaylight, setMapDaylight] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const lastFocusedKeyRef = useRef<string | null>(null);
 
   const focusedDevice = focusedDeviceId
     ? devices.find((d) => d.clientId === focusedDeviceId) ?? null
@@ -124,15 +133,56 @@ export function AdminLiveMapSection({
     };
   }, [mapReadyVersion, mapRef, mapElRef]);
 
-  // Focus map camera when a device is selected from Topology or sidebar list
+  // Focus map camera ONLY when focusedDeviceId or its real coords actually change (never interrupt manual wheel zoom)
   useEffect(() => {
-    if (!focusedDevice || !mapRef.current) return;
+    if (!focusedDevice || !mapRef.current) {
+      lastFocusedKeyRef.current = null;
+      return;
+    }
+    const nextKey = `${focusedDevice.clientId}:${focusedDevice.lat}:${focusedDevice.lng}`;
+    if (lastFocusedKeyRef.current === nextKey) return;
+    lastFocusedKeyRef.current = nextKey;
     try {
-      mapRef.current.setView([focusedDevice.lat, focusedDevice.lng], 14, { animate: true });
+      mapRef.current.setView([focusedDevice.lat, focusedDevice.lng], 15, { animate: true });
     } catch {
       // Safe in jsdom
     }
   }, [focusedDevice, mapReadyVersion, mapRef]);
+
+  const handleRequestPreciseGps = () => {
+    setGpsLoading(true);
+    void requestLocalClientGeoOnce(true).then((coords) => {
+      void pollLiveTelemetryFromServer(DEFAULT_CLOUD_API_BASE);
+      setGpsLoading(false);
+      if (coords) {
+        onShowToast(`Dəqiq GPS yeniləndi: ${coords.lat}, ${coords.lng}`);
+      } else {
+        onShowToast('GPS icazəsi verilmədi — IP mövqeyi istifadə edilir');
+      }
+    });
+  };
+
+  const geoAccuracyBadge = (geoSource: ConnectedDeviceInfo['geoSource']) => {
+    if (geoSource === 'gps') {
+      return (
+        <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-[8.5px] font-bold">
+          Dəqiq GPS
+        </span>
+      );
+    }
+    if (geoSource === 'ip_estimate') {
+      return (
+        <span className="px-1.5 py-0.5 rounded bg-sky-950/80 border border-sky-500/50 text-sky-300 text-[8.5px] font-bold">
+          IP Mövqe
+        </span>
+      );
+    }
+    return (
+      <span className="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-500/50 text-amber-300 text-[8.5px] font-bold">
+        Lokal
+      </span>
+    );
+  };
 
   // Plot connected devices, jobs, couriers, markets
   useEffect(() => {
@@ -292,6 +342,15 @@ export function AdminLiveMapSection({
           })}
           <button
             type="button"
+            data-testid="admin-map-refresh-gps-btn"
+            onClick={handleRequestPreciseGps}
+            className="!min-w-0 h-7 px-2 rounded-lg bg-emerald-600/30 border border-emerald-400/70 text-emerald-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Crosshair className="w-3 h-3" />
+            {gpsLoading ? 'Axtarılır...' : 'Dəqiq GPS Yenilə'}
+          </button>
+          <button
+            type="button"
             onClick={() => setMapDaylight((v) => !v)}
             className="!min-w-0 h-7 px-2 rounded-lg bg-[#08121E] border border-slate-700 text-amber-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
@@ -411,9 +470,12 @@ export function AdminLiveMapSection({
                     <span className="font-extrabold text-white truncate">
                       {platformTitle(dev.platform)}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 font-mono text-[9.5px] text-emerald-300 shrink-0">
-                      {dev.ip}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {geoAccuracyBadge(dev.geoSource)}
+                      <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 font-mono text-[9.5px] text-emerald-300">
+                        {dev.ip}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-[9.5px] text-slate-400 truncate">
                     {dev.userAgentShort} · {dev.cityLabel}

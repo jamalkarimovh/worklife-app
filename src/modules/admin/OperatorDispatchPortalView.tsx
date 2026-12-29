@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { StaffExchangeHubPanel } from './StaffExchangeHubPanel.tsx';
 import {
   Activity,
   AlertOctagon,
@@ -221,6 +222,7 @@ type OperatorNavId =
   | 'command_hub'
   | 'daily_tasks'
   | 'templates'
+  | 'exchange'
   | 'telemetry'
   | 'profile';
 
@@ -1017,6 +1019,14 @@ export function OperatorDispatchPortalView({
       label: 'Şablonlar & Sürətli Cavablar',
       icon: BookOpen,
       testId: 'operator-nav-templates',
+      helpKey: 'nav_templates',
+      visible: true,
+    },
+    {
+      id: 'exchange',
+      label: 'Vəzifə Mübadiləsi',
+      icon: ArrowRightLeft,
+      testId: 'operator-nav-exchange',
       helpKey: 'nav_templates',
       visible: true,
     },
@@ -3511,6 +3521,16 @@ export function OperatorDispatchPortalView({
                 )}
               </div>
             </section>
+          )}
+
+          {/* SUB-VIEW: INTER-ROLE MESSAGING, DOCUMENT & TASK HANDOFF HUB */}
+          {activeNav === 'exchange' && (
+            <StaffExchangeHubPanel
+              currentRole="operator_dispatch_tech"
+              currentActorName={staffAccount.fullName}
+              actorUid={`staff_${staffAccount.id}`}
+              onShowToast={onShowToast}
+            />
           )}
 
           {/* SUB-VIEW: TEMPLATES & QUICK REPLIES */}

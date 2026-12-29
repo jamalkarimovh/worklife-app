@@ -45,6 +45,7 @@ const RELAY_SOURCE_KEYS = new Set<string>([
   'worklife_marketing_goals_v1',
   'worklife_marketing_prefs_v1',
   'worklife_staff_accounts_v1',
+  'worklife_staff_exchange_v1',
   'worklife_system_errors_v1',
 ]);
 
@@ -98,6 +99,7 @@ export const SYNCED_STORAGE_KEYS = new Set<string>([
   'worklife_marketing_goals_v1',
   'worklife_marketing_prefs_v1',
   'worklife_staff_accounts_v1',
+  'worklife_staff_exchange_v1',
   'worklife_system_errors_v1',
 ]);
 
@@ -115,6 +117,7 @@ const CLIENT_CRDT_MERGED_KEYS = new Set<string>([
 ]);
 
 const INSTANT_FLUSH_KEYS = new Set<string>([
+  'worklife_staff_exchange_v1',
   'worklife_market_orders_v1',
   'worklife_courier_callouts_v1',
   'worklife_deleted_callout_ids_v1',

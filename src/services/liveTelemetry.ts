@@ -254,11 +254,53 @@ export function recordSyncCacheEvent(hit: boolean, latencyMs: number, version?: 
 const CLIENT_SESSION_ID_KEY = 'worklife_client_session_id_v1';
 let fallbackSessionId: string | null = null;
 let cachedClientGeo: { lat: number; lng: number } | null = null;
+let geoRequestInFlight: Promise<{ lat: number; lng: number } | null> | null = null;
+let geoAttemptedOnce = false;
 
 export function recordLocalClientGeo(lat: number, lng: number): void {
   if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
     cachedClientGeo = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+    notifyTelemetryListeners();
   }
+}
+
+export function requestLocalClientGeoOnce(force = false): Promise<{ lat: number; lng: number } | null> {
+  const isTestMode = typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
+  if (isTestMode || typeof navigator === 'undefined' || !navigator.geolocation?.getCurrentPosition) {
+    return Promise.resolve(cachedClientGeo);
+  }
+  if (!force && geoAttemptedOnce && cachedClientGeo) {
+    return Promise.resolve(cachedClientGeo);
+  }
+  if (geoRequestInFlight) return geoRequestInFlight;
+  geoAttemptedOnce = true;
+
+  geoRequestInFlight = new Promise((resolve) => {
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos?.coords?.latitude;
+          const lng = pos?.coords?.longitude;
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            recordLocalClientGeo(lat, lng);
+            resolve({ lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) });
+          } else {
+            resolve(cachedClientGeo);
+          }
+          geoRequestInFlight = null;
+        },
+        () => {
+          geoRequestInFlight = null;
+          resolve(cachedClientGeo);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: force ? 0 : 60_000 }
+      );
+    } catch {
+      geoRequestInFlight = null;
+      resolve(cachedClientGeo);
+    }
+  });
+  return geoRequestInFlight;
 }
 
 export function getLocalClientGeoQuerySuffix(): string {

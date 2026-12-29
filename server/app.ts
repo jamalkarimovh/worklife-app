@@ -222,7 +222,7 @@ export function createApiApp(options: ApiAppOptions = {}) {
           ? telemetryBuckets
           : buckets;
     const limit =
-      req.path === '/v1/route' ? 90 : req.path === '/v1/telemetry' ? 180 : maxRequests;
+      req.path === '/v1/route' ? 90 : req.path === '/v1/telemetry' ? 480 : maxRequests;
 
     const { allowed, remaining } = checkBucket(targetMap, key, limit, now);
     res.setHeader('X-RateLimit-Limit', String(limit));

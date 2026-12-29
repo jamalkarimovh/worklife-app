@@ -5,6 +5,7 @@ import {
   Gauge,
   GitBranch,
   Radio,
+  RefreshCw,
   Users,
   WifiOff,
   Zap,
@@ -36,6 +37,7 @@ interface AdminLiveTopologyCardProps {
   onFindInAudit?: (code: string) => void;
   onAutoFixAll?: () => void;
   onTriggerSync?: () => void;
+  refreshCadenceLabel?: string;
 }
 
 const STATE_COLOR: Record<LinkHealthState, string> = {
@@ -73,6 +75,7 @@ export function AdminLiveTopologyCard({
   onFindInAudit,
   onAutoFixAll,
   onTriggerSync,
+  refreshCadenceLabel = '0.2s Canlı',
 }: AdminLiveTopologyCardProps) {
   const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
   const totalIssues = unresolvedErrorsCount + missingReceiptsCount;
@@ -327,7 +330,22 @@ export function AdminLiveTopologyCard({
           >
             Üzvlər: {registeredUsersCount} · {totalOnlineDevices} cihaz onlayn
           </span>
-          <span className="hidden md:inline text-slate-400">Yeniləndi: İndi</span>
+          <span className="hidden md:inline px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-bold text-[8.5px]">
+            {refreshCadenceLabel}
+          </span>
+          {onTriggerSync && (
+            <div className="relative">
+              <AdminCornerHelp k="topology_refresh" className="top-0.5 left-0.5" />
+              <button
+                type="button"
+                data-testid="admin-topology-refresh-btn"
+                onClick={onTriggerSync}
+                className="!min-w-0 h-6 pl-4 pr-2 rounded-lg bg-[#10233D] border border-sky-500/50 hover:border-sky-300 text-sky-200 text-[9px] font-black inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className="w-2.5 h-2.5" /> Yenilə
+              </button>
+            </div>
+          )}
           <span className="font-mono font-bold text-emerald-300">{slaPct}% Up</span>
           <svg viewBox="0 0 46 16" className="w-11 h-4 shrink-0" aria-hidden="true">
             <polyline

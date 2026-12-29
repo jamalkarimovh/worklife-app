@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { StaffExchangeHubPanel } from './StaffExchangeHubPanel.tsx';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BarChart3,
   Bell,
   Copy,
@@ -87,6 +89,7 @@ type MarketingNavId =
   | 'goals'
   | 'feedback'
   | 'future'
+  | 'exchange'
   | 'profile';
 
 type RegionFilterId = 'all' | 'shortage' | 'balanced' | 'growing' | 'karabakh';
@@ -636,6 +639,13 @@ export function MarketingAnalyticsPortalView({
       label: 'Gələcək Modullar',
       icon: Lock,
       testId: 'mkt-nav-future',
+      helpKey: 'mkt_nav_future',
+    },
+    {
+      id: 'exchange',
+      label: 'Vəzifə Mübadiləsi',
+      icon: ArrowLeftRight,
+      testId: 'mkt-nav-exchange',
       helpKey: 'mkt_nav_future',
     },
   ];
@@ -1817,6 +1827,16 @@ export function MarketingAnalyticsPortalView({
               onLaunchRecoveryCampaign={(title, body, role) =>
                 prefillCampaignAndOpen(title, body, role)
               }
+            />
+          )}
+
+          {/* VIEW 8: INTER-ROLE MESSAGING, DOCUMENT & TASK HANDOFF HUB */}
+          {activeNav === 'exchange' && (
+            <StaffExchangeHubPanel
+              currentRole="marketing_analytics"
+              currentActorName={staffAccount.fullName}
+              actorUid={`staff_${staffAccount.id}`}
+              onShowToast={onShowToast}
             />
           )}
 
