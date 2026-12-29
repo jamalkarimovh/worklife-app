@@ -1973,15 +1973,18 @@ export function AdminDashboardModal({
                 <span>Geri</span>
               </button>
             )}
-            <button
-              type="button"
-              data-testid="admin-manual-sync-btn"
-              onClick={handleLiveSyncRefresh}
-              className="wl-btn-glass-emerald !min-w-0 !min-h-7 h-7 px-2 py-0.5 rounded-lg text-emerald-100 inline-flex items-center gap-1 text-[9px] font-bold whitespace-nowrap cursor-pointer shrink-0"
-            >
-              <RefreshCw className="w-3 h-3 text-emerald-300 shrink-0" />
-              <span>Yenilə</span>
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="admin-manual-sync-btn"
+                onClick={handleLiveSyncRefresh}
+                className="wl-btn-glass-emerald !min-w-0 !min-h-7 h-7 pl-4 pr-2 py-0.5 rounded-lg text-emerald-100 inline-flex items-center gap-1 text-[9px] font-bold whitespace-nowrap cursor-pointer shrink-0"
+              >
+                <RefreshCw className="w-3 h-3 text-emerald-300 shrink-0" />
+                <span>Yenilə</span>
+              </button>
+              <AdminCornerHelp k="admin_top_sync_btn" className="top-0.5 left-0.5" />
+            </div>
           </div>
         </div>
       </div>
@@ -4822,16 +4825,19 @@ export function AdminDashboardModal({
                     ? `Son dəyişiklik: ${systemUndoStack[0].label}`
                     : 'Dəyişiklik etdikdə burada bir toxunuşla "Geri Al" aktiv olacaq'}
                 </span>
-                <button
-                  type="button"
-                  data-testid="admin-system-undo-btn"
-                  disabled={systemUndoStack.length === 0}
-                  onClick={handleSystemUndo}
-                  className="!min-w-0 !min-h-7 px-2.5 py-1 rounded-lg bg-[#2A220B] border border-[#FACC15] text-yellow-200 text-[10px] font-extrabold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Geri Al (Undo){systemUndoStack.length > 0 ? ` (${systemUndoStack.length})` : ''}</span>
-                </button>
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    data-testid="admin-system-undo-btn"
+                    disabled={systemUndoStack.length === 0}
+                    onClick={handleSystemUndo}
+                    className="!min-w-0 !min-h-7 pl-4 pr-2.5 py-1 rounded-lg bg-[#2A220B] border border-[#FACC15] text-yellow-200 text-[10px] font-extrabold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Geri Al (Undo){systemUndoStack.length > 0 ? ` (${systemUndoStack.length})` : ''}</span>
+                  </button>
+                  <AdminCornerHelp k="sys_undo_btn" className="top-0.5 left-0.5" />
+                </div>
               </div>
             </div>
 
@@ -4847,22 +4853,34 @@ export function AdminDashboardModal({
                     ? [{ id: 'super' as const, testId: 'admin-tab-super', label: `Super Admin · Adminlər (${config.subAdmins.length})`, border: '#F59E0B' }]
                     : []),
                 ] as Array<{ id: SystemSubTab; testId: string; label: string; border: string }>
-              ).map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  data-testid={st.testId}
-                  onClick={() => setSystemSubTab(st.id)}
-                  className="!min-w-0 px-2.5 py-1.5 rounded-lg text-[10.5px] font-extrabold border cursor-pointer"
-                  style={{
-                    backgroundColor: systemSubTab === st.id ? '#162033' : '#0E1729',
-                    borderColor: systemSubTab === st.id ? st.border : '#293A57',
-                    color: systemSubTab === st.id ? '#F8FAFC' : '#94A3B8',
-                  }}
-                >
-                  {st.label}
-                </button>
-              ))}
+              ).map((st) => {
+                const helpKeyMap: Record<SystemSubTab, AdminCornerHelpKey> = {
+                  sanctions: 'sys_tab_sanctions',
+                  cms: 'sys_tab_cms',
+                  letters: 'sys_tab_letters',
+                  office: 'sys_tab_office',
+                  audit: 'sys_tab_audit',
+                  super: 'sys_tab_super',
+                };
+                return (
+                  <div key={st.id} className="relative">
+                    <button
+                      type="button"
+                      data-testid={st.testId}
+                      onClick={() => setSystemSubTab(st.id)}
+                      className="!min-w-0 pl-4 pr-2.5 py-1.5 rounded-lg text-[10.5px] font-extrabold border cursor-pointer"
+                      style={{
+                        backgroundColor: systemSubTab === st.id ? '#162033' : '#0E1729',
+                        borderColor: systemSubTab === st.id ? st.border : '#293A57',
+                        color: systemSubTab === st.id ? '#F8FAFC' : '#94A3B8',
+                      }}
+                    >
+                      {st.label}
+                    </button>
+                    <AdminCornerHelp k={helpKeyMap[st.id]} className="top-0.5 left-0.5" />
+                  </div>
+                );
+              })}
             </div>
 
             {systemSubTab === 'sanctions' && (

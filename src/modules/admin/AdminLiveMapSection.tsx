@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
   Crosshair,
+  Layers,
   MapPin,
+  Maximize2,
   Minus,
   Moon,
   Plus,
@@ -13,9 +15,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import {
-  DEFAULT_CLOUD_API_BASE,
-} from '../../services/cloudSync.ts';
+import { DEFAULT_CLOUD_API_BASE } from '../../services/cloudSync.ts';
 import {
   pollLiveTelemetryFromServer,
   requestLocalClientGeoOnce,
@@ -27,8 +27,8 @@ import type {
   MarketStoreItem,
 } from '../../services/worklifeStore.ts';
 import type { PublicUserDirectoryEntry } from '../auth/AuthContext.tsx';
-import { useLeafletMap } from '../map/hooks/useLeafletMap.ts';
-import { AdminCornerHelp } from './adminCornerHelp.tsx';
+import { useLeafletMap, type MapTileProviderId } from '../map/hooks/useLeafletMap.ts';
+import { AdminCornerHelp, type AdminCornerHelpKey } from './adminCornerHelp.tsx';
 
 interface AdminLiveMapSectionProps {
   devices: ConnectedDeviceInfo[];
@@ -46,9 +46,16 @@ const CITY_PRESETS = [
   { id: 'baku', label: 'Bakı', lat: 40.4093, lng: 49.8671, zoom: 12 },
   { id: 'sumqayit', label: 'Sumqayıt', lat: 40.5897, lng: 49.6686, zoom: 13 },
   { id: 'ganja', label: 'Gəncə', lat: 40.6828, lng: 46.3606, zoom: 13 },
-  { id: 'shusha', label: 'Şuşa', lat: 39.7581, lng: 46.7506, zoom: 13.5 },
+  { id: 'shusha', label: 'Şuşa', lat: 39.7581, lng: 46.7506, zoom: 13 },
   { id: 'nakhchivan', label: 'Naxçıvan', lat: 39.2089, lng: 45.4122, zoom: 13 },
 ] as const;
+
+const PROVIDER_OPTIONS: Array<{ id: MapTileProviderId; label: string }> = [
+  { id: 'google-maps', label: 'Google' },
+  { id: 'osm-standard', label: 'OSM' },
+  { id: 'esri-streets', label: 'Esri' },
+  { id: 'offline', label: 'Oflayn' },
+];
 
 function escapeHtml(raw: string): string {
   return raw
@@ -86,6 +93,7 @@ export function AdminLiveMapSection({
   const [showCouriers, setShowCouriers] = useState(true);
   const [showMarkets, setShowMarkets] = useState(true);
   const [mapDaylight, setMapDaylight] = useState(false);
+  const [provider, setProvider] = useState<MapTileProviderId>('google-maps');
   const [gpsLoading, setGpsLoading] = useState(false);
   const lastFocusedKeyRef = useRef<string | null>(null);
 
@@ -94,7 +102,15 @@ export function AdminLiveMapSection({
     : null;
   const onlineUsersCount = users.filter((u) => onlineUidSet.has(u.uid)).length;
 
-  const { mapElRef, mapRef, layersRef, mapReadyVersion, zoomIn, zoomOut } = useLeafletMap({
+  const {
+    mapElRef,
+    mapRef,
+    layersRef,
+    mapReadyVersion,
+    currentZoom,
+    zoomIn,
+    zoomOut,
+  } = useLeafletMap({
     initialCenter: focusedDevice
       ? { lat: focusedDevice.lat, lng: focusedDevice.lng }
       : { lat: 40.4093, lng: 49.8671 },
@@ -103,6 +119,7 @@ export function AdminLiveMapSection({
     theme: mapDaylight ? 'light' : 'dark',
     persistenceKey: 'admin_live_devices_map',
     mountKey: 'admin_live_map',
+    preferredProvider: provider,
   });
 
   useEffect(() => {
@@ -143,7 +160,7 @@ export function AdminLiveMapSection({
     if (lastFocusedKeyRef.current === nextKey) return;
     lastFocusedKeyRef.current = nextKey;
     try {
-      mapRef.current.setView([focusedDevice.lat, focusedDevice.lng], 15, { animate: true });
+      mapRef.current.setView([focusedDevice.lat, focusedDevice.lng], 15, { animate: false });
     } catch {
       // Safe in jsdom
     }
@@ -160,6 +177,53 @@ export function AdminLiveMapSection({
         onShowToast('GPS icazəsi verilmədi — IP mövqeyi istifadə edilir');
       }
     });
+  };
+
+  const handleFitAllMarkers = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pts: Array<[number, number]> = [];
+    if (showDevices) {
+      for (const d of devices) {
+        if (Number.isFinite(d.lat) && Number.isFinite(d.lng)) pts.push([d.lat, d.lng]);
+      }
+    }
+    if (showJobs) {
+      for (const j of jobs) {
+        if (Number.isFinite(j.exactCoords.lat) && Number.isFinite(j.exactCoords.lng)) {
+          pts.push([j.exactCoords.lat, j.exactCoords.lng]);
+        }
+      }
+    }
+    if (showCouriers) {
+      for (const c of callouts) {
+        if (Number.isFinite(c.courierCoords.lat) && Number.isFinite(c.courierCoords.lng)) {
+          pts.push([c.courierCoords.lat, c.courierCoords.lng]);
+        }
+      }
+    }
+    if (showMarkets) {
+      for (const s of stores) {
+        if (s.coords && Number.isFinite(s.coords.lat) && Number.isFinite(s.coords.lng)) {
+          pts.push([s.coords.lat, s.coords.lng]);
+        }
+      }
+    }
+    try {
+      if (pts.length === 0) {
+        map.setView([40.4093, 49.8671], 12, { animate: false });
+        onShowToast('Xəritə mərkəzi: Bakı');
+      } else if (pts.length === 1) {
+        map.setView(pts[0], 14, { animate: false });
+        onShowToast('Tək obyektə fokuslandı');
+      } else {
+        const bounds = L.latLngBounds(pts);
+        map.fitBounds(bounds, { padding: [48, 48], maxZoom: 15, animate: false });
+        onShowToast(`Bütün görünən nöqtələr (${pts.length}) ekrana sığdırıldı`);
+      }
+    } catch {
+      // Safe in jsdom
+    }
   };
 
   const geoAccuracyBadge = (geoSource: ConnectedDeviceInfo['geoSource']) => {
@@ -291,7 +355,7 @@ export function AdminLiveMapSection({
 
   const jumpCity = (lat: number, lng: number, zoom: number, label: string) => {
     try {
-      mapRef.current?.setView([lat, lng], zoom, { animate: true });
+      mapRef.current?.setView([lat, lng], Math.round(zoom), { animate: false });
       onShowToast(`Xəritə mərkəzi: ${label}`);
     } catch {
       // Safe in jsdom
@@ -318,60 +382,113 @@ export function AdminLiveMapSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'dev', label: `Cihaz (${devices.length})`, active: showDevices, toggle: () => setShowDevices((v) => !v), icon: Smartphone },
-            { id: 'job', label: `Elan (${jobs.length})`, active: showJobs, toggle: () => setShowJobs((v) => !v), icon: Wrench },
-            { id: 'cur', label: `Kuryer (${callouts.length})`, active: showCouriers, toggle: () => setShowCouriers((v) => !v), icon: Truck },
-            { id: 'mkt', label: `Market (${stores.length})`, active: showMarkets, toggle: () => setShowMarkets((v) => !v), icon: Store },
-          ].map((btn) => {
+          {(
+            [
+              { id: 'dev', helpKey: 'map_filter_devices', label: `Cihaz (${devices.length})`, active: showDevices, toggle: () => setShowDevices((v) => !v), icon: Smartphone },
+              { id: 'job', helpKey: 'map_filter_jobs', label: `Elan (${jobs.length})`, active: showJobs, toggle: () => setShowJobs((v) => !v), icon: Wrench },
+              { id: 'cur', helpKey: 'map_filter_couriers', label: `Kuryer (${callouts.length})`, active: showCouriers, toggle: () => setShowCouriers((v) => !v), icon: Truck },
+              { id: 'mkt', helpKey: 'map_filter_markets', label: `Market (${stores.length})`, active: showMarkets, toggle: () => setShowMarkets((v) => !v), icon: Store },
+            ] as Array<{ id: string; helpKey: AdminCornerHelpKey; label: string; active: boolean; toggle: () => void; icon: typeof Smartphone }>
+          ).map((btn) => {
             const Icon = btn.icon;
             return (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={btn.toggle}
-                className={`!min-w-0 h-7 px-2 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
-                  btn.active
-                    ? 'bg-sky-600/30 border-sky-400/70 text-sky-100'
-                    : 'bg-[#08121E] border-slate-700 text-slate-400'
-                }`}
-              >
-                <Icon className="w-3 h-3" /> {btn.label}
-              </button>
+              <div key={btn.id} className="relative">
+                <button
+                  type="button"
+                  onClick={btn.toggle}
+                  className={`!min-w-0 h-7 pl-4 pr-2 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                    btn.active
+                      ? 'bg-sky-600/30 border-sky-400/70 text-sky-100'
+                      : 'bg-[#08121E] border-slate-700 text-slate-400'
+                  }`}
+                >
+                  <Icon className="w-3 h-3" /> {btn.label}
+                </button>
+                <AdminCornerHelp k={btn.helpKey} className="top-0.5 left-0.5" />
+              </div>
             );
           })}
-          <button
-            type="button"
-            data-testid="admin-map-refresh-gps-btn"
-            onClick={handleRequestPreciseGps}
-            className="!min-w-0 h-7 px-2 rounded-lg bg-emerald-600/30 border border-emerald-400/70 text-emerald-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Crosshair className="w-3 h-3" />
-            {gpsLoading ? 'Axtarılır...' : 'Dəqiq GPS Yenilə'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMapDaylight((v) => !v)}
-            className="!min-w-0 h-7 px-2 rounded-lg bg-[#08121E] border border-slate-700 text-amber-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-          >
-            {mapDaylight ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
-            {mapDaylight ? 'Gecə' : 'Gündüz'}
-          </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-map-refresh-gps-btn"
+              onClick={handleRequestPreciseGps}
+              className="!min-w-0 h-7 pl-4 pr-2 rounded-lg bg-emerald-600/30 border border-emerald-400/70 text-emerald-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Crosshair className="w-3 h-3" />
+              {gpsLoading ? 'Axtarılır...' : 'Dəqiq GPS Yenilə'}
+            </button>
+            <AdminCornerHelp k="map_gps_refresh" className="top-0.5 left-0.5" />
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-map-daylight-toggle"
+              onClick={() => setMapDaylight((v) => !v)}
+              className="!min-w-0 h-7 pl-4 pr-2 rounded-lg bg-[#08121E] border border-slate-700 text-amber-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              {mapDaylight ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
+              {mapDaylight ? 'Gecə' : 'Gündüz'}
+            </button>
+            <AdminCornerHelp k="map_daylight_toggle" className="top-0.5 left-0.5" />
+          </div>
         </div>
       </div>
 
-      {/* City Preset Jump Row */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {CITY_PRESETS.map((city) => (
-          <button
-            key={city.id}
-            type="button"
-            onClick={() => jumpCity(city.lat, city.lng, city.zoom, city.label)}
-            className="!min-w-0 h-6 px-2.5 rounded-full bg-[#111B2E] border border-slate-700 hover:border-emerald-400/60 text-slate-200 text-[9.5px] font-bold cursor-pointer"
-          >
-            {city.label}
-          </button>
-        ))}
+      {/* City Presets + Provider Switcher + Fit All Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative flex flex-wrap items-center gap-1.5 pl-4">
+          <AdminCornerHelp k="map_city_presets" className="top-1 left-0" />
+          {CITY_PRESETS.map((city) => (
+            <button
+              key={city.id}
+              type="button"
+              onClick={() => jumpCity(city.lat, city.lng, city.zoom, city.label)}
+              className="!min-w-0 h-6 px-2.5 rounded-full bg-[#111B2E] border border-slate-700 hover:border-emerald-400/60 text-slate-200 text-[9.5px] font-bold cursor-pointer"
+            >
+              {city.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative inline-flex items-center gap-1 pl-4 pr-1 py-0.5 rounded-lg bg-[#08121E] border border-slate-700">
+            <AdminCornerHelp k="map_provider_switch" className="top-1 left-0.5" />
+            <Layers className="w-3 h-3 text-sky-400 shrink-0" />
+            {PROVIDER_OPTIONS.map((pv) => (
+              <button
+                key={pv.id}
+                type="button"
+                data-testid={`admin-map-provider-${pv.id}`}
+                onClick={() => {
+                  setProvider(pv.id);
+                  onShowToast(`Xəritə mənbəyi: ${pv.label}`);
+                }}
+                className={`!min-w-0 h-5 px-2 rounded text-[9px] font-bold cursor-pointer ${
+                  provider === pv.id
+                    ? 'bg-sky-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {pv.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-map-fit-all-btn"
+              onClick={handleFitAllMarkers}
+              className="!min-w-0 h-6 pl-4 pr-2 rounded-lg bg-[#0E2A2F] border border-emerald-400/60 text-emerald-200 text-[9.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Maximize2 className="w-2.5 h-2.5" /> Hamısını Göstər
+            </button>
+            <AdminCornerHelp k="map_fit_all" className="top-0.5 left-0.5" />
+          </div>
+        </div>
       </div>
 
       {/* Focused Device Banner */}
@@ -398,7 +515,7 @@ export function AdminLiveMapSection({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => jumpCity(focusedDevice.lat, focusedDevice.lng, 14, focusedDevice.ip)}
+              onClick={() => jumpCity(focusedDevice.lat, focusedDevice.lng, 15, focusedDevice.ip)}
               className="!min-w-0 h-7 px-2.5 rounded-lg bg-emerald-600/35 border border-emerald-400 text-emerald-100 text-[10px] font-black cursor-pointer"
             >
               Mərkəzə Al
@@ -417,26 +534,51 @@ export function AdminLiveMapSection({
 
       {/* Main Split: Leaflet Map + Connected Devices List */}
       <div className="grid grid-cols-1 xl:grid-cols-[1.9fr_1fr] gap-2.5 items-stretch">
-        <div className="relative rounded-xl overflow-hidden border border-[#1C304A] min-h-[420px] lg:min-h-[490px] bg-[#07101C]">
+        <div
+          className={`relative rounded-xl overflow-hidden border border-[#1C304A] h-[460px] lg:h-[540px] bg-[#07101C] ${
+            mapDaylight ? 'wl-map-daylight' : 'wl-map-obsidian'
+          }`}
+        >
           <div
             ref={mapElRef}
             data-testid="admin-leaflet-map-container"
-            className="w-full h-full min-h-[420px] lg:min-h-[490px]"
+            className="w-full h-full"
           />
-          <div className="absolute right-2.5 bottom-3 z-[450] flex flex-col gap-1">
+
+          {/* Live Zoom Badge */}
+          <div
+            data-map-control="true"
+            data-testid="admin-map-zoom-badge"
+            className="absolute left-2.5 bottom-3 z-[450] px-2 py-1 rounded-lg bg-[#0B1520]/90 border border-slate-600 text-white font-mono text-[10px] font-bold pointer-events-none"
+          >
+            Zoom: {currentZoom}x
+          </div>
+
+          {/* Floating Zoom Controls (isolated from map drag via data-map-control="true") */}
+          <div
+            data-map-control="true"
+            className="absolute right-2.5 bottom-3 z-[450] flex flex-col gap-1"
+          >
+            <div className="relative">
+              <AdminCornerHelp k="map_zoom_controls" className="-top-3 -left-3" />
+              <button
+                type="button"
+                data-map-control="true"
+                data-testid="admin-map-zoom-in-btn"
+                onClick={zoomIn}
+                aria-label="Yaxınlaşdır"
+                className="!min-w-0 w-8 h-8 rounded-lg bg-[#0B1520]/95 border border-slate-600 text-white flex items-center justify-center cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
             <button
               type="button"
-              onClick={zoomIn}
-              aria-label="Yaxınlaşdır"
-              className="!min-w-0 w-8 h-8 rounded-lg bg-[#0B1520]/90 border border-slate-600 text-white flex items-center justify-center cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
+              data-map-control="true"
+              data-testid="admin-map-zoom-out-btn"
               onClick={zoomOut}
               aria-label="Uzaqlaşdır"
-              className="!min-w-0 w-8 h-8 rounded-lg bg-[#0B1520]/90 border border-slate-600 text-white flex items-center justify-center cursor-pointer"
+              className="!min-w-0 w-8 h-8 rounded-lg bg-[#0B1520]/95 border border-slate-600 text-white flex items-center justify-center cursor-pointer"
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -446,8 +588,9 @@ export function AdminLiveMapSection({
         {/* Connected Devices & IP Panel */}
         <div
           data-testid="admin-map-devices-list"
-          className="rounded-xl bg-[#07101C] border border-[#1C304A] p-2.5 flex flex-col gap-2 max-h-[490px] overflow-y-auto wl-desktop-scroll"
+          className="relative rounded-xl bg-[#07101C] border border-[#1C304A] p-2.5 pl-5 flex flex-col gap-2 max-h-[540px] overflow-y-auto wl-desktop-scroll"
         >
+          <AdminCornerHelp k="map_devices_panel" className="top-1.5 left-1.5" />
           <p className="text-[10.5px] font-black uppercase tracking-wide text-sky-300 inline-flex items-center gap-1.5">
             <Smartphone className="w-3.5 h-3.5" />
             Qoşulu Cihazlar &amp; IP ({devices.length})

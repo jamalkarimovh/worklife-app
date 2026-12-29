@@ -65,6 +65,7 @@ import {
 } from '../../shared/utils/pdfExport.ts';
 import type { PublicUserDirectoryEntry } from '../auth/AuthContext.tsx';
 import { AdminDutiesAndProfessionsPanel } from './AdminDutiesAndProfessionsPanel.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 
 export type MenuCategoryId = 'security' | 'duties' | 'disputes' | 'reports' | 'shortcuts';
 
@@ -535,9 +536,10 @@ export function AdminMenuToolsView({
       >
         <div
           data-testid="admin-menu-inner-view"
-          className="rounded-2xl bg-[#111B2E] border-2 p-2.5 space-y-2.5 min-w-0"
+          className="relative rounded-2xl bg-[#111B2E] border-2 p-2.5 pl-5 space-y-2.5 min-w-0"
           style={{ borderColor: activeInnerMeta.borderHex }}
         >
+          <AdminCornerHelp k="menu_tools_header" className="top-1.5 left-1.5" />
           {/* Inner Header: Back to Menyu + Current Tool Title */}
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#293A57]">
             <button
@@ -1054,8 +1056,9 @@ export function AdminMenuToolsView({
       {/* BLOCK 2: SMARTPHONE SCREEN STYLE APP-GRID (3-4 COLUMNS LEFT-TO-RIGHT) */}
       <div
         data-testid="admin-menu-side-nav"
-        className="rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2.5 space-y-2"
+        className="relative rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2.5 pl-5 space-y-2"
       >
+        <AdminCornerHelp k="menu_tools_header" className="top-1.5 left-1.5" />
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-black uppercase tracking-wider text-sky-300">
             İdarəetmə Menyusu · Bölmələr &amp; Alətlər

@@ -22,6 +22,7 @@ import type { AuditLogEntry } from '../../core/auditLedger.ts';
 import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import { ADMIN_PERMISSION_GUIDES } from './adminPermissionGuides.ts';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 import { formatSanctionKindAz } from './adminLabels.ts';
 import {
   addOperatorInternalNote,
@@ -184,7 +185,8 @@ export function SuperAdminCreateAdminView({
 
   return (
     <div data-testid="superadmin-create-admin-view" className="space-y-3">
-      <div className="p-3.5 rounded-2xl wl-cockpit-card border-amber-500/45 space-y-2.5">
+      <div className="relative p-3.5 pl-5 rounded-2xl wl-cockpit-card border-amber-500/45 space-y-2.5">
+        <AdminCornerHelp k="super_create_admin" className="top-1.5 left-1.5" />
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <UserPlus className="w-4 h-4 text-amber-400 shrink-0" />
@@ -407,7 +409,8 @@ export function SuperAdminManageAdminsView({
   return (
     <div data-testid="superadmin-manage-admins-view" className="space-y-3">
       {/* Quick create banner + link to full granular creator */}
-      <div className="p-3 rounded-2xl wl-cockpit-card border-amber-500/45 space-y-2">
+      <div className="relative p-3 pl-5 rounded-2xl wl-cockpit-card border-amber-500/45 space-y-2">
+        <AdminCornerHelp k="super_admins_list" className="top-1.5 left-1.5" />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
             <Users className="w-4 h-4" />
@@ -750,7 +753,8 @@ export function SuperAdminOperatorsView({
   return (
     <div data-testid="superadmin-operators-view" className="space-y-3">
       {/* Create Operator */}
-      <div className="p-3 rounded-2xl wl-cockpit-card border-cyan-500/35 space-y-2">
+      <div className="relative p-3 pl-5 rounded-2xl wl-cockpit-card border-cyan-500/35 space-y-2">
+        <AdminCornerHelp k="super_operators_center" className="top-1.5 left-1.5" />
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-extrabold text-cyan-300 flex items-center gap-1.5">
             <Headphones className="w-4 h-4" />

@@ -204,8 +204,9 @@ export function StaffExchangeHubPanel({
       {/* Composer */}
       <div
         data-testid="staff-exchange-composer"
-        className="rounded-xl bg-[#111B2E] border border-[#293A57] p-3 space-y-2.5"
+        className="relative rounded-xl bg-[#111B2E] border border-[#293A57] p-3 pl-5 space-y-2.5"
       >
+        <AdminCornerHelp k="exchange_composer" className="top-1.5 left-1.5" />
         <p className="text-[10.5px] font-black text-sky-300 uppercase tracking-wide">
           Yeni Müraciət / Sənəd / İş Yönləndirmə Göndər
         </p>

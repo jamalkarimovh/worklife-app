@@ -2,15 +2,18 @@ import { useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Download,
   Edit3,
   Eye,
   EyeOff,
   Infinity as InfinityIcon,
   Layers,
+  LayoutGrid,
   Lock,
   Plus,
   RotateCcw,
   Search,
+  ShieldAlert,
   Sliders,
   Trash2,
 } from 'lucide-react';
@@ -29,6 +32,13 @@ import {
   type AdminFeatureControls,
   type AdminSystemConfig,
 } from '../../services/worklifeStore.ts';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
+import {
+  deleteBlueprintElement,
+  loadCustomBlueprints,
+  saveCustomBlueprints,
+  type CustomBlueprintElement,
+} from './customBlueprintStore.ts';
 
 interface AdminUnlimitedControlCenterProps {
   accountUid: string;
@@ -41,7 +51,7 @@ interface AdminUnlimitedControlCenterProps {
   onShowToast: (msg: string) => void;
 }
 
-type ControlCenterTab = 'texts' | 'blocks' | 'controls';
+type ControlCenterTab = 'texts' | 'blocks' | 'controls' | 'backup';
 
 const ROLE_LABELS: Record<AdminCustomBlock['targetRole'], string> = {
   all: 'Bütün Bölmələr',
@@ -131,6 +141,9 @@ export function AdminUnlimitedControlCenter({
     String(config.featureControls?.commissionPercent ?? 5)
   );
 
+  // Blueprint Constructor Overview (Backup & Monitoring tab)
+  const [blueprints, setBlueprints] = useState<CustomBlueprintElement[]>(() => loadCustomBlueprints());
+
   const searchLower = (textSearch || externalSearchQuery).trim().toLowerCase();
   const filteredDictionary = ALL_DICTIONARY_ENTRIES.filter(([key, val]) => {
     const liveVal = config.textOverrides[key] ?? val;
@@ -196,6 +209,70 @@ export function AdminUnlimitedControlCenter({
     onShowToast(editingBlockId ? 'Dinamik blok yeniləndi' : 'Yeni dinamik blok əlavə edildi');
   };
 
+  const handleExportConfigJson = () => {
+    const payload = {
+      exportedAtIso: new Date().toISOString(),
+      textOverrides: config.textOverrides,
+      customBlocks: config.customBlocks || [],
+      featureControls: config.featureControls,
+      systemSettings: config.systemSettings,
+      customBlueprints: blueprints,
+    };
+    try {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `worklife-admin-config-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      onShowToast('Konfiqurasiya JSON ehtiyat nüsxəsi endirildi');
+    } catch {
+      onShowToast('JSON ixracı bu mühitdə dəstəklənmir');
+    }
+  };
+
+  const isEmergencyLocked = Boolean(
+    config.featureControls &&
+      !config.featureControls.registrationOpen &&
+      !config.featureControls.jobPublishingOpen
+  );
+
+  const handleToggleEmergencyLock = () => {
+    if (!canManageGovernance) {
+      onShowToast('Fövqəladə texniki fasilə üçün səlahiyyət bağlıdır.');
+      return;
+    }
+    const nextLock = !isEmergencyLocked;
+    onBeforeConfigChange?.(
+      nextLock ? 'Fövqəladə texniki fasilə açıldı' : 'Fövqəladə texniki fasilə bağlandı',
+      config
+    );
+    updateAdminFeatureControls({
+      controls: {
+        registrationOpen: !nextLock,
+        jobPublishingOpen: !nextLock,
+      },
+      actorUid: accountUid,
+    });
+    const nextBanner = nextLock
+      ? 'Texniki baxım gedir — yeni qeydiyyat və elan paylaşımı müvəqqəti dayandırılıb.'
+      : '';
+    setBannerDraft(nextBanner);
+    const next = updateAdminSystemSettings({
+      settings: { maintenanceBanner: nextBanner },
+      actorUid: accountUid,
+    });
+    onConfigUpdated(next);
+    onShowToast(
+      nextLock
+        ? 'Fövqəladə texniki fasilə aktivləşdirildi'
+        : 'Platforma normal iş rejiminə qaytarıldı'
+    );
+  };
+
   const sortedBlocks = [...(config.customBlocks || [])]
     .filter((blk) => {
       if (!searchLower) return true;
@@ -209,7 +286,9 @@ export function AdminUnlimitedControlCenter({
 
   return (
     <div data-testid="admin-unlimited-control-center" className="space-y-3">
-      <div className="p-3 rounded-xl bg-gradient-to-r from-[#0F172A] to-[#131F36] border border-amber-500/40 space-y-2">
+      {/* Header + 4 Tab Switcher */}
+      <div className="relative p-3 pl-5 rounded-xl bg-gradient-to-r from-[#0F172A] to-[#131F36] border border-amber-500/40 space-y-2">
+        <AdminCornerHelp k="unlimited_header" className="top-1.5 left-1.5" />
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-black text-amber-300 inline-flex items-center gap-1.5">
@@ -217,7 +296,7 @@ export function AdminUnlimitedControlCenter({
               <span>Limitsiz Dinamik İdarəetmə Mərkəzi</span>
             </p>
             <p className="text-[10px] text-slate-400">
-              Proqramdakı istənilən yazını, dinamik bölmələri, rolları və sistem qaydalarını sərbəst idarə et
+              Proqramdakı istənilən yazını, dinamik bölmələri, sistem qaydalarını və ehtiyat nüsxələri sərbəst idarə et
             </p>
           </div>
           <span className="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-300 text-[9.5px] font-extrabold shrink-0">
@@ -225,56 +304,86 @@ export function AdminUnlimitedControlCenter({
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            data-testid="admin-unlimited-tab-texts"
-            onClick={() => setActiveTab('texts')}
-            className={`!min-w-0 !min-h-9 px-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'texts'
-                ? 'bg-amber-500 text-slate-950 border-amber-400'
-                : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
-            }`}
-          >
-            <Edit3 className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Mətnlər ({ALL_DICTIONARY_ENTRIES.length})</span>
-          </button>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-unlimited-tab-texts"
+              onClick={() => setActiveTab('texts')}
+              className={`w-full !min-w-0 !min-h-9 pl-4 pr-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'texts'
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
+              }`}
+            >
+              <Edit3 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Mətnlər ({ALL_DICTIONARY_ENTRIES.length})</span>
+            </button>
+            <AdminCornerHelp k="unlimited_tab_texts" className="top-0.5 left-0.5" />
+          </div>
 
-          <button
-            type="button"
-            data-testid="admin-unlimited-tab-blocks"
-            onClick={() => setActiveTab('blocks')}
-            className={`!min-w-0 !min-h-9 px-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'blocks'
-                ? 'bg-sky-500 text-slate-950 border-sky-400'
-                : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Bloklar ({sortedBlocks.length})</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-unlimited-tab-blocks"
+              onClick={() => setActiveTab('blocks')}
+              className={`w-full !min-w-0 !min-h-9 pl-4 pr-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'blocks'
+                  ? 'bg-sky-500 text-slate-950 border-sky-400'
+                  : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Bloklar ({sortedBlocks.length})</span>
+            </button>
+            <AdminCornerHelp k="unlimited_tab_blocks" className="top-0.5 left-0.5" />
+          </div>
 
-          <button
-            type="button"
-            data-testid="admin-unlimited-tab-controls"
-            onClick={() => setActiveTab('controls')}
-            className={`!min-w-0 !min-h-9 px-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
-              activeTab === 'controls'
-                ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Sistem Qaydaları</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-unlimited-tab-controls"
+              onClick={() => setActiveTab('controls')}
+              className={`w-full !min-w-0 !min-h-9 pl-4 pr-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'controls'
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                  : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Sistem Qaydaları</span>
+            </button>
+            <AdminCornerHelp k="unlimited_tab_controls" className="top-0.5 left-0.5" />
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="admin-unlimited-tab-backup"
+              onClick={() => {
+                setBlueprints(loadCustomBlueprints());
+                setActiveTab('backup');
+              }}
+              className={`w-full !min-w-0 !min-h-9 pl-4 pr-2 rounded-lg text-[10.5px] font-extrabold border inline-flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'backup'
+                  ? 'bg-purple-500 text-white border-purple-400'
+                  : 'bg-slate-900/70 text-slate-300 border-sky-500/20'
+              }`}
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">İxrac &amp; Ehtiyat</span>
+            </button>
+            <AdminCornerHelp k="unlimited_tab_backup" className="top-0.5 left-0.5" />
+          </div>
         </div>
       </div>
 
       {/* LIVE SYSTEM & APP PREVIEW PANEL */}
       <div
         data-testid="admin-system-live-preview"
-        className="p-2.5 rounded-2xl bg-[#111B2E] border-2 border-[#06B6D4] space-y-1.5"
+        className="relative p-2.5 pl-5 rounded-2xl bg-[#111B2E] border-2 border-[#06B6D4] space-y-1.5"
       >
+        <AdminCornerHelp k="unlimited_live_preview" className="top-1.5 left-1.5" />
         <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300 inline-flex items-center gap-1.5">
             <Eye className="w-3.5 h-3.5" /> Canlı Önizləmə (İstifadəçi Tətbiqi Görünüşü)
@@ -326,7 +435,8 @@ export function AdminUnlimitedControlCenter({
             </p>
           ) : (
             <>
-              <div className="p-3 rounded-xl wl-cockpit-card space-y-2">
+              <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
+                <AdminCornerHelp k="unlimited_cms_editor" className="top-1.5 left-1.5" />
                 <p className="text-xs font-extrabold text-white">
                   Mətn və Düymə Adı Redaktoru (Canlı Dəyişiklik)
                 </p>
@@ -347,28 +457,34 @@ export function AdminUnlimitedControlCenter({
                   className="w-full p-2.5 rounded-lg border border-sky-500/25 bg-[#0A1323] text-slate-100 text-xs"
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="admin-cms-save-btn"
-                    onClick={handleSaveTextOverride}
-                    className="!min-w-0 min-h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer"
-                  >
-                    Mətni yadda saxla
-                  </button>
-                  {Object.keys(config.textOverrides).length > 0 && (
+                  <div className="relative">
                     <button
                       type="button"
-                      data-testid="admin-cms-reset-all-btn"
-                      onClick={() => {
-                        onBeforeConfigChange?.('Bütün xüsusi mətnləri sıfırla', config);
-                        onConfigUpdated(resetAllAdminTextOverrides(accountUid));
-                        onShowToast('Bütün xüsusi mətnlər ilkin hala qaytarıldı');
-                      }}
-                      className="!min-w-0 min-h-9 px-3 rounded-lg bg-rose-950 border border-rose-800 text-rose-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      data-testid="admin-cms-save-btn"
+                      onClick={handleSaveTextOverride}
+                      className="!min-w-0 min-h-9 pl-4 pr-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Hamısını sıfırla ({Object.keys(config.textOverrides).length})</span>
+                      Mətni yadda saxla
                     </button>
+                    <AdminCornerHelp k="unlimited_cms_save" className="top-0.5 left-0.5" />
+                  </div>
+                  {Object.keys(config.textOverrides).length > 0 && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        data-testid="admin-cms-reset-all-btn"
+                        onClick={() => {
+                          onBeforeConfigChange?.('Bütün xüsusi mətnləri sıfırla', config);
+                          onConfigUpdated(resetAllAdminTextOverrides(accountUid));
+                          onShowToast('Bütün xüsusi mətnlər ilkin hala qaytarıldı');
+                        }}
+                        className="!min-w-0 min-h-9 pl-4 pr-3 rounded-lg bg-rose-950 border border-rose-800 text-rose-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Hamısını sıfırla ({Object.keys(config.textOverrides).length})</span>
+                      </button>
+                      <AdminCornerHelp k="unlimited_cms_reset" className="top-0.5 left-0.5" />
+                    </div>
                   )}
                 </div>
 
@@ -403,7 +519,8 @@ export function AdminUnlimitedControlCenter({
               </div>
 
               {/* Searchable Full App Dictionary Browser */}
-              <div className="p-3 rounded-xl wl-cockpit-card space-y-2">
+              <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
+                <AdminCornerHelp k="unlimited_cms_catalog" className="top-1.5 left-1.5" />
                 <p className="text-xs font-extrabold text-sky-300">
                   Bütün Proqram Yazıları Kataloqu ({ALL_DICTIONARY_ENTRIES.length} element)
                 </p>
@@ -465,7 +582,8 @@ export function AdminUnlimitedControlCenter({
               Dinamik blok yaratma icazəsi Super Admin tərəfindən bağlanıb.
             </p>
           ) : (
-            <div className="p-3 rounded-xl wl-cockpit-card space-y-2">
+            <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
+              <AdminCornerHelp k="unlimited_block_creator" className="top-1.5 left-1.5" />
               <p className="text-xs font-extrabold text-white inline-flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-sky-400" />
                 <span>
@@ -552,9 +670,13 @@ export function AdminUnlimitedControlCenter({
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
+            <AdminCornerHelp k="unlimited_block_list" className="top-1.5 left-1.5" />
+            <p className="text-xs font-extrabold text-amber-300">
+              Aktiv Dinamik Bloklar ({sortedBlocks.length})
+            </p>
             {sortedBlocks.length === 0 ? (
-              <p className="text-xs text-slate-400 p-3 rounded-xl wl-cockpit-card">
+              <p className="text-xs text-slate-400">
                 Hələ dinamik blok əlavə edilməyib. Yuxarıdakı formdan istənilən sayda bölmə və kart yarada bilərsiniz.
               </p>
             ) : (
@@ -562,7 +684,7 @@ export function AdminUnlimitedControlCenter({
                 <div
                   key={blk.id}
                   data-testid={`admin-custom-block-${blk.id}`}
-                  className="p-2.5 rounded-xl wl-cockpit-card flex items-start justify-between gap-2"
+                  className="p-2.5 rounded-xl wl-cockpit-subcard flex items-start justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-white truncate">
@@ -575,6 +697,23 @@ export function AdminUnlimitedControlCenter({
                     </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={`admin-block-edit-${blk.id}`}
+                      aria-label="Redaktə et"
+                      onClick={() => {
+                        setEditingBlockId(blk.id);
+                        setBlockTitle(blk.title);
+                        setBlockDesc(blk.description || '');
+                        setBlockRole(blk.targetRole);
+                        setBlockPlacement(blk.placement);
+                        setBlockAccent(blk.accent);
+                        onShowToast(`"${blk.title}" redaktə formasına yükləndi`);
+                      }}
+                      className="!min-w-0 p-1.5 rounded bg-sky-950 border border-sky-500/50 text-sky-200 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       aria-label="Yuxarı"
@@ -647,7 +786,8 @@ export function AdminUnlimitedControlCenter({
       {/* TAB 3: GLOBAL SYSTEM & FEATURE GOVERNANCE */}
       {activeTab === 'controls' && (
         <div className="space-y-3">
-          <div className="p-3 rounded-xl wl-cockpit-card space-y-2">
+          <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
+            <AdminCornerHelp k="unlimited_feature_switches" className="top-1.5 left-1.5" />
             <p className="text-xs font-extrabold text-white">
               Qlobal Modul və Funksiya Açarları (Real Vaxt)
             </p>
@@ -689,7 +829,8 @@ export function AdminUnlimitedControlCenter({
             </div>
           </div>
 
-          <div className="p-3 rounded-xl wl-cockpit-card space-y-2">
+          <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
+            <AdminCornerHelp k="unlimited_global_limits" className="top-1.5 left-1.5" />
             <p className="text-xs font-extrabold text-white">
               Limitlər, Komissiya və Ümumi Bildiriş Zolağı
             </p>
@@ -750,6 +891,100 @@ export function AdminUnlimitedControlCenter({
             >
               Qlobal Qaydaları Tətbiq Et
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: EXPORT, BACKUP, EMERGENCY LOCK & PULT BLUEPRINTS */}
+      {activeTab === 'backup' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2 border border-sky-500/40">
+              <AdminCornerHelp k="unlimited_backup_export" className="top-1.5 left-1.5" />
+              <p className="text-xs font-extrabold text-sky-300 inline-flex items-center gap-1.5">
+                <Download className="w-4 h-4" /> Konfiqurasiya JSON İxracı
+              </p>
+              <p className="text-[10.5px] text-slate-400">
+                Bütün mətn dəyişiklikləri ({Object.keys(config.textOverrides).length}), dinamik bloklar ({(config.customBlocks || []).length}), modul açarları və Pult elementlərini ({blueprints.length}) JSON faylı kimi endirin.
+              </p>
+              <button
+                type="button"
+                data-testid="admin-unlimited-export-json-btn"
+                onClick={handleExportConfigJson}
+                className="!min-w-0 min-h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> JSON İxrac Et
+              </button>
+            </div>
+
+            <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2 border border-rose-500/50">
+              <AdminCornerHelp k="unlimited_emergency_lock" className="top-1.5 left-1.5" />
+              <p className="text-xs font-extrabold text-rose-300 inline-flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4" /> Fövqəladə Texniki Fasilə (1-Klik)
+              </p>
+              <p className="text-[10.5px] text-slate-400">
+                {isEmergencyLocked
+                  ? 'Texniki fasilə hazırda AKTİVDİR — qeydiyyat və elan paylaşımı müvəqqəti bağlıdır.'
+                  : 'Təcili təhlükəsizlik və ya server yeniləməsi zamanı 1 kliklə qeydiyyatı və elan paylaşımını dayandırın.'}
+              </p>
+              <button
+                type="button"
+                data-testid="admin-unlimited-emergency-btn"
+                onClick={handleToggleEmergencyLock}
+                className={`!min-w-0 min-h-8 px-3 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
+                  isEmergencyLocked
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-rose-600 hover:bg-rose-500 text-white'
+                }`}
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                {isEmergencyLocked ? 'Normal Rejimə Qaytar' : 'Fövqəladə Fasiləni Aç'}
+              </button>
+            </div>
+          </div>
+
+          <div className="relative p-3 pl-5 rounded-xl wl-cockpit-card space-y-2">
+            <AdminCornerHelp k="unlimited_blueprints_list" className="top-1.5 left-1.5" />
+            <p className="text-xs font-extrabold text-amber-300 inline-flex items-center gap-1.5">
+              <LayoutGrid className="w-4 h-4" /> Pult Konstruktor Elementləri ({blueprints.length})
+            </p>
+            {blueprints.length === 0 ? (
+              <p className="text-[11px] text-slate-400">
+                Hazırda Pultdan yaradılmış xüsusi düymə və ya bölmə yoxdur.
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {blueprints.map((bp) => (
+                  <div
+                    key={bp.id}
+                    className="p-2 rounded-lg wl-cockpit-subcard flex items-center justify-between gap-2 text-[10.5px]"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">
+                        <span className="font-mono text-amber-300 mr-1">{bp.code}</span>
+                        {bp.label}
+                      </p>
+                      <p className="text-[9.5px] text-slate-400 truncate">
+                        Ekran: {bp.contextLabel} ({bp.contextKey}) · {bp.width}×{bp.height}px
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Sil"
+                      onClick={() => {
+                        const next = deleteBlueprintElement(blueprints, bp.id);
+                        setBlueprints(next);
+                        saveCustomBlueprints(next, accountUid, `Pult elementi silindi: ${bp.code}`);
+                        onShowToast(`${bp.code} silindi`);
+                      }}
+                      className="!min-w-0 p-1.5 rounded bg-rose-950 text-rose-300 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -56,6 +56,8 @@ export function rotateScreenDragToMapPan(
   return [negDx * cos - negDy * sin, negDx * sin + negDy * cos];
 }
 
+export type MapTileProviderId = 'google-maps' | 'osm-standard' | 'esri-streets' | 'offline';
+
 export function useLeafletMap(params: {
   initialCenter: Coordinates;
   pickingBoltLocation: boolean;
@@ -65,6 +67,7 @@ export function useLeafletMap(params: {
   theme?: MapColorTheme;
   persistenceKey?: string;
   mountKey?: string;
+  preferredProvider?: MapTileProviderId;
 }) {
   const {
     initialCenter,
@@ -75,6 +78,7 @@ export function useLeafletMap(params: {
     theme = 'light',
     persistenceKey,
     mountKey = 'default',
+    preferredProvider = 'google-maps',
   } = params;
 
   const viewportElRef = useRef<HTMLDivElement | null>(null);
@@ -88,6 +92,7 @@ export function useLeafletMap(params: {
   const onManualPanRef = useRef(onUserManualPan);
   const persistKeyRef = useRef(persistenceKey);
   const [mapReadyVersion, setMapReadyVersion] = useState(0);
+  const [currentZoom, setCurrentZoom] = useState(13);
 
   useEffect(() => {
     pickingRef.current = pickingBoltLocation;
@@ -110,17 +115,17 @@ export function useLeafletMap(params: {
     // via our rotation-aware native touch/mouse controller below so 1-finger panning NEVER zooms.
     const map = L.map(container, {
       center: savedCam ? [savedCam.lat, savedCam.lng] : [initialCenter.lat, initialCenter.lng],
-      zoom: savedCam ? Math.min(19, Math.max(10, savedCam.zoom)) : 13.5,
+      zoom: savedCam ? Math.min(19, Math.max(6, Math.round(savedCam.zoom))) : 13,
       minZoom: 4,
       maxZoom: 19,
-      zoomSnap: 0.5,
+      zoomSnap: 1,
       zoomDelta: 1,
       zoomControl: false,
       attributionControl: false,
       preferCanvas: true,
       fadeAnimation: false,
-      zoomAnimation: true,
-      markerZoomAnimation: true,
+      zoomAnimation: false,
+      markerZoomAnimation: false,
       dragging: false,
       touchZoom: false,
       doubleClickZoom: false,
@@ -156,7 +161,7 @@ export function useLeafletMap(params: {
       tileLayer.on('tileerror', () => {
         if (disposed || switched) return;
         errorCount += 1;
-        if (errorCount >= 3 && providerIdx + 1 < ONLINE_TILE_PROVIDERS.length) {
+        if (errorCount >= 2 && providerIdx + 1 < ONLINE_TILE_PROVIDERS.length) {
           switched = true;
           if (onlineTileRef.current === tileLayer) {
             tileLayer.remove();
@@ -204,6 +209,11 @@ export function useLeafletMap(params: {
     });
 
     map.on('zoomend', () => {
+      try {
+        setCurrentZoom(Math.round(map.getZoom()));
+      } catch {
+        // Safe in jsdom
+      }
       if (isUserDragging) return;
       saveCamera();
     });
@@ -495,17 +505,17 @@ export function useLeafletMap(params: {
       e.preventDefault();
       e.stopPropagation();
       const now = Date.now();
-      if (now - lastWheelZoomTs < 95) return;
+      if (now - lastWheelZoomTs < 85) return;
       lastWheelZoomTs = now;
       map.stop();
-      const currentZoom = map.getZoom();
-      const baseZoom = Math.round(currentZoom);
+      const cur = map.getZoom();
       const nextZoom =
         e.deltaY < 0
-          ? Math.min(19, baseZoom + 1)
-          : Math.max(4, baseZoom - 1);
-      if (nextZoom !== currentZoom) {
+          ? Math.min(19, Math.floor(cur) + 1)
+          : Math.max(4, Math.ceil(cur) - 1);
+      if (nextZoom !== cur) {
         map.setZoom(nextZoom, { animate: false });
+        setCurrentZoom(nextZoom);
       }
     };
 
@@ -605,6 +615,64 @@ export function useLeafletMap(params: {
     fallbackTileRef.current = createBakuCanvasTileLayer(theme).addTo(map);
   }, [theme]);
 
+  // Switch online tile provider dynamically (Google / OSM / Esri / Offline vector canvas)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (onlineTileRef.current) {
+      onlineTileRef.current.remove();
+      onlineTileRef.current = null;
+    }
+    if (preferredProvider === 'offline') {
+      try {
+        map.invalidateSize({ animate: false, pan: false });
+      } catch {
+        // Safe in jsdom
+      }
+      return;
+    }
+    const provider =
+      ONLINE_TILE_PROVIDERS.find((p) => p.id === preferredProvider) ?? ONLINE_TILE_PROVIDERS[0];
+    const startIdx = ONLINE_TILE_PROVIDERS.findIndex((p) => p.id === provider.id);
+    let disposed = false;
+
+    const attachByIdx = (idx: number) => {
+      if (disposed || idx < 0 || idx >= ONLINE_TILE_PROVIDERS.length) return;
+      const pv = ONLINE_TILE_PROVIDERS[idx];
+      let errs = 0;
+      let switched = false;
+      const tl = L.tileLayer(pv.url, {
+        maxZoom: pv.maxZoom,
+        maxNativeZoom: pv.maxNativeZoom,
+        zIndex: 2,
+        className: 'wl-real-tile-layer',
+        keepBuffer: 2,
+        updateWhenZooming: false,
+        updateWhenIdle: true,
+      });
+      tl.on('tileload', () => {
+        errs = 0;
+      });
+      tl.on('tileerror', () => {
+        if (disposed || switched) return;
+        errs += 1;
+        if (errs >= 2 && idx + 1 < ONLINE_TILE_PROVIDERS.length) {
+          switched = true;
+          if (onlineTileRef.current === tl) {
+            tl.remove();
+            onlineTileRef.current = null;
+          }
+          attachByIdx(idx + 1);
+        }
+      });
+      onlineTileRef.current = tl.addTo(map);
+    };
+    attachByIdx(startIdx >= 0 ? startIdx : 0);
+    return () => {
+      disposed = true;
+    };
+  }, [preferredProvider, mapReadyVersion]);
+
   const flyTo = useCallback((coords: Coordinates, zoom: number) => {
     mapRef.current?.flyTo([coords.lat, coords.lng], zoom, { duration: 0.45 });
   }, []);
@@ -637,13 +705,17 @@ export function useLeafletMap(params: {
     const map = mapRef.current;
     if (!map) return;
     map.stop();
-    map.zoomIn(1, { animate: true });
+    const next = Math.min(19, Math.floor(map.getZoom()) + 1);
+    map.setZoom(next, { animate: false });
+    setCurrentZoom(next);
   }, []);
   const zoomOut = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
     map.stop();
-    map.zoomOut(1, { animate: true });
+    const next = Math.max(4, Math.ceil(map.getZoom()) - 1);
+    map.setZoom(next, { animate: false });
+    setCurrentZoom(next);
   }, []);
 
   return {
@@ -652,6 +724,7 @@ export function useLeafletMap(params: {
     mapRef,
     layersRef,
     mapReadyVersion,
+    currentZoom,
     flyTo,
     centerOnUserWithOffset,
     zoomIn,

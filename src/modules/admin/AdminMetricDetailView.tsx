@@ -21,6 +21,7 @@ import type { AuditLogEntry } from '../../core/auditLedger.ts';
 import { formatTransferRate, type LiveTelemetrySnapshot } from '../../services/liveTelemetry.ts';
 import type { MissingReceiptDiagnostic, SystemErrorLogEntry } from '../../services/worklifeStore.ts';
 import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 import {
   BigMatteSpeedometerSvg,
   LOAD_ZONES,
@@ -501,7 +502,8 @@ export function AdminMetricDetailView(props: AdminMetricDetailViewProps) {
   return (
     <div data-testid="admin-metric-detail-view" className="space-y-2.5">
       {/* Top Bar: Geri (Left) · Metric Title · Yenilə (Right) */}
-      <div className="rounded-xl bg-[#111B2E] border-2 border-[#293A57] p-2 flex items-center justify-between gap-2">
+      <div className="relative rounded-xl bg-[#111B2E] border-2 border-[#293A57] p-2 pl-5 flex items-center justify-between gap-2">
+        <AdminCornerHelp k="metric_detail_header" className="top-1.5 left-1.5" />
         <button
           type="button"
           data-testid="admin-metric-detail-back-btn"
@@ -620,7 +622,8 @@ export function AdminMetricDetailView(props: AdminMetricDetailViewProps) {
       </div>
 
       {/* Live Series History Bars */}
-      <div className="rounded-2xl bg-[#111B2E] border border-[#293A57] p-2.5 space-y-2">
+      <div className="relative rounded-2xl bg-[#111B2E] border border-[#293A57] p-2.5 pl-5 space-y-2">
+        <AdminCornerHelp k="metric_detail_chart" className="top-1.5 left-1.5" />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] font-black text-white">{spec.seriesLabel}</p>
           <div className="flex items-center gap-2 text-[9px] font-mono text-slate-300">

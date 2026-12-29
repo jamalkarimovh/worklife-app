@@ -1,6 +1,7 @@
 import { Check, Eye, Layers, Palette, Sparkles, Sun, Moon } from 'lucide-react';
 import { ADMIN_APP_THEMES, useTheme } from '../../core/theme.tsx';
 import type { AdminAppThemeId } from '../../services/store/adminStore.ts';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 
 interface AdminThemesPanelProps {
   actorUid: string;
@@ -17,7 +18,8 @@ export function AdminThemesPanel({ actorUid, onShowToast }: AdminThemesPanelProp
 
   return (
     <div data-testid="admin-themes-panel" className="space-y-3">
-      <div className="p-3 rounded-2xl wl-cockpit-card border border-amber-500/45 space-y-1">
+      <div className="relative p-3 pl-5 rounded-2xl wl-cockpit-card border border-amber-500/45 space-y-1">
+        <AdminCornerHelp k="themes_header" className="top-1.5 left-1.5" />
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400 text-amber-300 flex items-center justify-center shrink-0">
@@ -43,20 +45,20 @@ export function AdminThemesPanel({ actorUid, onShowToast }: AdminThemesPanelProp
         {ADMIN_APP_THEMES.map((item) => {
           const isSelected = adminAppTheme === item.id;
           return (
-            <button
-              key={item.id}
-              type="button"
-              data-testid={`admin-theme-card-${item.id}`}
-              aria-pressed={isSelected}
-              onClick={() => handleSelectTheme(item.id, item.name)}
-              style={{
-                backgroundColor: item.cardHex,
-                borderColor: isSelected ? '#FACC15' : item.borderHex,
-                borderRadius: `${item.cardRadiusPx}px`,
-                borderWidth: isSelected ? '2px' : `${item.borderWidthPx}px`,
-              }}
-              className="p-3 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 min-w-0"
-            >
+            <div key={item.id} className="relative min-w-0">
+              <button
+                type="button"
+                data-testid={`admin-theme-card-${item.id}`}
+                aria-pressed={isSelected}
+                onClick={() => handleSelectTheme(item.id, item.name)}
+                style={{
+                  backgroundColor: item.cardHex,
+                  borderColor: isSelected ? '#FACC15' : item.borderHex,
+                  borderRadius: `${item.cardRadiusPx}px`,
+                  borderWidth: isSelected ? '2px' : `${item.borderWidthPx}px`,
+                }}
+                className="w-full p-3 pl-5 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 min-w-0"
+              >
               {/* Header: Title + Selected Indicator */}
               <div className="flex items-start justify-between gap-2 w-full">
                 <div className="min-w-0">
@@ -156,7 +158,9 @@ export function AdminThemesPanel({ actorUid, onShowToast }: AdminThemesPanelProp
                   İkon: {item.iconStyleLabel}
                 </span>
               </div>
-            </button>
+              </button>
+              <AdminCornerHelp k="themes_card" className="top-1.5 left-1.5" />
+            </div>
           );
         })}
       </div>

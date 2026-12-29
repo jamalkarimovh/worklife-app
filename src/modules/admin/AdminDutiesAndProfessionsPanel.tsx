@@ -26,6 +26,7 @@ import {
   type MarketStoreItem,
 } from '../../services/worklifeStore.ts';
 import type { PublicUserDirectoryEntry } from '../auth/AuthContext.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 
 interface AdminDutiesAndProfessionsPanelProps {
   accountUid: string;
@@ -237,44 +238,53 @@ export function AdminDutiesAndProfessionsPanel({
   ];
 
   return (
-    <div data-testid="admin-duties-professions-panel" className="space-y-2.5">
+    <div data-testid="admin-duties-professions-panel" className="relative space-y-2.5 pt-1">
       <div className="grid grid-cols-3 gap-1.5">
-        <button
-          type="button"
-          data-testid="duties-subtab-roles"
-          onClick={() => setSubTab('duties')}
-          className={`!min-w-0 min-h-9 px-1.5 rounded-xl text-[9.5px] font-extrabold border cursor-pointer ${
-            subTab === 'duties'
-              ? 'wl-btn-gold-360'
-              : 'wl-btn-glass-slate text-slate-300'
-          }`}
-        >
-          Vəzifələr ({duties.length})
-        </button>
-        <button
-          type="button"
-          data-testid="duties-subtab-admin-roles"
-          onClick={() => setSubTab('admin_roles')}
-          className={`!min-w-0 min-h-9 px-1.5 rounded-xl text-[9.5px] font-extrabold border cursor-pointer ${
-            subTab === 'admin_roles'
-              ? 'wl-btn-cyan-open text-white'
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="duties-subtab-roles"
+            onClick={() => setSubTab('duties')}
+            className={`w-full !min-w-0 min-h-9 pl-4 pr-1.5 rounded-xl text-[9.5px] font-extrabold border cursor-pointer ${
+              subTab === 'duties'
+                ? 'wl-btn-gold-360'
+                : 'wl-btn-glass-slate text-slate-300'
+            }`}
+          >
+            Vəzifələr ({duties.length})
+          </button>
+          <AdminCornerHelp k="duties_tab_roles" className="top-0.5 left-0.5" />
+        </div>
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="duties-subtab-admin-roles"
+            onClick={() => setSubTab('admin_roles')}
+            className={`w-full !min-w-0 min-h-9 pl-4 pr-1.5 rounded-xl text-[9.5px] font-extrabold border cursor-pointer ${
+              subTab === 'admin_roles'
+                ? 'wl-btn-cyan-open text-white'
               : 'wl-btn-glass-slate text-slate-300'
           }`}
         >
           Admin Rolları ({adminRoleScopes.length})
-        </button>
-        <button
-          type="button"
-          data-testid="duties-subtab-professions"
-          onClick={() => setSubTab('professions')}
-          className={`!min-w-0 min-h-9 px-1.5 rounded-xl text-[9.5px] font-extrabold border cursor-pointer ${
-            subTab === 'professions'
-              ? 'wl-btn-glass-emerald text-emerald-200 border-emerald-400'
-              : 'wl-btn-glass-slate text-slate-300'
-          }`}
-        >
-          Peşələr ({AZ_PROFESSIONS_CATALOG.length})
-        </button>
+          </button>
+          <AdminCornerHelp k="duties_tab_admin" className="top-0.5 left-0.5" />
+        </div>
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="duties-subtab-professions"
+            onClick={() => setSubTab('professions')}
+            className={`w-full !min-w-0 min-h-9 pl-4 pr-1.5 rounded-xl text-[9.5px] font-extrabold border cursor-pointer ${
+              subTab === 'professions'
+                ? 'wl-btn-glass-emerald text-emerald-200 border-emerald-400'
+                : 'wl-btn-glass-slate text-slate-300'
+            }`}
+          >
+            Peşələr ({AZ_PROFESSIONS_CATALOG.length})
+          </button>
+          <AdminCornerHelp k="duties_tab_professions" className="top-0.5 left-0.5" />
+        </div>
       </div>
 
       {subTab === 'duties' ? (

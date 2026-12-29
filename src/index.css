@@ -1595,3 +1595,23 @@
 :root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit .relative:has([data-testid="admin-topology-refresh-btn"]) > button.wl-op-help-glyph {
   color: #FFFFFF !important;
 }
+
+/* Preserve crisp dark floating map controls & readable labels under Emerald & Gold theme */
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-map-section"] [data-map-control="true"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-map-section"] [data-map-control="true"] *,
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-map-zoom-badge"],
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-map-section"] [class*="bg-sky-600/30"] {
+  background-color: #0B4F3F !important;
+  border-color: #D4AF37 !important;
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-live-map-section"] [class*="bg-sky-600/30"] * {
+  color: #FFFFFF !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-map-devices-list"] > p.text-sky-300 {
+  color: #0B4F3F !important;
+}
+:root[data-wl-app-theme="emerald-gold-ivory"] .wl-admin-cockpit [data-testid="admin-map-zoom-badge"] {
+  background-color: #0B1520 !important;
+  color: #FFFFFF !important;
+}

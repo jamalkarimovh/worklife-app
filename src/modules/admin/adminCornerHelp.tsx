@@ -95,7 +95,65 @@ export type AdminCornerHelpKey =
   | 'audit_search'
   | 'error_autofix'
   | 'device_show_on_map'
-  | 'staff_exchange_hub';
+  | 'staff_exchange_hub'
+  // Limitsiz İdarəetmə
+  | 'unlimited_header'
+  | 'unlimited_tab_texts'
+  | 'unlimited_tab_blocks'
+  | 'unlimited_tab_controls'
+  | 'unlimited_tab_backup'
+  | 'unlimited_live_preview'
+  | 'unlimited_cms_editor'
+  | 'unlimited_cms_save'
+  | 'unlimited_cms_reset'
+  | 'unlimited_cms_catalog'
+  | 'unlimited_block_creator'
+  | 'unlimited_block_list'
+  | 'unlimited_feature_switches'
+  | 'unlimited_global_limits'
+  | 'unlimited_backup_export'
+  | 'unlimited_emergency_lock'
+  | 'unlimited_blueprints_list'
+  // Admin Xəritə
+  | 'map_filter_devices'
+  | 'map_filter_jobs'
+  | 'map_filter_couriers'
+  | 'map_filter_markets'
+  | 'map_gps_refresh'
+  | 'map_daylight_toggle'
+  | 'map_provider_switch'
+  | 'map_fit_all'
+  | 'map_city_presets'
+  | 'map_zoom_controls'
+  | 'map_devices_panel'
+  // Missing Admin sub-sections & controls
+  | 'themes_header'
+  | 'themes_card'
+  | 'menu_tools_header'
+  | 'menu_tool_card'
+  | 'tasks_header'
+  | 'tasks_create_form'
+  | 'tasks_list'
+  | 'duties_header'
+  | 'duties_tab_roles'
+  | 'duties_tab_admin'
+  | 'duties_tab_professions'
+  | 'metric_detail_header'
+  | 'metric_detail_chart'
+  | 'sys_tab_sanctions'
+  | 'sys_tab_cms'
+  | 'sys_tab_letters'
+  | 'sys_tab_office'
+  | 'sys_tab_audit'
+  | 'sys_tab_super'
+  | 'sys_undo_btn'
+  | 'admin_top_sync_btn'
+  | 'super_create_admin'
+  | 'super_admins_list'
+  | 'super_operators_center'
+  | 'inspector_360_header'
+  | 'exchange_composer'
+  | 'exchange_filters';
 
 const A = '#38BDF8';
 
@@ -441,6 +499,64 @@ export const ADMIN_CORNER_HELP: Record<AdminCornerHelpKey, AdminHelpModalContent
   error_autofix: { title: 'Avtomatik Düzəlt', badge: 'Bərpa', accentHex: '#10B981', whatItDoes: 'Çatışmayan qaimələri bərpa edir, açıq sistem xətalarını bağlayır və sinxronizasiyanı avtomatik yeniləyir.', usageExample: 'Bir kliklə bütün bərpa edilə bilən xətaları aradan qaldırın.' },
   device_show_on_map: { title: 'Xəritədə Yerini Göstər', badge: 'Mövqe', accentHex: '#38BDF8', whatItDoes: 'Admin / SuperAdmin Xəritə bölməsini açıb seçilmiş cihazın IP/GPS koordinatına dərhal fokuslanır.', usageExample: 'Cihazın hansı bölgədən qoşulduğunu yoxlayın.' },
   staff_exchange_hub: { title: 'Vəzifələrarası Mübadilə Mərkəzi', badge: 'Bütün Rollar', accentHex: '#D4A017', whatItDoes: 'Operator, Direktor, Marketinq, Maliyyə, KYC, HR, Moderasiya, Arbitraj, Admin və SuperAdmin arasında yazışma, fayl mübadiləsi, təsdiq və iş yönləndirmə aparır.', usageExample: 'Hər sənədə avtomatik EX- seriya kodu verilir və Audit Jurnalına yazılır.' },
+  // Limitsiz İdarəetmə
+  unlimited_header: { title: 'Limitsiz İdarəetmə Mərkəzi', badge: 'Super Nəzarət', accentHex: '#FACC15', whatItDoes: 'Proqramdakı bütün mətnləri, dinamik blokları, modul açarlarını, fövqəladə qıfılı və ehtiyat JSON ixracını tək mərkəzdən idarə edir.', usageExample: 'Yuxarıdakı 4 tab arasında keçid edib canlı önizləməyə baxın.' },
+  unlimited_tab_texts: { title: 'Mətnlər Redaktoru', badge: 'Tab', accentHex: '#F59E0B', whatItDoes: 'Proqramdakı istənilən düymə, başlıq və bildiriş mətnini yenidən yığmadan canlı dəyişməyə imkan verir.', usageExample: 'Açar sözü seçin, yeni mətni yazın və yadda saxlayın.' },
+  unlimited_tab_blocks: { title: 'Dinamik Bloklar', badge: 'Tab', accentHex: A, whatItDoes: 'İstənilən portalda yeni kart, kampaniya bloku və ya elan bölməsi yaradıb sırasını və görünürlüyünü idarə edir.', usageExample: 'Hər bloku sonradan redaktə edə, gizlədə və ya silə bilərsiniz.' },
+  unlimited_tab_controls: { title: 'Sistem Qaydaları', badge: 'Tab', accentHex: '#10B981', whatItDoes: 'Qeydiyyat, elan paylaşımı, market sifarişi, kuryer çatdırılması, çat və rəy modullarını real vaxtda açıb-bağlayır.', usageExample: 'Komissiya faizini, axtarış radiusunu və üst banneri buradan tənzimləyin.' },
+  unlimited_tab_backup: { title: 'İxrac & Ehtiyat Mərkəzi', badge: 'Tab', accentHex: '#A855F7', whatItDoes: 'Bütün admin tənzimləmələrini JSON faylı kimi endirir, 1-klik fövqəladə fasilə açır və Pult elementlərini izləyir.', usageExample: 'Böyük dəyişiklikdən əvvəl JSON ehtiyat nüsxəsini yükləyin.' },
+  unlimited_live_preview: { title: 'Canlı Önizləmə', badge: 'Real-Vaxt', accentHex: '#06B6D4', whatItDoes: 'Dəyişdiyiniz banner, mətn, blok, komissiya və radius dəyərlərinin tətbiqdə necə görünəcəyini dərhal əks etdirir.', usageExample: 'Yadda saxlamazdan öncə nəticəni burada yoxlayın.' },
+  unlimited_cms_editor: { title: 'Mətn & Düymə Adı Redaktoru', badge: 'CMS', accentHex: '#F59E0B', whatItDoes: 'Seçilmiş tərcümə açarının canlı dəyərini dəyişdirir və dərhal bütün istifadəçilərə tətbiq edir.', usageExample: 'Məsələn: "nav.menu" açarını seçib yeni ad yazın.' },
+  unlimited_cms_save: { title: 'Mətni Yadda Saxla', badge: 'Əməliyyat', accentHex: '#10B981', whatItDoes: 'Yeni mətn dəyişikliyini sistem yaddaşına yazır və Audit Jurnalında qeyd edir.', usageExample: 'Yanlışlıq olarsa "Hamısını sıfırla" ilə geri qaytara bilərsiniz.' },
+  unlimited_cms_reset: { title: 'Bütün Mətnləri Sıfırla', badge: 'Bərpa', accentHex: '#EF4444', whatItDoes: 'Əl ilə dəyişdirilmiş bütün mətnləri proqramın ilkin standart variantına qaytarır.', usageExample: 'Yalnız hamısını silmək istədikdə basın.' },
+  unlimited_cms_catalog: { title: 'Proqram Yazıları Kataloqu', badge: 'Axtarış', accentHex: A, whatItDoes: 'Azərbaycan dilindəki bütün interfeys açarlarını axtarıb bir kliklə redaktə formasına yükləyir.', usageExample: 'Axtarışda "Xəritə" və ya "Elan" yazaraq açarı tapın.' },
+  unlimited_block_creator: { title: 'Yeni Limitsiz Bölmə / Kart', badge: 'Konstruktor', accentHex: A, whatItDoes: 'Seçilmiş rol və yerləşmə (Əsas / Menyu / Üst Zolaq) üçün yeni dinamik kart yaradır və ya mövcud bloku yeniləyir.', usageExample: 'Başlıq və təsvir yazıb "Bloku Əlavə Et" düyməsini sıxın.' },
+  unlimited_block_list: { title: 'Aktiv Dinamik Bloklar Siyahısı', badge: 'Siyahı', accentHex: '#F59E0B', whatItDoes: 'Yaradılmış blokların sırasını yuxarı/aşağı dəyişməyə, redaktə etməyə, gizlətməyə və silməyə imkan verir.', usageExample: 'Qələm ikonu ilə bloku formaya yükləyib yeniləyin.' },
+  unlimited_feature_switches: { title: 'Qlobal Modul Açarları', badge: 'Nəzarət', accentHex: '#10B981', whatItDoes: '6 əsas platforma axınını (qeydiyyat, elan, market, kuryer, çat, rəy) anında aktiv və ya deaktiv edir.', usageExample: 'Texniki iş zamanı yalnız müvafiq modulu müvəqqəti dayandırın.' },
+  unlimited_global_limits: { title: 'Komissiya, Radius & Banner', badge: 'Limitlər', accentHex: '#FACC15', whatItDoes: 'Xidmət komissiyasını (%), maksimum axtarış radiusunu (km) və bütün istifadəçilərə görünən üst elan zolağını dəyişir.', usageExample: 'Banner boş qalarsa üst zolaq avtomatik gizlənir.' },
+  unlimited_backup_export: { title: 'Konfiqurasiya JSON İxracı', badge: 'Ehtiyat', accentHex: A, whatItDoes: 'Bütün mətn düzəlişləri, dinamik bloklar, modul açarları və limitləri JSON faylı kimi kompüterə endirir.', usageExample: 'Gələcək bərpa və arxiv üçün saxlayın.' },
+  unlimited_emergency_lock: { title: 'Fövqəladə Texniki Fasilə', badge: 'Təcili Qıfıl', accentHex: '#EF4444', whatItDoes: 'Bir kliklə texniki baxım bannerini aktivləşdirib yeni qeydiyyat və elan paylaşımını müvəqqəti bağlayır/açır.', usageExample: 'Server yeniləməsi və ya təcili təhlükəsizlik zamanı istifadə edin.' },
+  unlimited_blueprints_list: { title: 'Pult Konstruktor Elementləri', badge: 'Pult', accentHex: '#D4AF37', whatItDoes: 'Dizayn Pultundan yaradılmış bütün ekran-bağlı düymə və bölmələrin (WL-BTN / WL-SEC) siyahısını göstərir.', usageExample: 'Lazım olmayan elementləri buradan bir kliklə silə bilərsiniz.' },
+  // Admin Xəritə
+  map_filter_devices: { title: 'Cihazlar Qatı', badge: 'Xəritə Filtr', accentHex: A, whatItDoes: 'PC, Android və Apple qoşulu cihaz markerlərini xəritədə göstərir və ya gizlədir.', usageExample: 'Yalnız real qoşulmaları izləmək üçün aktiv saxlayın.' },
+  map_filter_jobs: { title: 'Elanlar Qatı', badge: 'Xəritə Filtr', accentHex: '#F59E0B', whatItDoes: 'Aktiv və təyin olunmuş iş elanlarını (# nömrəsi ilə) xəritədə göstərir.', usageExample: 'Təcili elanlar qırmızı rəngdə seçilir.' },
+  map_filter_couriers: { title: 'Kuryerlər Qatı', badge: 'Xəritə Filtr', accentHex: '#14B8A6', whatItDoes: 'Canlı kuryer çağırışlarını və onların cari koordinatlarını (K) göstərir.', usageExample: 'Çatdırılma sıxlığını izləmək üçün istifadə edin.' },
+  map_filter_markets: { title: 'Marketlər Qatı', badge: 'Xəritə Filtr', accentHex: '#F97316', whatItDoes: 'Qeydiyyatlı tikinti marketlərini (M) xəritədə işarələyir.', usageExample: 'Marketlərin bölgələr üzrə paylanmasını yoxlayın.' },
+  map_gps_refresh: { title: 'Dəqiq GPS Yenilə', badge: 'Geolokasiya', accentHex: '#10B981', whatItDoes: 'Brauzerdən yüksək dəqiqlikli GPS koordinatını yenidən istəyir və server telemetriyası ilə sinxronlaşdırır.', usageExample: 'GPS icazəsi verilməzsə real IP mövqeyi istifadə edilir.' },
+  map_daylight_toggle: { title: 'Gündüz / Gecə Rejimi', badge: 'Görünüş', accentHex: '#FACC15', whatItDoes: 'Xəritə altlığını aydın Gündüz və ya tünd Obsidian Gecə üslubuna keçirir.', usageExample: 'İşıqlı otaqda Gündüz, gecə növbəsində Gecə seçin.' },
+  map_provider_switch: { title: 'Xəritə Provayderi', badge: 'Mənbə', accentHex: A, whatItDoes: 'Google Maps, OpenStreetMap, Esri və ya daxili Oflayn Bakı vektor xəritəsi arasında canlı keçid edir.', usageExample: 'İnternet zəiflədikdə "Oflayn" rejiminə keçin.' },
+  map_fit_all: { title: 'Hamısını Göstər', badge: 'Kamera', accentHex: '#10B981', whatItDoes: 'Xəritə kamerasını ekrandakı bütün görünən cihaz, elan, kuryer və marketləri əhatə edəcək səviyyəyə gətirir.', usageExample: 'Uzaqlaşdıqda və ya fokus itdikdə bir kliklə hamısını görün.' },
+  map_city_presets: { title: 'Şəhər Keçidləri', badge: 'Sürətli Fokus', accentHex: '#14B8A6', whatItDoes: 'Xəritə mərkəzini dərhal Bakı, Sumqayıt, Gəncə, Şuşa və ya Naxçıvana yönəldir.', usageExample: 'Regionlardakı aktivliyi tez yoxlayın.' },
+  map_zoom_controls: { title: 'Yaxınlaşdır / Uzaqlaşdır', badge: 'Zoom', accentHex: A, whatItDoes: 'Xəritə miqyasını sabit +1 / -1 addımla idarə edir və cari Zoom səviyyəsini göstərir.', usageExample: 'Siçan təkəri ilə də geri sıçrama olmadan zoom edə bilərsiniz.' },
+  map_devices_panel: { title: 'Qoşulu Cihazlar & IP Siyahısı', badge: 'Real-Vaxt', accentHex: A, whatItDoes: 'Bütün aktiv cihazların platformasını, IP ünvanını, dəqiqlik mənbəyini (GPS/IP/Lokal) və koordinatlarını siyahılayır.', usageExample: '"Xəritədə Göstər" düyməsi kameranı həmin cihaza yönəldir.' },
+  // Missing Admin sub-sections & controls
+  themes_header: { title: 'Qlobal Tema & Dizayn Mərkəzi', badge: 'Görünüş', accentHex: '#A855F7', whatItDoes: 'Bütün proqram və Admin paneli üçün rəng, kontrast, kart və struktur stilini seçir.', usageExample: '5 peşəkar temadan birini seçərək dərhal tətbiq edin.' },
+  themes_card: { title: 'Tema Seçim Kartı', badge: 'Stil', accentHex: '#D4AF37', whatItDoes: 'Seçilmiş temanın rəng palitrasını, gündüz/gecə kontrastını və kart üslubunu canlı aktivləşdirir.', usageExample: 'Kart üzərinə toxunun — dəyişiklik avtomatik yadda saxlanılır.' },
+  menu_tools_header: { title: 'Admin Menyu Alətləri', badge: 'Bölmə', accentHex: '#14B8A6', whatItDoes: 'Təhlükəsizlik, vəzifələr, mübahisələr, hesabatlar və qısa keçid alətlərini qruplaşdırır.', usageExample: 'Lazımi kateqoriyanı açıb əməliyyat alətinə keçin.' },
+  menu_tool_card: { title: 'Alət Kartı', badge: 'Keçid', accentHex: A, whatItDoes: 'Seçilmiş idarəetmə, hesabat və ya təhlükəsizlik modulunu dərhal açır.', usageExample: 'Dizayn rejimində kartların yerini dəyişə bilərsiniz.' },
+  tasks_header: { title: 'Admin Tapşırıqlar Mərkəzi', badge: 'İdarəetmə', accentHex: '#10B981', whatItDoes: 'Gözləyən yoxlama, qaimə, şikayət və sistem tapşırıqlarını yaradıb əməkdaşlara təyin edir.', usageExample: 'Açıq xəta və çatışmayan qaimələrə buradan birbaşa keçin.' },
+  tasks_create_form: { title: 'Yeni Tapşırıq Forması', badge: 'Yarat', accentHex: A, whatItDoes: 'Kateqoriya, vaciblik və məsul admin seçərək yeni tapşırıq əlavə edir.', usageExample: 'Başlıq yazıb "Əlavə et" düyməsini sıxın.' },
+  tasks_list: { title: 'Tapşırıqlar Siyahısı', badge: 'İcra', accentHex: '#F59E0B', whatItDoes: 'Tapşırıqları Gözləyir → İcrada → Tamamlandı mərhələləri üzrə irəli aparır.', usageExample: 'Filtr və axtarışla gecikən işləri ayırın.' },
+  duties_header: { title: 'Vəzifələr & Peşə Kataloqu', badge: 'Struktur', accentHex: A, whatItDoes: 'Platforma portalları, admin rolları və peşə kateqoriyalarının aktivliyini idarə edir.', usageExample: 'İstənilən peşəni müvəqqəti deaktiv edə və ya aça bilərsiniz.' },
+  duties_tab_roles: { title: 'Portal Vəzifələri', badge: 'Tab', accentHex: '#14B8A6', whatItDoes: 'İşsahibi, Usta, Market, Kuryer və Şirkət portallarının canlı statistikasını göstərir.', usageExample: 'Kartdan həmin rolun üzvlərinə keçin.' },
+  duties_tab_admin: { title: 'Admin & İdarə Heyəti Rolları', badge: 'Tab', accentHex: '#F59E0B', whatItDoes: 'Operator, Maliyyə, Audit və SuperAdmin şöbələrinin səlahiyyət xülasəsini göstərir.', usageExample: 'Müvafiq idarəetmə bölməsinə birbaşa keçin.' },
+  duties_tab_professions: { title: 'Peşə Kateqoriyaları', badge: 'Tab', accentHex: A, whatItDoes: 'Sistemdəki bütün usta peşələrini axtarıb aktiv/passiv etməyə imkan verir.', usageExample: 'İstifadə edilməyən kateqoriyanı müvəqqəti bağlayın.' },
+  metric_detail_header: { title: 'Metrika Ətraflı Baxış', badge: 'Telemetriya', accentHex: A, whatItDoes: 'Seçilmiş spidometrin canlı dəyərini, dinamikasını və performans statusunu böyük formada göstərir.', usageExample: 'Geri düyməsi ilə Əsas İcmala qayıdın.' },
+  metric_detail_chart: { title: 'Canlı Zaman Qrafiki', badge: 'Dinamika', accentHex: '#10B981', whatItDoes: 'Seçilmiş göstəricinin son ölçmələrdəki dəyişmə trendini vizuallaşdırır.', usageExample: 'Sıçrayışları vaxtında müəyyən edin.' },
+  sys_tab_sanctions: { title: 'Sanksiya & Ban', badge: 'Sistem Tab', accentHex: '#EF4444', whatItDoes: 'Aktiv xəbərdarlıqları, müvəqqəti blokları və ban qərarlarını idarə edir.', usageExample: 'Məhdudiyyəti qaldırmaq üçün buradan baxın.' },
+  sys_tab_cms: { title: 'Limitsiz İdarəetmə', badge: 'Sistem Tab', accentHex: '#FACC15', whatItDoes: 'Canlı mətn redaktoru, dinamik bloklar, modul açarları, fövqəladə qıfıl və ehtiyat JSON ixracını açır.', usageExample: 'Bütün qlobal parametrlər buradadır.' },
+  sys_tab_letters: { title: 'İdarə Heyəti Məktubları', badge: 'Sistem Tab', accentHex: '#A855F7', whatItDoes: 'Rəsmi bildiriş, xəbərdarlıq və təklif məktublarını göndərir və tarixçəni göstərir.', usageExample: 'Çatlardan ayrı rəsmi yazışma üçündür.' },
+  sys_tab_office: { title: 'Ofis & Ayarlar', badge: 'Sistem Tab', accentHex: '#10B981', whatItDoes: 'Rəsmi ofis ünvanı, əlaqə kanalları və əsas platforma ayarlarını yeniləyir.', usageExample: 'Ofis ünvanını dəyişib yadda saxlayın.' },
+  sys_tab_audit: { title: 'Kriptoqrafik Audit Jurnalı', badge: 'Sistem Tab', accentHex: A, whatItDoes: 'Bütün dəyişiklikləri zaman möhürü və hash zənciri ilə axtarışlı şəkildə saxlayır.', usageExample: 'Kod və ya seriya nömrəsi ilə sənəd tapın.' },
+  sys_tab_super: { title: 'Super Admin · Adminlər', badge: 'Sistem Tab', accentHex: '#F59E0B', whatItDoes: 'Alt-admin hesablarını yaradır, icazələrini idarə edir və fəaliyyətini izləyir.', usageExample: 'Yalnız Super Adminə görünür.' },
+  sys_undo_btn: { title: 'Geri Al (Undo)', badge: 'Təhlükəsizlik', accentHex: '#FACC15', whatItDoes: 'Sistem və Limitsiz İdarəetmədə edilən son konfiqurasiya dəyişikliyini 1 kliklə geri qaytarır.', usageExample: 'Səhv dəyişiklikdən dərhal sonra sıxın.' },
+  admin_top_sync_btn: { title: 'Canlı Sinxronizasiya (Yenilə)', badge: 'Sinxron', accentHex: '#10B981', whatItDoes: 'Serverdən ən son istifadəçi, elan, sifariş, cihaz və telemetriya məlumatlarını dərhal çəkir.', usageExample: 'Dəyişiklikdən sonra anında yoxlamaq üçün basın.' },
+  super_create_admin: { title: 'Yeni Alt-Admin Yarat', badge: 'Super Admin', accentHex: '#F59E0B', whatItDoes: 'Login, parol və qranulyar icazələrlə yeni köməkçi admin hesabı əlavə edir.', usageExample: 'Hər adminə yalnız lazım olan səlahiyyəti verin.' },
+  super_admins_list: { title: 'Bütün Adminlər Siyahısı', badge: 'Super Admin', accentHex: '#F59E0B', whatItDoes: 'Aktiv və bloklanmış alt-adminləri, son fəaliyyət və icazə saylarını göstərir.', usageExample: 'İstənilən adminin icazəsini canlı yeniləyin.' },
+  super_operators_center: { title: 'Operatorlar Nəzarət Mərkəzi', badge: 'Super Admin', accentHex: '#06B6D4', whatItDoes: 'Operatorların onlayn statusunu, cavab sayını və aktiv söhbət yükünü izləyir.', usageExample: 'Növbə yükünü balanslaşdırın.' },
+  inspector_360_header: { title: '360° İstifadəçi Müfəttişi', badge: 'Profil', accentHex: A, whatItDoes: 'Seçilmiş üzvün profili, cüzdanı, elanları, sifarişləri, rəyləri və sanksiyalarını tək pəncərədə göstərir.', usageExample: 'Qərar çıxarmazdan öncə tam tarixçəni yoxlayın.' },
+  exchange_composer: { title: 'Yeni Mübadilə Göndər', badge: 'Əlaqə', accentHex: '#D4A017', whatItDoes: 'İstənilən vəzifə roluna EX- seriya nömrəli mesaj, fayl əlavəsi və ya təsdiq sorğusu göndərir.', usageExample: 'Sənədi yönləndirmək üçün hədəf rolu seçin.' },
+  exchange_filters: { title: 'Mübadilə Filtrləri', badge: 'Axtarış', accentHex: A, whatItDoes: 'Gələn, göndərilən və təsdiq gözləyən sənədləri dərhal ayırır.', usageExample: 'Axtarışa EX- kodunu yazıb sənədi tapın.' },
 };
 
 export function AdminCornerHelp({

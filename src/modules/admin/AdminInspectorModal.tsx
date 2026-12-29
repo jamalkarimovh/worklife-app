@@ -24,6 +24,7 @@ import { AvatarBadge } from '../../shared/components/AvatarBadge.tsx';
 import { OfficialReceiptCard } from '../../shared/components/OfficialReceiptCard.tsx';
 import { SectionCloseButton } from '../../shared/components/SectionCloseButton.tsx';
 import { AdminInfoHelpButton } from './AdminInfoHelpButton.tsx';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 import { ADMIN_ACTION_HELP_META } from './staffHelpCatalog.ts';
 import { copyTextToClipboard } from '../../shared/utils/clipboard.ts';
 import { downloadReceiptAsPdf } from '../../shared/utils/pdfExport.ts';
@@ -135,7 +136,8 @@ export function AdminInspectorModal({
       data-testid="admin-inspector-modal"
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-2.5"
     >
-      <div className="wl-admin-cockpit w-full max-w-2xl lg:max-w-4xl max-h-[92vh] overflow-y-auto wl-desktop-scroll rounded-2xl wl-cockpit-card border-amber-500/45 text-slate-100 p-4 lg:p-6 space-y-3 shadow-2xl">
+      <div className="relative wl-admin-cockpit w-full max-w-2xl lg:max-w-4xl max-h-[92vh] overflow-y-auto wl-desktop-scroll rounded-2xl wl-cockpit-card border-amber-500/45 text-slate-100 p-4 pl-6 lg:p-6 space-y-3 shadow-2xl">
+        <AdminCornerHelp k="inspector_360_header" className="top-2 left-2" />
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">

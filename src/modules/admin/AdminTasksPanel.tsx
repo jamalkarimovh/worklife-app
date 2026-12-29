@@ -17,6 +17,7 @@ import type {
   SubAdminAccount,
   SystemErrorLogEntry,
 } from '../../services/worklifeStore.ts';
+import { AdminCornerHelp } from './adminCornerHelp.tsx';
 
 export const ADMIN_TASKS_STORAGE_KEY = 'worklife_admin_tasks_v1';
 
@@ -192,7 +193,8 @@ export function AdminTasksPanel({
   return (
     <div data-testid="admin-tasks-panel" className="space-y-2.5">
       {/* 4 Colorful Matte KPI Counters + Completion Progress */}
-      <div className="rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2.5 space-y-2">
+      <div className="relative rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2.5 pl-5 space-y-2">
+        <AdminCornerHelp k="tasks_header" className="top-1.5 left-1.5" />
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <ClipboardList className="w-4 h-4 text-sky-400 shrink-0" />
@@ -270,7 +272,8 @@ export function AdminTasksPanel({
       )}
 
       {/* Create New Task Card */}
-      <div className="rounded-2xl bg-[#111B2E] border-2 border-[#10B981] p-2.5 space-y-2">
+      <div className="relative rounded-2xl bg-[#111B2E] border-2 border-[#10B981] p-2.5 pl-5 space-y-2">
+        <AdminCornerHelp k="tasks_create_form" className="top-1.5 left-1.5" />
         <p className="text-xs font-black text-emerald-300 flex items-center gap-1.5">
           <Plus className="w-3.5 h-3.5" /> Yeni Tapşırıq Yarat
         </p>
@@ -333,7 +336,8 @@ export function AdminTasksPanel({
 
       {/* Super Admin SubAdmin Progress Summary */}
       {isSuperAdmin && subAdmins.length > 0 && tasks.length > 0 && (
-        <div className="rounded-2xl bg-[#111B2E] border-2 border-[#FACC15] p-2.5 space-y-1.5">
+        <div className="relative rounded-2xl bg-[#111B2E] border-2 border-[#FACC15] p-2.5 pl-5 space-y-1.5">
+          <AdminCornerHelp k="tasks_list" className="top-1.5 left-1.5" />
           <p className="text-[10px] font-black text-yellow-300 uppercase tracking-wide flex items-center gap-1.5">
             <UserCheck className="w-3.5 h-3.5" /> Adminlər Üzrə Tapşırıq İcrası
           </p>
