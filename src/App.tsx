@@ -719,6 +719,8 @@ function WorkLifeWorkspace({
       canEdit={false}
       isDesignActive={false}
       actorUid={account.uid}
+      viewerRole={account.staffRoleId || undefined}
+      onExecuteUniversalAction={handleExecuteUniversalAction}
       onShowToast={showToast}
     />
   ) : null;

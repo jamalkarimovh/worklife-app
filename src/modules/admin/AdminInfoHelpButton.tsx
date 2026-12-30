@@ -71,6 +71,7 @@ export function AdminInfoHelpButton({
 
   const modalNode = open ? (
     <div
+      data-wl-design-chrome="true"
       data-testid={testId ? `${testId}-modal` : 'admin-info-help-modal'}
       role="dialog"
       aria-modal="true"
@@ -79,7 +80,7 @@ export function AdminInfoHelpButton({
         e.stopPropagation();
         if (e.target === e.currentTarget) setOpen(false);
       }}
-      className="fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3"
+      className="fixed inset-0 z-[125] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3"
     >
       <div
         className={modalBoxClass}

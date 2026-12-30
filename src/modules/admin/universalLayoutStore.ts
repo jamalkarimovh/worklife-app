@@ -53,6 +53,10 @@ export type UniversalShapePreset =
 export type UniversalBorderStyle = 'solid' | 'dashed' | 'dotted';
 export type UniversalShadowPreset = 'none' | 'soft' | 'gold_glow' | 'emerald_glow' | 'glass_blur';
 export type UniversalTextAlign = 'left' | 'center' | 'right';
+export type UniversalDepth3dPreset = 'none' | 'titan_3d' | 'crystal_bevel' | 'deep_press';
+export type UniversalHoverAnim = 'none' | 'lift' | 'pulse' | 'shimmer' | 'press';
+export type UniversalBadgeTone = 'rose' | 'emerald' | 'amber' | 'sky';
+export type UniversalIconPosition = 'left' | 'right' | 'top' | 'only';
 
 export interface UniversalItemStyle {
   widthPx?: number;
@@ -76,6 +80,13 @@ export interface UniversalItemStyle {
   shadowPreset?: UniversalShadowPreset;
   rawBoxShadow?: string;
   customLabel?: string;
+  depth3dPreset?: UniversalDepth3dPreset;
+  hoverAnim?: UniversalHoverAnim;
+  glassBlurPx?: number;
+  badgeText?: string;
+  badgeTone?: UniversalBadgeTone;
+  badgePulse?: boolean;
+  iconPosition?: UniversalIconPosition;
 }
 
 export interface UniversalZoneOverride {
@@ -848,6 +859,21 @@ const VALID_SHADOW_PRESETS = new Set<UniversalShadowPreset>([
 ]);
 const VALID_TEXT_ALIGNS = new Set<UniversalTextAlign>(['left', 'center', 'right']);
 const VALID_FONT_WEIGHTS = new Set<number>([400, 500, 600, 700, 800, 900]);
+const VALID_DEPTH_3D = new Set<UniversalDepth3dPreset>([
+  'none',
+  'titan_3d',
+  'crystal_bevel',
+  'deep_press',
+]);
+const VALID_HOVER_ANIMS = new Set<UniversalHoverAnim>([
+  'none',
+  'lift',
+  'pulse',
+  'shimmer',
+  'press',
+]);
+const VALID_BADGE_TONES = new Set<UniversalBadgeTone>(['rose', 'emerald', 'amber', 'sky']);
+const VALID_ICON_POS = new Set<UniversalIconPosition>(['left', 'right', 'top', 'only']);
 
 function sanitizeCssColor(val: unknown): string | undefined {
   if (typeof val !== 'string') return undefined;
@@ -918,6 +944,26 @@ export function sanitizeUniversalItemStyle(raw: unknown): UniversalItemStyle | n
   }
   if (typeof src.customLabel === 'string' && src.customLabel.trim()) {
     out.customLabel = src.customLabel.trim().slice(0, 80);
+  }
+  if (src.depth3dPreset && VALID_DEPTH_3D.has(src.depth3dPreset)) {
+    out.depth3dPreset = src.depth3dPreset;
+  }
+  if (src.hoverAnim && VALID_HOVER_ANIMS.has(src.hoverAnim)) {
+    out.hoverAnim = src.hoverAnim;
+  }
+  const glassBlurPx = clampNum(src.glassBlurPx, 0, 24);
+  if (glassBlurPx !== undefined) out.glassBlurPx = glassBlurPx;
+  if (typeof src.badgeText === 'string' && src.badgeText.trim()) {
+    out.badgeText = src.badgeText.trim().slice(0, 16);
+  }
+  if (src.badgeTone && VALID_BADGE_TONES.has(src.badgeTone)) {
+    out.badgeTone = src.badgeTone;
+  }
+  if (typeof src.badgePulse === 'boolean') {
+    out.badgePulse = src.badgePulse;
+  }
+  if (src.iconPosition && VALID_ICON_POS.has(src.iconPosition)) {
+    out.iconPosition = src.iconPosition;
   }
   return out;
 }
@@ -1048,6 +1094,21 @@ export function resolveStyleToCssProperties(
     }
   } else if (style.rawBoxShadow) {
     css.boxShadow = style.rawBoxShadow;
+  }
+
+  if (style.depth3dPreset === 'titan_3d') {
+    css.boxShadow =
+      '0 8px 20px -4px rgba(0, 0, 0, 0.72), 0 3px 0 rgba(5, 16, 30, 0.96), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 4px rgba(0, 0, 0, 0.48)';
+  } else if (style.depth3dPreset === 'crystal_bevel') {
+    css.boxShadow =
+      '0 10px 26px rgba(14, 165, 233, 0.28), inset 0 1.5px 1px rgba(255, 255, 255, 0.36), inset 0 -2px 6px rgba(15, 23, 42, 0.65)';
+  } else if (style.depth3dPreset === 'deep_press') {
+    css.boxShadow =
+      'inset 0 3px 8px rgba(0, 0, 0, 0.68), inset 0 -1px 0 rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.35)';
+  }
+
+  if (style.glassBlurPx !== undefined && style.glassBlurPx > 0) {
+    css.backdropFilter = `blur(${style.glassBlurPx}px)`;
   }
 
   return css;

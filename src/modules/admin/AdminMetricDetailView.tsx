@@ -30,6 +30,7 @@ import {
   type GaugeZone,
   type MetricDetailId,
 } from './MatteSpeedometerPrimitives.tsx';
+import { QuantumChronoSpeedometerSvg } from './QuantumSpeedometerPrimitives.tsx';
 
 interface BreakdownCard {
   label: string;
@@ -72,6 +73,7 @@ export interface AdminMetricDetailViewProps {
   unresolvedErrors: SystemErrorLogEntry[];
   missingReceipts: MissingReceiptDiagnostic[];
   audits: AuditLogEntry[];
+  quantumMode?: boolean;
   onSelectMetric: (next: MetricDetailId) => void;
   onRefresh: () => void;
   onBack: () => void;
@@ -567,15 +569,27 @@ export function AdminMetricDetailView(props: AdminMetricDetailViewProps) {
         </div>
 
         <div className="rounded-xl bg-[#0E1729] border border-[#293A57] py-2 px-3">
-          <BigMatteSpeedometerSvg
-            ratio={spec.ratio}
-            valueText={spec.valueText}
-            zoneText={spec.zoneText}
-            zones={spec.zones}
-            tickLabels={spec.tickLabels}
-            size="hero"
-            ariaLabel={`${spec.title} ${spec.valueText}`}
-          />
+          {props.quantumMode ? (
+            <QuantumChronoSpeedometerSvg
+              ratio={spec.ratio}
+              valueText={spec.valueText}
+              zoneText={spec.zoneText}
+              zones={spec.zones}
+              variant="big"
+              wideSemicircle
+              ariaLabel={`${spec.title} ${spec.valueText}`}
+            />
+          ) : (
+            <BigMatteSpeedometerSvg
+              ratio={spec.ratio}
+              valueText={spec.valueText}
+              zoneText={spec.zoneText}
+              zones={spec.zones}
+              tickLabels={spec.tickLabels}
+              size="hero"
+              ariaLabel={`${spec.title} ${spec.valueText}`}
+            />
+          )}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[8.5px] font-bold">
             {spec.zones.map((z, idx) => (
               <span key={idx} className="inline-flex items-center gap-1 text-slate-300">

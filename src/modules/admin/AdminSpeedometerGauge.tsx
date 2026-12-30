@@ -35,6 +35,7 @@ interface AdminSpeedometerGaugeProps {
   latencyMs: number;
   financialOpsCount?: number;
   telemetry?: LiveTelemetrySnapshot;
+  quantumMode?: boolean;
   onOpenActiveUsers?: () => void;
   onOpenNewUsers24h?: () => void;
   onOpenSystemErrors?: () => void;
@@ -87,6 +88,7 @@ export function AdminSpeedometerGauge({
   latencyMs,
   financialOpsCount = 0,
   telemetry,
+  quantumMode = false,
   onOpenActiveUsers,
   onOpenNewUsers24h,
   onOpenSystemErrors,
@@ -221,42 +223,79 @@ export function AdminSpeedometerGauge({
   return (
     <div
       data-testid="admin-speedometer-gauge"
-      className="rounded-2xl bg-[#111B2E] border-2 border-[#38BDF8] p-2.5 lg:p-3 space-y-2 relative overflow-hidden"
+      data-quantum-active={quantumMode ? 'true' : 'false'}
+      className={`rounded-2xl p-2.5 lg:p-3 space-y-2 relative overflow-hidden transition-all duration-500 ${
+        quantumMode
+          ? 'wl-quantum-hero-deck'
+          : 'bg-[#111B2E] border-2 border-[#38BDF8]'
+      }`}
     >
+      {quantumMode && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-0 overflow-hidden"
+        >
+          <div className="wl-quantum-ambient-orb wl-quantum-ambient-orb-cyan" />
+          <div className="wl-quantum-ambient-orb wl-quantum-ambient-orb-emerald" />
+          <div className="wl-quantum-scanline-sweep" />
+        </div>
+      )}
       <AdminCornerHelp k="speedometer_section" className="top-1.5 left-1.5" />
       {/* Header Row */}
-      <div className="flex items-center justify-between gap-2 pl-4">
+      <div className="relative z-10 flex items-center justify-between gap-2 pl-4">
         <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
-          <span className="w-5 h-5 rounded-md bg-[#1E293B] border border-[#FACC15] text-yellow-400 flex items-center justify-center shrink-0">
+          <span
+            className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
+              quantumMode
+                ? 'wl-quantum-crest-badge text-cyan-200'
+                : 'bg-[#1E293B] border border-[#FACC15] text-yellow-400'
+            }`}
+          >
             <Zap className="w-3 h-3" />
           </span>
           <h3 className="font-display text-[10px] lg:text-xs font-black uppercase tracking-wider text-slate-100 truncate">
             Sistemin işləmə sürəti<span className="sr-only"> və yükü</span>
           </h3>
+          {quantumMode && (
+            <span
+              data-testid="quantum-cockpit-live-tag"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black tracking-widest uppercase wl-quantum-holo-chip text-cyan-200 shrink-0"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-ping" />
+              QUANTUM 3D
+            </span>
+          )}
         </div>
         <span
-          className={`px-2.5 py-0.5 rounded-full border text-[9px] lg:text-[10.5px] font-extrabold shrink-0 ${zone.badgeStyle}`}
+          className={`px-2.5 py-0.5 rounded-full border text-[9px] lg:text-[10.5px] font-extrabold shrink-0 ${
+            quantumMode ? `wl-quantum-zone-badge ${zone.badgeStyle}` : zone.badgeStyle
+          }`}
         >
           {zone.badgeLabel}
         </span>
       </div>
 
       {/* Unified 6-column Telemetry Strip (card-width gauges + 3 mode switchers underneath) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {cards.map((card) => {
           const mode: GaugeDisplayMode = gaugeModes[card.id] ?? 'dial';
           return (
             <div
               key={card.id}
-              className={`relative min-w-0 rounded-xl bg-[#0E1729] border ${card.borderClass} p-1.5 flex flex-col justify-between gap-1 transition-colors overflow-hidden`}
+              className={`relative min-w-0 rounded-xl border p-1.5 flex flex-col justify-between gap-1 transition-all duration-300 overflow-hidden ${
+                quantumMode
+                  ? `wl-quantum-gauge-pod ${card.borderClass}`
+                  : `bg-[#0E1729] ${card.borderClass}`
+              }`}
             >
+              {quantumMode && <span aria-hidden="true" className="wl-quantum-pod-glare" />}
               <AdminCornerHelp k={card.helpKey} className="top-1 left-1" />
               <button
                 type="button"
                 data-testid={card.testId}
                 onClick={() => onSelectMetric?.(card.id)}
                 title={card.titleAttr}
-                className="!min-w-0 w-full flex-1 flex flex-col items-center justify-between gap-1 text-center cursor-pointer"
+                className="!min-w-0 w-full flex-1 flex flex-col items-center justify-between gap-1 text-center cursor-pointer relative z-10"
               >
                 <div className="w-full flex items-center justify-between gap-1 pl-3.5">
                   <span className={`text-[8.5px] font-bold truncate ${card.labelClass}`}>
@@ -264,7 +303,9 @@ export function AdminSpeedometerGauge({
                     {card.srSuffix && <span className="sr-only">{card.srSuffix}</span>}
                   </span>
                   <span
-                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${card.badgeClass}`}
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                      quantumMode ? `wl-quantum-icon-jewel ${card.badgeClass}` : card.badgeClass
+                    }`}
                   >
                     {card.icon}
                   </span>
@@ -277,28 +318,34 @@ export function AdminSpeedometerGauge({
                   zoneText={card.zoneText}
                   zones={card.zones}
                   wideSemicircle={isDesktopWeb}
+                  quantumMode={quantumMode}
                   ariaLabel={card.titleAttr}
                 />
               </button>
-              <GaugeModeSwitcherStrip
-                gaugeId={card.id}
-                activeMode={mode}
-                onChange={(nextMode) => setMode(card.id, nextMode)}
-              />
+              <div className="relative z-10">
+                <GaugeModeSwitcherStrip
+                  gaugeId={card.id}
+                  activeMode={mode}
+                  quantumMode={quantumMode}
+                  onChange={(nextMode) => setMode(card.id, nextMode)}
+                />
+              </div>
             </div>
           );
         })}
       </div>
 
-      {/* 3 Colorful Matte Bottom Pill Buttons */}
-      <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+      {/* 3 Colorful Matte / Quantum 3D Bottom Pill Buttons */}
+      <div className="relative z-10 grid grid-cols-3 gap-1.5 pt-0.5">
         <div className="relative">
           <AdminCornerHelp k="stat_active_users" className="top-1 left-1" />
           <button
             type="button"
             data-testid="admin-stat-active-users"
             onClick={onOpenActiveUsers}
-            className="w-full bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
+            className={`w-full bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-all cursor-pointer ${
+              quantumMode ? 'wl-quantum-stat-pill wl-quantum-stat-emerald' : ''
+            }`}
           >
             <UserCheck className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-emerald-400 shrink-0" />
             <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-emerald-100 whitespace-nowrap">
@@ -314,7 +361,9 @@ export function AdminSpeedometerGauge({
             type="button"
             data-testid="admin-stat-new-24h"
             onClick={onOpenNewUsers24h}
-            className="w-full bg-[#10233D] border border-[#38BDF8] hover:border-sky-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer"
+            className={`w-full bg-[#10233D] border border-[#38BDF8] hover:border-sky-300 !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-all cursor-pointer ${
+              quantumMode ? 'wl-quantum-stat-pill wl-quantum-stat-sky' : ''
+            }`}
           >
             <UserPlus className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-sky-400 shrink-0" />
             <span className="text-[8px] lg:text-[11px] font-bold tracking-tight text-sky-100 whitespace-nowrap">
@@ -332,9 +381,13 @@ export function AdminSpeedometerGauge({
             onClick={onOpenSystemErrors}
             className={`w-full ${
               systemErrorsCount > 0
-                ? 'bg-[#2A121B] border border-[#EF4444] hover:border-rose-300'
-                : 'bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300'
-            } !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-colors cursor-pointer`}
+                ? `bg-[#2A121B] border border-[#EF4444] hover:border-rose-300 ${
+                    quantumMode ? 'wl-quantum-stat-pill wl-quantum-stat-rose' : ''
+                  }`
+                : `bg-[#0E2A2F] border border-[#10B981] hover:border-emerald-300 ${
+                    quantumMode ? 'wl-quantum-stat-pill wl-quantum-stat-emerald' : ''
+                  }`
+            } !min-w-0 !min-h-7 h-7 lg:!min-h-8 lg:h-8 pl-4 pr-1.5 lg:pr-3 rounded-lg flex items-center justify-center gap-1 text-center transition-all cursor-pointer`}
           >
             <AlertTriangle
               className={`w-3 h-3 lg:w-3.5 lg:h-3.5 shrink-0 ${

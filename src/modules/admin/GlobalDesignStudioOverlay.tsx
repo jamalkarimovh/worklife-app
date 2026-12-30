@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type TouchEvent as ReactTouchEvent,
 } from 'react';
 import {
@@ -12,6 +13,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BookmarkPlus,
+  Bot,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -21,18 +24,24 @@ import {
   ClipboardPaste,
   Droplets,
   Eye,
+  Grid3X3,
   GripHorizontal,
   Hand,
+  History,
   Layers,
   LayoutGrid,
+  Magnet,
   Maximize2,
   Minus,
+  MonitorSmartphone,
   Move,
   Palette,
   Plus,
   Redo2,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
+  SplitSquareHorizontal,
   SquarePlus,
   Undo2,
   X,
@@ -47,7 +56,9 @@ import {
   BLUEPRINT_BUTTON_VARIANTS,
   BLUEPRINT_COLOR_TONES,
   BLUEPRINT_ICON_LIST,
+  BLUEPRINT_WIDGET_KINDS,
   createBlueprintElement,
+  deleteBlueprintElement,
   duplicateBlueprintElement,
   formatBlueprintPlanMarkdown,
   getBlueprintsForContext,
@@ -56,10 +67,14 @@ import {
   updateBlueprintElement,
   type BlueprintButtonVariant,
   type BlueprintColorTone,
+  type BlueprintElementKind,
   type BlueprintIconName,
   type CustomBlueprintElement,
 } from './customBlueprintStore.ts';
+import { PultHelpBadge, type PultHelpKey } from './pultHelpCatalog.tsx';
 import { PultStyleEditorPanel } from './PultStyleEditorPanel.tsx';
+import { PultSuperDrawers, type PultSuperTab } from './PultSuperDrawers.tsx';
+import { saveElementAsPultTemplate } from './pultSuperStore.ts';
 import {
   addCustomButtonToContext,
   alignUniversalZoneOffsets,
@@ -391,12 +406,21 @@ function applyUniversalLayoutToDom(
             v ?? ''
           );
         }
+        for (const clsName of ['wl-pult-anim-lift', 'wl-pult-anim-pulse', 'wl-pult-anim-shimmer', 'wl-pult-anim-press']) {
+          item.el.classList.remove(clsName);
+        }
+        if (customStyle.hoverAnim && customStyle.hoverAnim !== 'none') {
+          item.el.classList.add(`wl-pult-anim-${customStyle.hoverAnim}`);
+        }
         item.el.dataset.wlCustomStyleApplied = '1';
       } else if (item.el.dataset.wlCustomStyleApplied === '1') {
         for (const k of MANAGED_CSS_KEYS) {
           item.el.style.removeProperty(
             String(k).replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`)
           );
+        }
+        for (const clsName of ['wl-pult-anim-lift', 'wl-pult-anim-pulse', 'wl-pult-anim-shimmer', 'wl-pult-anim-press']) {
+          item.el.classList.remove(clsName);
         }
         delete item.el.dataset.wlCustomStyleApplied;
       }
@@ -457,6 +481,27 @@ function applyUniversalLayoutToDom(
   return zones;
 }
 
+function PultBtnHelpWrap({
+  helpKey,
+  className = '',
+  badgePos = 'top-0.5 left-0.5',
+  children,
+}: {
+  helpKey: PultHelpKey;
+  className?: string;
+  badgePos?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`relative ${className}`}>
+      {children}
+      <span className={`absolute ${badgePos} z-10 leading-none`}>
+        <PultHelpBadge helpKey={helpKey} />
+      </span>
+    </div>
+  );
+}
+
 interface GlobalDesignStudioOverlayProps {
   isManagementAccount: boolean;
   accountUid: string;
@@ -515,10 +560,17 @@ export function GlobalDesignStudioOverlay({
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string | null>(null);
   const [editingBlueprintId, setEditingBlueprintId] = useState<string | null>(null);
   const [showCreateBtnPicker, setShowCreateBtnPicker] = useState(false);
+  const [showCreateWidgetPicker, setShowCreateWidgetPicker] = useState(false);
   const [createBtnTone, setCreateBtnTone] = useState<BlueprintColorTone>('emerald');
   const [createBtnIcon, setCreateBtnIcon] = useState<BlueprintIconName>('sparkles');
   const [styleEditorOpen, setStyleEditorOpen] = useState(false);
   const [copiedStyleClipboard, setCopiedStyleClipboard] = useState<UniversalItemStyle | null>(null);
+  const [activeSuperTab, setActiveSuperTab] = useState<PultSuperTab | null>(null);
+  const [showGridRuler, setShowGridRuler] = useState(false);
+  const [enableMagneticSnap, setEnableMagneticSnap] = useState(true);
+  const [simulatedViewport, setSimulatedViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [compareOriginalMode, setCompareOriginalMode] = useState(false);
+  const [templatesRevision, setTemplatesRevision] = useState(0);
 
   useEffect(() => {
     return subscribeWorkLifeState(() => {
@@ -572,9 +624,25 @@ export function GlobalDesignStudioOverlay({
     });
     commitBlueprints(nextItems, `Konstruktor bölməsi yaradıldı: ${created.code} (${activeContextLabel})`);
     setShowCreateBtnPicker(false);
+    setShowCreateWidgetPicker(false);
     setSelectedBlueprintId(created.id);
     setEditingBlueprintId(created.id);
     onShowToast(`${created.code} bölməsi yaradıldı — yazı və təlimatını daxil edin`);
+  };
+
+  const handleCreateBlueprintWidget = (widgetKind: BlueprintElementKind) => {
+    const { nextItems, created } = createBlueprintElement(blueprints, {
+      kind: widgetKind,
+      contextKey: activeContextKey,
+      contextLabel: activeContextLabel,
+      createdByUid: accountUid || 'admin',
+    });
+    commitBlueprints(nextItems, `Canlı vidjet yaradıldı: ${created.code} (${activeContextLabel})`);
+    setShowCreateWidgetPicker(false);
+    setShowCreateBtnPicker(false);
+    setSelectedBlueprintId(created.id);
+    setEditingBlueprintId(created.id);
+    onShowToast(`${created.code} canlı vidjeti yaradıldı — məlumat mənbəyini seçin`);
   };
 
   const handleCopyBlueprintPlan = async () => {
@@ -724,7 +792,11 @@ export function GlobalDesignStudioOverlay({
     dragStateRef.current = dragState;
   }, [dragState]);
 
-  const activeLayout = isDesignActive ? draftMap : savedMap;
+  const activeLayout = compareOriginalMode
+    ? getDefaultUniversalUiLayout()
+    : isDesignActive
+      ? draftMap
+      : savedMap;
 
   useEffect(() => {
     return subscribeUniversalLayout(() => {
@@ -1075,15 +1147,17 @@ export function GlobalDesignStudioOverlay({
     onShowToast('1 addım irəli qaytarıldı');
   };
 
-  const handleDirectionPress = (unitX: number, unitY: number) => {
-    const dx = unitX * pixelStep;
-    const dy = unitY * pixelStep;
+  const handleDirectionPress = (unitX: number, unitY: number, explicitStepPx?: number) => {
+    const step = explicitStepPx ?? pixelStep;
+    const dx = unitX * step;
+    const dy = unitY * step;
     if (selectedBlueprintId) {
       const targetBp = blueprints.find((b) => b.id === selectedBlueprintId);
       if (targetBp && !targetBp.locked) {
+        const bpStep = Math.max(8, step);
         const next = updateBlueprintElement(blueprints, targetBp.id, {
-          x: targetBp.x + dx,
-          y: targetBp.y + dy,
+          x: targetBp.x + unitX * bpStep,
+          y: targetBp.y + unitY * bpStep,
         });
         commitBlueprints(next);
         return;
@@ -1176,6 +1250,18 @@ export function GlobalDesignStudioOverlay({
   };
 
   const handleRemoveSelected = () => {
+    if (selectedBlueprintId) {
+      const targetBp = blueprints.find((b) => b.id === selectedBlueprintId);
+      if (targetBp && !targetBp.locked) {
+        commitBlueprints(
+          deleteBlueprintElement(blueprints, targetBp.id),
+          `Konstruktor elementi silindi: ${targetBp.code}`
+        );
+        setSelectedBlueprintId(null);
+        onShowToast(`${targetBp.code} silindi`);
+        return;
+      }
+    }
     if (selectedPastedId) {
       mutateDraft((prev) =>
         removePastedItem(prev, activeContextKey, selectedPastedId, true)
@@ -1194,6 +1280,103 @@ export function GlobalDesignStudioOverlay({
     }
     onShowToast('Azaltmaq üçün əvvəl düymə seçin');
   };
+
+  const handleQuickSaveTemplate = () => {
+    if (activeBlueprint) {
+      const saved = saveElementAsPultTemplate(activeBlueprint);
+      setTemplatesRevision((r) => r + 1);
+      onShowToast(`"${saved.name}" şablon kitabxanasına əlavə edildi`);
+      return;
+    }
+    const targetEl = findSelectedDomElement();
+    if (!targetEl) {
+      onShowToast('Şablon kimi saxlamaq üçün əvvəl obyekt seçin');
+      return;
+    }
+    const captured = captureComputedStyleFromElement(targetEl);
+    const { created } = createBlueprintElement([], {
+      kind: captured.kind,
+      contextKey: activeContextKey,
+      contextLabel: activeContextLabel,
+      label: captured.label,
+      width: captured.width,
+      height: captured.height,
+      customStyle: captured.style,
+      createdByUid: accountUid || 'admin',
+    });
+    const saved = saveElementAsPultTemplate(created);
+    setTemplatesRevision((r) => r + 1);
+    onShowToast(`"${saved.name}" şablon kimi yadda saxlanıldı`);
+  };
+
+  // Pro Keyboard Shortcuts while Pult is open (Arrows 1px, Shift+Arrows 8px, Ctrl+Z/Y, Ctrl+D, Delete)
+  useEffect(() => {
+    if (!isDesignActive || !isManagementAccount || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tgt = e.target as HTMLElement | null;
+      if (
+        tgt &&
+        (tgt.tagName === 'INPUT' ||
+          tgt.tagName === 'TEXTAREA' ||
+          tgt.tagName === 'SELECT' ||
+          tgt.isContentEditable)
+      ) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else if (bpUndoStack.length > 0 && selectedBlueprintId) handleUndoBlueprint();
+        else handleUndo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+        if (selectedBlueprintId) {
+          e.preventDefault();
+          const dup = duplicateBlueprintElement(
+            blueprints,
+            selectedBlueprintId,
+            accountUid || 'admin'
+          );
+          if (dup.created) {
+            commitBlueprints(dup.nextItems, `Klaviatura ilə dublikat: ${dup.created.code}`);
+            setSelectedBlueprintId(dup.created.id);
+            onShowToast(`Dublikat yaradıldı: ${dup.created.code}`);
+          }
+        }
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedBlueprintId || selectedPastedId || selected) {
+          e.preventDefault();
+          handleRemoveSelected();
+        }
+        return;
+      }
+      const step = e.shiftKey ? 8 : 1;
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        handleDirectionPress(0, -1, step);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleDirectionPress(0, 1, step);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleDirectionPress(-1, 0, step);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleDirectionPress(1, 0, step);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   const handlePickOrPaste = () => {
     if (!heldItem) {
@@ -1279,7 +1462,7 @@ export function GlobalDesignStudioOverlay({
       ? Math.max(12, Math.min(vpH - 40, floatingPos.y))
       : Math.max(16, vpH - 36);
 
-  const dpadW = Math.min(268, Math.max(220, vpW - 16));
+  const dpadW = Math.min(288, Math.max(232, vpW - 16));
   const clampedDpadX =
     dpadPos.x >= 0
       ? Math.max(4, Math.min(vpW - dpadW - 4, dpadPos.x))
@@ -1512,9 +1695,14 @@ export function GlobalDesignStudioOverlay({
         activeContextLabel={activeContextLabel}
         canEdit={isManagementAccount}
         isDesignActive={isDesignActive}
+        isBrowseMode={isBrowseMode}
         selectedId={selectedBlueprintId}
         editingId={editingBlueprintId}
         actorUid={accountUid || 'admin'}
+        showGridRuler={showGridRuler}
+        enableMagneticSnap={enableMagneticSnap}
+        simulatedViewport={simulatedViewport}
+        compareOriginalMode={compareOriginalMode}
         onSelectId={(id) => {
           setSelectedBlueprintId(id);
           if (id) {
@@ -1524,6 +1712,8 @@ export function GlobalDesignStudioOverlay({
         }}
         onEditingIdChange={setEditingBlueprintId}
         onCommitItems={commitBlueprints}
+        onExecuteUniversalAction={onExecuteAction}
+        onTemplateSaved={() => setTemplatesRevision((r) => r + 1)}
         onShowToast={onShowToast}
       />
 
@@ -1632,70 +1822,108 @@ export function GlobalDesignStudioOverlay({
                 className="w-full min-h-7 px-2 py-1 rounded-xl bg-[#162033] border border-[#334155] flex items-center justify-between gap-1 cursor-grab active:cursor-grabbing touch-none"
               >
                 <span className="text-[9.5px] font-black text-yellow-300 inline-flex items-center gap-1 truncate">
-                  <GripHorizontal className="w-4 h-4 shrink-0" />
+                  <PultHelpBadge helpKey="pult_drag_header" />
+                  <GripHorizontal className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">SÜRÜŞDÜR · PULT ({activeContextLabel})</span>
                 </span>
-                <span className="text-[8.5px] text-slate-400 font-bold shrink-0">↕↔</span>
+                <span className="inline-flex items-center gap-1 shrink-0">
+                  <PultHelpBadge helpKey="pult_shortcuts_help" />
+                  <span className="text-[8.5px] text-slate-400 font-bold">↕↔</span>
+                </span>
               </div>
 
               {/* Pult Top Controls Strip */}
               <div className="flex items-center justify-between gap-1 pb-1 border-b border-[#26354F]">
                 <div className="flex items-center gap-1 min-w-0 flex-wrap">
                   {onToggleAdminUserView && (
-                    <button
-                      type="button"
-                      data-testid="global-design-switch-mode-btn"
-                      onClick={() => {
-                        setSelected(null);
-                        setSelectedPastedId(null);
-                        onToggleAdminUserView();
-                      }}
-                      className="!min-w-0 !min-h-6 px-2 py-0.5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold cursor-pointer"
-                    >
-                      {inAdminPanel ? 'Tətbiqə Bax →' : '← Admin'}
-                    </button>
+                    <PultBtnHelpWrap helpKey="pult_switch_admin_user">
+                      <button
+                        type="button"
+                        data-testid="global-design-switch-mode-btn"
+                        onClick={() => {
+                          setSelected(null);
+                          setSelectedPastedId(null);
+                          onToggleAdminUserView();
+                        }}
+                        className="!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded bg-[#10233D] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold cursor-pointer"
+                      >
+                        {inAdminPanel ? 'Tətbiqə Bax →' : '← Admin'}
+                      </button>
+                    </PultBtnHelpWrap>
                   )}
                   {onToggleAuthPreview && (
+                    <PultBtnHelpWrap helpKey="pult_auth_preview">
+                      <button
+                        type="button"
+                        data-testid="global-design-preview-auth-btn"
+                        onClick={() => {
+                          setSelected(null);
+                          setSelectedPastedId(null);
+                          onToggleAuthPreview();
+                        }}
+                        className={`!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded border text-[8.5px] font-extrabold cursor-pointer ${
+                          inAuthPreview
+                            ? 'bg-[#2A220B] border-[#FACC15] text-yellow-200'
+                            : 'bg-[#162033] border-[#6366F1] text-indigo-200'
+                        }`}
+                      >
+                        {inAuthPreview ? '← Çıx' : 'Qeydiyyat'}
+                      </button>
+                    </PultBtnHelpWrap>
+                  )}
+                  <PultBtnHelpWrap helpKey="pult_compare_before_after">
                     <button
                       type="button"
-                      data-testid="global-design-preview-auth-btn"
+                      data-testid="pult-compare-original-btn"
                       onClick={() => {
-                        setSelected(null);
-                        setSelectedPastedId(null);
-                        onToggleAuthPreview();
+                        setCompareOriginalMode((v) => !v);
+                        onShowToast(
+                          !compareOriginalMode
+                            ? 'Əvvəlki (Orijinal) görünüş göstərilir'
+                            : 'Yeni Pult dizaynına qayıdıldı'
+                        );
                       }}
-                      className={`!min-w-0 !min-h-6 px-1.5 py-0.5 rounded border text-[8.5px] font-extrabold cursor-pointer ${
-                        inAuthPreview
-                          ? 'bg-[#2A220B] border-[#FACC15] text-yellow-200'
-                          : 'bg-[#162033] border-[#6366F1] text-indigo-200'
+                      className={`!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded border text-[8px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer ${
+                        compareOriginalMode
+                          ? 'bg-amber-500 border-white text-slate-950'
+                          : 'bg-[#162033] border-amber-400/60 text-amber-200'
                       }`}
                     >
-                      {inAuthPreview ? '← Çıx' : 'Qeydiyyat'}
+                      <SplitSquareHorizontal className="w-2.5 h-2.5" />
+                      <span>{compareOriginalMode ? 'Orijinal' : 'Müqayisə'}</span>
                     </button>
-                  )}
+                  </PultBtnHelpWrap>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    data-testid="dpad-browse-toggle-btn"
-                    onClick={() => setIsBrowseMode((v) => !v)}
-                    className={`!min-w-0 !min-h-6 px-2 py-0.5 rounded text-[8.5px] font-extrabold border cursor-pointer ${
-                      isBrowseMode
-                        ? 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
-                        : 'bg-[#162033] border-[#38BDF8] text-sky-200'
-                    }`}
-                  >
-                    {isBrowseMode ? 'Gəz ✓' : 'Seç ✓'}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="dpad-minimize-btn"
-                    aria-label={pultMinimized ? 'Pultu aç' : 'Pultu yığ'}
-                    onClick={() => setPultMinimized((v) => !v)}
-                    className="!min-w-0 !min-h-6 w-6 h-6 rounded bg-[#162033] border border-[#475569] text-slate-200 flex items-center justify-center cursor-pointer"
-                  >
-                    {pultMinimized ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-                  </button>
+                  <PultBtnHelpWrap helpKey="pult_browse_select_mode">
+                    <button
+                      type="button"
+                      data-testid="dpad-browse-toggle-btn"
+                      onClick={() => setIsBrowseMode((v) => !v)}
+                      className={`!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded text-[8.5px] font-extrabold border cursor-pointer ${
+                        isBrowseMode
+                          ? 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
+                          : 'bg-[#162033] border-[#38BDF8] text-sky-200'
+                      }`}
+                    >
+                      {isBrowseMode ? 'Gəz ✓' : 'Seç ✓'}
+                    </button>
+                  </PultBtnHelpWrap>
+                  <PultBtnHelpWrap helpKey="pult_minimize">
+                    <button
+                      type="button"
+                      data-testid="dpad-minimize-btn"
+                      aria-label={pultMinimized ? 'Pultu aç' : 'Pultu yığ'}
+                      onClick={() => setPultMinimized((v) => !v)}
+                      className="!min-w-0 !min-h-6 w-6 h-6 rounded bg-[#162033] border border-[#475569] text-slate-200 flex items-center justify-center cursor-pointer"
+                    >
+                      {pultMinimized ? (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </PultBtnHelpWrap>
                 </div>
               </div>
 
@@ -1708,192 +1936,224 @@ export function GlobalDesignStudioOverlay({
                         ? `📌 Tutuldu: ${heldItem.label}`
                         : copiedItem
                           ? `📋 Kopya: ${copiedItem.label}`
-                          : activePasted
-                            ? `📌 ${activePasted.label}`
-                            : selected
-                              ? `🎯 ${selected.label}`
-                              : isBrowseMode
-                                ? 'Bölməyə keçib Yapışdır vurun'
-                                : 'Düymə/kart seçin'}
+                          : activeBlueprint
+                            ? `✨ ${activeBlueprint.code} · ${activeBlueprint.label}`
+                            : activePasted
+                              ? `📌 ${activePasted.label}`
+                              : selected
+                                ? `🎯 ${selected.label}`
+                                : isBrowseMode
+                                  ? 'Bölməyə keçib Yapışdır vurun'
+                                  : 'Düymə/kart seçin'}
                     </span>
-                    <button
-                      type="button"
-                      data-testid="dpad-step-size-btn"
-                      onClick={() =>
-                        setPixelStep((s) => (s === 8 ? 24 : s === 24 ? 48 : 8))
-                      }
-                      className="!min-w-0 !min-h-5 px-1.5 py-0.5 rounded bg-[#162033] border border-[#38BDF8]/60 text-sky-200 text-[8.5px] font-mono font-bold shrink-0 cursor-pointer"
-                    >
-                      {pixelStep}px
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="dpad-move-mode-btn"
-                      onClick={() => setMoveMode((m) => (m === 'order' ? 'pixel' : 'order'))}
-                      className="!min-w-0 !min-h-5 px-1.5 py-0.5 rounded bg-[#24143A] border border-[#A855F7] text-purple-200 text-[8.5px] font-black inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
-                    >
-                      <Move className="w-2.5 h-2.5" />
-                      <span>{moveMode === 'pixel' ? 'Piksel' : 'Sıra'}</span>
-                    </button>
+                    <PultBtnHelpWrap helpKey="pult_pixel_step" className="shrink-0">
+                      <button
+                        type="button"
+                        data-testid="dpad-step-size-btn"
+                        onClick={() =>
+                          setPixelStep((s) => (s === 8 ? 24 : s === 24 ? 48 : 8))
+                        }
+                        className="!min-w-0 !min-h-5 pl-3.5 pr-1.5 py-0.5 rounded bg-[#162033] border border-[#38BDF8]/60 text-sky-200 text-[8.5px] font-mono font-bold cursor-pointer"
+                      >
+                        {pixelStep}px
+                      </button>
+                    </PultBtnHelpWrap>
+                    <PultBtnHelpWrap helpKey="pult_move_mode" className="shrink-0">
+                      <button
+                        type="button"
+                        data-testid="dpad-move-mode-btn"
+                        onClick={() => setMoveMode((m) => (m === 'order' ? 'pixel' : 'order'))}
+                        className="!min-w-0 !min-h-5 pl-3.5 pr-1.5 py-0.5 rounded bg-[#24143A] border border-[#A855F7] text-purple-200 text-[8.5px] font-black inline-flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <Move className="w-2.5 h-2.5" />
+                        <span>{moveMode === 'pixel' ? 'Piksel' : 'Sıra'}</span>
+                      </button>
+                    </PultBtnHelpWrap>
                   </div>
 
                   {/* Main Controller Body: Left D-Pad + Right Actions */}
                   <div className="flex items-start justify-between gap-2">
                     {/* 3x3 Unbounded D-Pad */}
                     <div className="grid grid-cols-3 gap-1 w-[112px] shrink-0">
+                      <div className="flex items-center justify-center">
+                        <PultHelpBadge helpKey="pult_dpad_arrows" />
+                      </div>
+                      <PultBtnHelpWrap helpKey="pult_dpad_arrows">
+                        <button
+                          type="button"
+                          data-testid="dpad-up-btn"
+                          aria-label="Yuxarı"
+                          onClick={() => handleDirectionPress(0, -1)}
+                          className="w-full !min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <ArrowUp className="w-4 h-4" />
+                        </button>
+                      </PultBtnHelpWrap>
                       <div />
-                      <button
-                        type="button"
-                        data-testid="dpad-up-btn"
-                        aria-label="Yuxarı"
-                        onClick={() => handleDirectionPress(0, -1)}
-                        className="!min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
-                      >
-                        <ArrowUp className="w-4 h-4" />
-                      </button>
+                      <PultBtnHelpWrap helpKey="pult_dpad_arrows">
+                        <button
+                          type="button"
+                          data-testid="dpad-left-btn"
+                          aria-label="Sola"
+                          onClick={() => handleDirectionPress(-1, 0)}
+                          className="w-full !min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <ArrowLeft className="w-4 h-4" />
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_dpad_ok">
+                        <button
+                          type="button"
+                          data-testid="dpad-ok-btn"
+                          aria-label="OK Təsdiqlə"
+                          onClick={() => handleConfirmDesignMode(false)}
+                          className="w-full !min-w-0 !min-h-8 h-8 rounded-lg bg-[#0E2A2F] border-2 border-[#10B981] text-emerald-200 text-[10px] font-black flex items-center justify-center cursor-pointer"
+                        >
+                          OK
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_dpad_arrows">
+                        <button
+                          type="button"
+                          data-testid="dpad-right-btn"
+                          aria-label="Sağa"
+                          onClick={() => handleDirectionPress(1, 0)}
+                          className="w-full !min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </PultBtnHelpWrap>
                       <div />
-                      <button
-                        type="button"
-                        data-testid="dpad-left-btn"
-                        aria-label="Sola"
-                        onClick={() => handleDirectionPress(-1, 0)}
-                        className="!min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
-                      >
-                        <ArrowLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="dpad-ok-btn"
-                        aria-label="OK Təsdiqlə"
-                        onClick={() => handleConfirmDesignMode(false)}
-                        className="!min-w-0 !min-h-8 h-8 rounded-lg bg-[#0E2A2F] border-2 border-[#10B981] text-emerald-200 text-[10px] font-black flex items-center justify-center cursor-pointer"
-                      >
-                        OK
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="dpad-right-btn"
-                        aria-label="Sağa"
-                        onClick={() => handleDirectionPress(1, 0)}
-                        className="!min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                      <div />
-                      <button
-                        type="button"
-                        data-testid="dpad-down-btn"
-                        aria-label="Aşağı"
-                        onClick={() => handleDirectionPress(0, 1)}
-                        className="!min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
-                      >
-                        <ArrowDown className="w-4 h-4" />
-                      </button>
+                      <PultBtnHelpWrap helpKey="pult_dpad_arrows">
+                        <button
+                          type="button"
+                          data-testid="dpad-down-btn"
+                          aria-label="Aşağı"
+                          onClick={() => handleDirectionPress(0, 1)}
+                          className="w-full !min-w-0 !min-h-8 h-8 rounded-lg bg-[#162033] border border-[#38BDF8] text-sky-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <ArrowDown className="w-4 h-4" />
+                        </button>
+                      </PultBtnHelpWrap>
                       <div />
                     </div>
 
                     {/* Right Column: Undo/Redo, Kopyala/Yapışdır, Tut/Yapışdır, + / - */}
                     <div className="flex-1 flex flex-col gap-1 min-w-0">
                       <div className="grid grid-cols-2 gap-1">
-                        <button
-                          type="button"
-                          data-testid="dpad-undo-btn"
-                          disabled={undoStack.length === 0}
-                          onClick={handleUndo}
-                          className="!min-w-0 !min-h-7 h-7 px-1 rounded-lg bg-[#162033] border border-[#475569] text-slate-200 text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 disabled:opacity-40 cursor-pointer"
-                        >
-                          <Undo2 className="w-3 h-3" />
-                          <span>Geri</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="dpad-redo-btn"
-                          disabled={redoStack.length === 0}
-                          onClick={handleRedo}
-                          className="!min-w-0 !min-h-7 h-7 px-1 rounded-lg bg-[#162033] border border-[#475569] text-slate-200 text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 disabled:opacity-40 cursor-pointer"
-                        >
-                          <Redo2 className="w-3 h-3" />
-                          <span>İrəli</span>
-                        </button>
+                        <PultBtnHelpWrap helpKey="pult_undo">
+                          <button
+                            type="button"
+                            data-testid="dpad-undo-btn"
+                            disabled={undoStack.length === 0}
+                            onClick={handleUndo}
+                            className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#162033] border border-[#475569] text-slate-200 text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Undo2 className="w-3 h-3" />
+                            <span>Geri</span>
+                          </button>
+                        </PultBtnHelpWrap>
+                        <PultBtnHelpWrap helpKey="pult_redo">
+                          <button
+                            type="button"
+                            data-testid="dpad-redo-btn"
+                            disabled={redoStack.length === 0}
+                            onClick={handleRedo}
+                            className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#162033] border border-[#475569] text-slate-200 text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Redo2 className="w-3 h-3" />
+                            <span>İrəli</span>
+                          </button>
+                        </PultBtnHelpWrap>
                       </div>
 
                       <div className="grid grid-cols-2 gap-1">
+                        <PultBtnHelpWrap helpKey="pult_copy">
+                          <button
+                            type="button"
+                            data-testid="dpad-copy-btn"
+                            onClick={handleCopySelected}
+                            className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#10233D] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <ClipboardCopy className="w-2.5 h-2.5 shrink-0" />
+                            <span>Kopyala</span>
+                          </button>
+                        </PultBtnHelpWrap>
+                        <PultBtnHelpWrap helpKey="pult_paste">
+                          <button
+                            type="button"
+                            data-testid="dpad-paste-btn"
+                            onClick={handlePasteCopied}
+                            className={`w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg border text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                              copiedItem
+                                ? 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
+                                : 'bg-[#162033] border-[#475569] text-slate-400'
+                            }`}
+                          >
+                            <ClipboardPaste className="w-2.5 h-2.5 shrink-0" />
+                            <span>Yapışdır</span>
+                          </button>
+                        </PultBtnHelpWrap>
+                      </div>
+
+                      <PultBtnHelpWrap helpKey="pult_pick_hold">
                         <button
                           type="button"
-                          data-testid="dpad-copy-btn"
-                          onClick={handleCopySelected}
-                          className="!min-w-0 !min-h-7 h-7 px-1 rounded-lg bg-[#10233D] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer"
-                        >
-                          <ClipboardCopy className="w-3 h-3 shrink-0" />
-                          <span>Kopyala</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="dpad-paste-btn"
-                          onClick={handlePasteCopied}
-                          className={`!min-w-0 !min-h-7 h-7 px-1 rounded-lg border text-[8.5px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer ${
-                            copiedItem
+                          data-testid="dpad-pick-paste-btn"
+                          onClick={handlePickOrPaste}
+                          className={`w-full !min-w-0 !min-h-8 h-8 pl-3.5 pr-2 rounded-lg border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${
+                            heldItem
                               ? 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
-                              : 'bg-[#162033] border-[#475569] text-slate-400'
+                              : isGrabArming
+                                ? 'bg-[#10233D] border-[#38BDF8] text-sky-200'
+                                : 'bg-[#2A220B] border-[#FACC15] text-yellow-200'
                           }`}
                         >
-                          <ClipboardPaste className="w-3 h-3 shrink-0" />
-                          <span>Yapışdır</span>
+                          {heldItem ? (
+                            <>
+                              <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
+                              <span>Yapışdır</span>
+                            </>
+                          ) : (
+                            <>
+                              <Hand className="w-3.5 h-3.5 shrink-0" />
+                              <span>{isGrabArming ? 'Seçin...' : 'Tut'}</span>
+                            </>
+                          )}
                         </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        data-testid="dpad-pick-paste-btn"
-                        onClick={handlePickOrPaste}
-                        className={`!min-w-0 !min-h-8 h-8 px-2 rounded-lg border text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${
-                          heldItem
-                            ? 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
-                            : isGrabArming
-                              ? 'bg-[#10233D] border-[#38BDF8] text-sky-200'
-                              : 'bg-[#2A220B] border-[#FACC15] text-yellow-200'
-                        }`}
-                      >
-                        {heldItem ? (
-                          <>
-                            <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
-                            <span>Yapışdır</span>
-                          </>
-                        ) : (
-                          <>
-                            <Hand className="w-3.5 h-3.5 shrink-0" />
-                            <span>{isGrabArming ? 'Seçin...' : 'Tut'}</span>
-                          </>
-                        )}
-                      </button>
+                      </PultBtnHelpWrap>
 
                       <div className="grid grid-cols-2 gap-1">
-                        <button
-                          type="button"
-                          data-testid="dpad-add-btn"
-                          onClick={() => {
-                            setShowHiddenDrawer(false);
-                            setShowAddDrawer((v) => !v);
-                          }}
-                          className="!min-w-0 !min-h-7 h-7 px-1 rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-200 text-[8.5px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3 shrink-0" />
-                          <span>Artır</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="dpad-remove-btn"
-                          onClick={handleRemoveSelected}
-                          className="!min-w-0 !min-h-7 h-7 px-1 rounded-lg bg-[#2A121B] border border-[#EF4444] text-rose-200 text-[8.5px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer"
-                        >
-                          <Minus className="w-3 h-3 shrink-0" />
-                          <span>Azalt</span>
-                        </button>
+                        <PultBtnHelpWrap helpKey="pult_add_quick">
+                          <button
+                            type="button"
+                            data-testid="dpad-add-btn"
+                            onClick={() => {
+                              setShowHiddenDrawer(false);
+                              setShowAddDrawer((v) => !v);
+                            }}
+                            className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-200 text-[8.5px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3 shrink-0" />
+                            <span>Artır</span>
+                          </button>
+                        </PultBtnHelpWrap>
+                        <PultBtnHelpWrap helpKey="pult_remove_hide">
+                          <button
+                            type="button"
+                            data-testid="dpad-remove-btn"
+                            onClick={handleRemoveSelected}
+                            className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#2A121B] border border-[#EF4444] text-rose-200 text-[8.5px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <Minus className="w-3 h-3 shrink-0" />
+                            <span>Azalt</span>
+                          </button>
+                        </PultBtnHelpWrap>
                       </div>
                     </div>
                   </div>
 
-                  {/* Blueprint Constructor: "Düymə Yarat" & "Bölmə Yarat" (screen-scoped) */}
+                  {/* Blueprint Constructor: "Düymə Yarat", "Bölmə Yarat" & "Vidjet +" */}
                   <div className="rounded-xl bg-[#0B1526] border border-[#D4AF37]/60 p-1.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[8.5px] font-black text-amber-300 inline-flex items-center gap-1">
@@ -1901,57 +2161,86 @@ export function GlobalDesignStudioOverlay({
                         <span>Konstruktor ({screenBlueprintCount})</span>
                       </span>
                       <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          data-testid="pult-blueprint-undo-btn"
-                          disabled={bpUndoStack.length === 0}
-                          onClick={handleUndoBlueprint}
-                          title="Son konstruktor addımını geri al"
-                          className="!min-w-0 !min-h-5 px-1.5 rounded bg-[#162033] border border-slate-600 text-slate-200 text-[8px] font-bold disabled:opacity-40 cursor-pointer inline-flex items-center gap-0.5"
-                        >
-                          <Undo2 className="w-2.5 h-2.5" />
-                          <span>Geri Al</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="pult-copy-blueprint-plan-btn"
-                          onClick={handleCopyBlueprintPlan}
-                          title="Bu ekranın konstruktor planını kopyala"
-                          className="!min-w-0 !min-h-5 px-1.5 rounded bg-[#10233D] border border-sky-400/70 text-sky-200 text-[8px] font-bold cursor-pointer inline-flex items-center gap-0.5"
-                        >
-                          <ClipboardCopy className="w-2.5 h-2.5" />
-                          <span>Planı Kopyala</span>
-                        </button>
+                        <PultBtnHelpWrap helpKey="pult_blueprint_undo">
+                          <button
+                            type="button"
+                            data-testid="pult-blueprint-undo-btn"
+                            disabled={bpUndoStack.length === 0}
+                            onClick={handleUndoBlueprint}
+                            title="Son konstruktor addımını geri al"
+                            className="!min-w-0 !min-h-5 pl-3.5 pr-1.5 rounded bg-[#162033] border border-slate-600 text-slate-200 text-[8px] font-bold disabled:opacity-40 cursor-pointer inline-flex items-center gap-0.5"
+                          >
+                            <Undo2 className="w-2.5 h-2.5" />
+                            <span>Geri Al</span>
+                          </button>
+                        </PultBtnHelpWrap>
+                        <PultBtnHelpWrap helpKey="pult_copy_plan">
+                          <button
+                            type="button"
+                            data-testid="pult-copy-blueprint-plan-btn"
+                            onClick={handleCopyBlueprintPlan}
+                            title="Bu ekranın konstruktor planını kopyala"
+                            className="!min-w-0 !min-h-5 pl-3.5 pr-1.5 rounded bg-[#10233D] border border-sky-400/70 text-sky-200 text-[8px] font-bold cursor-pointer inline-flex items-center gap-0.5"
+                          >
+                            <ClipboardCopy className="w-2.5 h-2.5" />
+                            <span>Planı Kopyala</span>
+                          </button>
+                        </PultBtnHelpWrap>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1">
-                      <button
-                        type="button"
-                        data-testid="pult-create-button-btn"
-                        onClick={() => {
-                          setShowAddDrawer(false);
-                          setShowHiddenDrawer(false);
-                          setShowCreateBtnPicker((v) => !v);
-                        }}
-                        className={`!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg border text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${
-                          showCreateBtnPicker
-                            ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
-                            : 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
-                        }`}
-                      >
-                        <SquarePlus className="w-3 h-3 shrink-0" />
-                        <span>Düymə Yarat</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="pult-create-section-btn"
-                        onClick={handleCreateBlueprintSection}
-                        className="!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg bg-[#2A220B] border border-[#D4AF37] text-amber-200 text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Layers className="w-3 h-3 shrink-0" />
-                        <span>Bölmə Yarat</span>
-                      </button>
+                    <div className="grid grid-cols-3 gap-1">
+                      <PultBtnHelpWrap helpKey="pult_create_button">
+                        <button
+                          type="button"
+                          data-testid="pult-create-button-btn"
+                          onClick={() => {
+                            setShowAddDrawer(false);
+                            setShowHiddenDrawer(false);
+                            setShowCreateWidgetPicker(false);
+                            setShowCreateBtnPicker((v) => !v);
+                          }}
+                          className={`w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg border text-[8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            showCreateBtnPicker
+                              ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                              : 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
+                          }`}
+                        >
+                          <SquarePlus className="w-2.5 h-2.5 shrink-0" />
+                          <span>Düymə Yarat</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_create_section">
+                        <button
+                          type="button"
+                          data-testid="pult-create-section-btn"
+                          onClick={handleCreateBlueprintSection}
+                          className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#2A220B] border border-[#D4AF37] text-amber-200 text-[8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                        >
+                          <Layers className="w-2.5 h-2.5 shrink-0" />
+                          <span>Bölmə Yarat</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_create_widget">
+                        <button
+                          type="button"
+                          data-testid="pult-create-widget-btn"
+                          onClick={() => {
+                            setShowAddDrawer(false);
+                            setShowHiddenDrawer(false);
+                            setShowCreateBtnPicker(false);
+                            setShowCreateWidgetPicker((v) => !v);
+                          }}
+                          className={`w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg border text-[8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            showCreateWidgetPicker
+                              ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                              : 'bg-[#10233D] border-[#38BDF8] text-sky-200'
+                          }`}
+                        >
+                          <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                          <span>Vidjet +</span>
+                        </button>
+                      </PultBtnHelpWrap>
                     </div>
 
                     {showCreateBtnPicker && (
@@ -1989,7 +2278,9 @@ export function GlobalDesignStudioOverlay({
                                 title={t.label}
                                 onClick={() => setCreateBtnTone(t.id)}
                                 className={`!min-w-0 w-4 h-4 rounded-full border cursor-pointer ${
-                                  createBtnTone === t.id ? 'border-white scale-110' : 'border-transparent'
+                                  createBtnTone === t.id
+                                    ? 'border-white scale-110'
+                                    : 'border-transparent'
                                 }`}
                                 style={{ backgroundColor: t.swatchHex }}
                               />
@@ -2010,7 +2301,195 @@ export function GlobalDesignStudioOverlay({
                         </div>
                       </div>
                     )}
+
+                    {showCreateWidgetPicker && (
+                      <div
+                        data-testid="pult-live-widget-picker"
+                        className="rounded-lg bg-[#081121] border border-sky-400/70 p-1.5 space-y-1.5"
+                      >
+                        <p className="text-[8.5px] font-black text-sky-300">
+                          Canlı Vidjet növünü seçin (6 super komponent):
+                        </p>
+                        <div className="grid grid-cols-2 gap-1">
+                          {BLUEPRINT_WIDGET_KINDS.map((wk) => (
+                            <button
+                              key={wk.id}
+                              type="button"
+                              data-testid={`pult-widget-kind-${wk.id}`}
+                              onClick={() => handleCreateBlueprintWidget(wk.id)}
+                              className="!min-w-0 p-1.5 rounded-lg bg-[#10233D] hover:bg-[#0B4F3F] border border-sky-500/50 hover:border-[#D4AF37] text-left cursor-pointer transition-colors"
+                            >
+                              <span className="block text-[8.5px] font-black text-white leading-tight">
+                                {wk.label}
+                              </span>
+                              <span className="block text-[7.5px] text-slate-300 truncate">
+                                {wk.shortDesc}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
+
+                  {/* SUPER STUDIO TOOLS: Tor, Maqnit, Cihaz + Qatlar, Şablonlar, Versiyalar, AI */}
+                  <div className="rounded-xl bg-[#0B1526] border border-sky-500/45 p-1.5 space-y-1">
+                    <div className="grid grid-cols-3 gap-1">
+                      <PultBtnHelpWrap helpKey="pult_grid_toggle">
+                        <button
+                          type="button"
+                          data-testid="pult-toggle-grid-btn"
+                          onClick={() => setShowGridRuler((v) => !v)}
+                          className={`w-full !min-w-0 !min-h-6 h-6 pl-3 pr-1 rounded-lg border text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            showGridRuler
+                              ? 'bg-[#0E2A2F] border-[#10B981] text-emerald-200'
+                              : 'bg-[#111B2E] border-slate-600 text-slate-300'
+                          }`}
+                        >
+                          <Grid3X3 className="w-2.5 h-2.5" />
+                          <span>Tor</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_snap_toggle">
+                        <button
+                          type="button"
+                          data-testid="pult-toggle-snap-btn"
+                          onClick={() => setEnableMagneticSnap((v) => !v)}
+                          className={`w-full !min-w-0 !min-h-6 h-6 pl-3 pr-1 rounded-lg border text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            enableMagneticSnap
+                              ? 'bg-[#10233D] border-[#38BDF8] text-sky-200'
+                              : 'bg-[#111B2E] border-slate-600 text-slate-400'
+                          }`}
+                        >
+                          <Magnet className="w-2.5 h-2.5" />
+                          <span>Maqnit</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_viewport_sim">
+                        <button
+                          type="button"
+                          data-testid="pult-viewport-sim-btn"
+                          onClick={() =>
+                            setSimulatedViewport((cur) =>
+                              cur === 'desktop' ? 'tablet' : cur === 'tablet' ? 'mobile' : 'desktop'
+                            )
+                          }
+                          className={`w-full !min-w-0 !min-h-6 h-6 pl-3 pr-1 rounded-lg border text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            simulatedViewport !== 'desktop'
+                              ? 'bg-[#24143A] border-purple-400 text-purple-200'
+                              : 'bg-[#111B2E] border-slate-600 text-slate-300'
+                          }`}
+                        >
+                          <MonitorSmartphone className="w-2.5 h-2.5" />
+                          <span>
+                            {simulatedViewport === 'mobile'
+                              ? 'Mobil'
+                              : simulatedViewport === 'tablet'
+                                ? 'Planşet'
+                                : 'PC'}
+                          </span>
+                        </button>
+                      </PultBtnHelpWrap>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1">
+                      <PultBtnHelpWrap helpKey="pult_layers_panel">
+                        <button
+                          type="button"
+                          data-testid="pult-tool-layers-btn"
+                          onClick={() =>
+                            setActiveSuperTab((cur) => (cur === 'layers' ? null : 'layers'))
+                          }
+                          className={`w-full !min-w-0 !min-h-6 h-6 pl-3 pr-0.5 rounded-lg border text-[7.8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            activeSuperTab === 'layers'
+                              ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                              : 'bg-[#111B2E] border-sky-500/50 text-sky-200'
+                          }`}
+                        >
+                          <Layers className="w-2.5 h-2.5 shrink-0" />
+                          <span>Qatlar</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_templates_panel">
+                        <button
+                          type="button"
+                          data-testid="pult-tool-templates-btn"
+                          onClick={() =>
+                            setActiveSuperTab((cur) => (cur === 'templates' ? null : 'templates'))
+                          }
+                          className={`w-full !min-w-0 !min-h-6 h-6 pl-3 pr-0.5 rounded-lg border text-[7.8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            activeSuperTab === 'templates'
+                              ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                              : 'bg-[#111B2E] border-purple-500/50 text-purple-200'
+                          }`}
+                        >
+                          <BookmarkPlus className="w-2.5 h-2.5 shrink-0" />
+                          <span>Şablon</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_snapshots_panel">
+                        <button
+                          type="button"
+                          data-testid="pult-tool-snapshots-btn"
+                          onClick={() =>
+                            setActiveSuperTab((cur) => (cur === 'snapshots' ? null : 'snapshots'))
+                          }
+                          className={`w-full !min-w-0 !min-h-6 h-6 pl-3 pr-0.5 rounded-lg border text-[7.8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            activeSuperTab === 'snapshots'
+                              ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                              : 'bg-[#111B2E] border-emerald-500/50 text-emerald-200'
+                          }`}
+                        >
+                          <History className="w-2.5 h-2.5 shrink-0" />
+                          <span>Versiya</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                      <PultBtnHelpWrap helpKey="pult_ai_commander">
+                        <button
+                          type="button"
+                          data-testid="pult-tool-ai-btn"
+                          onClick={() => setActiveSuperTab((cur) => (cur === 'ai' ? null : 'ai'))}
+                          className={`w-full !min-w-0 !min-h-6 h-6 pl-3 pr-0.5 rounded-lg border text-[7.8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                            activeSuperTab === 'ai'
+                              ? 'bg-[#2A220B] border-[#FACC15] text-yellow-200'
+                              : 'bg-[#1A1508] border-amber-500/60 text-amber-200'
+                          }`}
+                        >
+                          <Bot className="w-2.5 h-2.5 shrink-0" />
+                          <span>AI</span>
+                        </button>
+                      </PultBtnHelpWrap>
+                    </div>
+                  </div>
+
+                  {/* Active Super Drawer (Layers / Templates / Snapshots / AI) */}
+                  {activeSuperTab && (
+                    <PultSuperDrawers
+                      activeTab={activeSuperTab}
+                      activeContextKey={activeContextKey}
+                      activeContextLabel={activeContextLabel}
+                      actorUid={accountUid || 'super_admin'}
+                      blueprints={blueprints}
+                      selectedBlueprintId={selectedBlueprintId}
+                      draftLayoutMap={draftMap}
+                      templatesRevision={templatesRevision}
+                      onSelectBlueprintId={(id) => {
+                        setSelectedBlueprintId(id);
+                        if (id) {
+                          setSelected(null);
+                          setSelectedPastedId(null);
+                        }
+                      }}
+                      onEditBlueprintId={setEditingBlueprintId}
+                      onCommitBlueprints={commitBlueprints}
+                      onRestoreLayoutMap={(restored) => {
+                        setDraftMap(restored);
+                        setSavedMap(restored);
+                      }}
+                      onClose={() => setActiveSuperTab(null)}
+                      onShowToast={onShowToast}
+                    />
+                  )}
 
                   {/* Quick Add Button Drawer (+) inside Pult */}
                   {showAddDrawer && (
@@ -2113,114 +2592,139 @@ export function GlobalDesignStudioOverlay({
                               : selected?.label}
                         </span>
                       </p>
-                      <div className="grid grid-cols-2 gap-1">
-                        <button
-                          type="button"
-                          data-testid="pult-edit-selected-btn"
-                          onClick={() => setStyleEditorOpen((v) => !v)}
-                          className={`!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg border text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer ${
-                            styleEditorOpen
-                              ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
-                              : 'bg-[#2A220B] border-[#D4AF37] text-amber-200'
-                          }`}
-                        >
-                          <Palette className="w-3 h-3 shrink-0" />
-                          <span>Redaktə Et</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="pult-clone-exact-btn"
-                          onClick={handleExactCloneSelected}
-                          className="!min-w-0 !min-h-7 h-7 px-1.5 rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-200 text-[8.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <ClipboardCopy className="w-3 h-3 shrink-0" />
-                          <span>Birebir Düzəlt</span>
-                        </button>
+                      <div className="grid grid-cols-3 gap-1">
+                        <PultBtnHelpWrap helpKey="pult_edit_style">
+                          <button
+                            type="button"
+                            data-testid="pult-edit-selected-btn"
+                            onClick={() => setStyleEditorOpen((v) => !v)}
+                            className={`w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg border text-[8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                              styleEditorOpen
+                                ? 'bg-[#0B4F3F] border-[#D4AF37] text-white'
+                                : 'bg-[#2A220B] border-[#D4AF37] text-amber-200'
+                            }`}
+                          >
+                            <Palette className="w-2.5 h-2.5 shrink-0" />
+                            <span>Redaktə Et</span>
+                          </button>
+                        </PultBtnHelpWrap>
+                        <PultBtnHelpWrap helpKey="pult_exact_clone">
+                          <button
+                            type="button"
+                            data-testid="pult-clone-exact-btn"
+                            onClick={handleExactCloneSelected}
+                            className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#0E2A2F] border border-[#10B981] text-emerald-200 text-[8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <ClipboardCopy className="w-2.5 h-2.5 shrink-0" />
+                            <span>Birebir Düzəlt</span>
+                          </button>
+                        </PultBtnHelpWrap>
+                        <PultBtnHelpWrap helpKey="pult_save_as_template">
+                          <button
+                            type="button"
+                            data-testid="pult-save-template-quick-btn"
+                            onClick={handleQuickSaveTemplate}
+                            className="w-full !min-w-0 !min-h-7 h-7 pl-3 pr-1 rounded-lg bg-[#24143A] border border-purple-400 text-purple-200 text-[8px] font-black inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <BookmarkPlus className="w-2.5 h-2.5 shrink-0" />
+                            <span>Şablon +</span>
+                          </button>
+                        </PultBtnHelpWrap>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {selected && (
                           <>
-                            <button
-                              type="button"
-                              data-testid="global-design-move-prev-btn"
-                              onClick={() =>
-                                mutateDraft((prev) =>
-                                  stepUniversalZoneItem(
-                                    prev,
-                                    selected.zoneId,
-                                    selected.siblingKeys,
-                                    selected.itemKey,
-                                    -1
+                            <PultBtnHelpWrap helpKey="pult_order_prev_next">
+                              <button
+                                type="button"
+                                data-testid="global-design-move-prev-btn"
+                                onClick={() =>
+                                  mutateDraft((prev) =>
+                                    stepUniversalZoneItem(
+                                      prev,
+                                      selected.zoneId,
+                                      selected.siblingKeys,
+                                      selected.itemKey,
+                                      -1
+                                    )
                                   )
-                                )
-                              }
-                              className="!min-w-0 !min-h-6 px-1.5 py-0.5 rounded bg-[#162033] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
-                            >
-                              <ArrowLeft className="w-2.5 h-2.5" />
-                              <span>Önə</span>
-                            </button>
-                            <button
-                              type="button"
-                              data-testid="global-design-move-next-btn"
-                              onClick={() =>
-                                mutateDraft((prev) =>
-                                  stepUniversalZoneItem(
-                                    prev,
-                                    selected.zoneId,
-                                    selected.siblingKeys,
-                                    selected.itemKey,
-                                    1
+                                }
+                                className="!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded bg-[#162033] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <ArrowLeft className="w-2.5 h-2.5" />
+                                <span>Önə</span>
+                              </button>
+                            </PultBtnHelpWrap>
+                            <PultBtnHelpWrap helpKey="pult_order_prev_next">
+                              <button
+                                type="button"
+                                data-testid="global-design-move-next-btn"
+                                onClick={() =>
+                                  mutateDraft((prev) =>
+                                    stepUniversalZoneItem(
+                                      prev,
+                                      selected.zoneId,
+                                      selected.siblingKeys,
+                                      selected.itemKey,
+                                      1
+                                    )
                                   )
-                                )
-                              }
-                              className="!min-w-0 !min-h-6 px-1.5 py-0.5 rounded bg-[#162033] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
-                            >
-                              <span>Sonra</span>
-                              <ArrowRight className="w-2.5 h-2.5" />
-                            </button>
+                                }
+                                className="!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded bg-[#162033] border border-[#38BDF8] text-sky-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <span>Sonra</span>
+                                <ArrowRight className="w-2.5 h-2.5" />
+                              </button>
+                            </PultBtnHelpWrap>
+                            <PultBtnHelpWrap helpKey="pult_cycle_size">
+                              <button
+                                type="button"
+                                data-testid="global-design-size-btn"
+                                onClick={() =>
+                                  mutateDraft((prev) =>
+                                    cycleUniversalItemSize(prev, selected.zoneId, selected.itemKey)
+                                  )
+                                }
+                                className="!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded bg-[#24143A] border border-[#A855F7] text-purple-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Maximize2 className="w-2.5 h-2.5" />
+                                <span>{selectedSizeLabel}</span>
+                              </button>
+                            </PultBtnHelpWrap>
+                            <PultBtnHelpWrap helpKey="pult_reset_offset">
+                              <button
+                                type="button"
+                                data-testid="dpad-reset-offset-btn"
+                                onClick={() => {
+                                  mutateDraft((prev) =>
+                                    resetUniversalItemOffset(prev, selected.zoneId, selected.itemKey)
+                                  );
+                                  onShowToast('Yer sürüşməsi sıfırlandı');
+                                }}
+                                className="!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded bg-[#162033] border border-[#F97316] text-orange-300 text-[8.5px] font-bold inline-flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                <span>Sıfırla</span>
+                              </button>
+                            </PultBtnHelpWrap>
+                          </>
+                        )}
+                        {activePasted && (
+                          <PultBtnHelpWrap helpKey="pult_cycle_size">
                             <button
                               type="button"
                               data-testid="global-design-size-btn"
                               onClick={() =>
                                 mutateDraft((prev) =>
-                                  cycleUniversalItemSize(prev, selected.zoneId, selected.itemKey)
+                                  cyclePastedItemSize(prev, activeContextKey, activePasted.id)
                                 )
                               }
-                              className="!min-w-0 !min-h-6 px-1.5 py-0.5 rounded bg-[#24143A] border border-[#A855F7] text-purple-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
+                              className="!min-w-0 !min-h-6 pl-3.5 pr-1.5 py-0.5 rounded bg-[#24143A] border border-[#A855F7] text-purple-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
                             >
                               <Maximize2 className="w-2.5 h-2.5" />
-                              <span>{selectedSizeLabel}</span>
+                              <span>Ölçü</span>
                             </button>
-                            <button
-                              type="button"
-                              data-testid="dpad-reset-offset-btn"
-                              onClick={() => {
-                                mutateDraft((prev) =>
-                                  resetUniversalItemOffset(prev, selected.zoneId, selected.itemKey)
-                                );
-                                onShowToast('Yer sürüşməsi sıfırlandı');
-                              }}
-                              className="!min-w-0 !min-h-6 px-1.5 py-0.5 rounded bg-[#162033] border border-[#F97316] text-orange-300 text-[8.5px] font-bold inline-flex items-center gap-0.5 cursor-pointer"
-                            >
-                              <RotateCcw className="w-2.5 h-2.5" />
-                              <span>Sıfırla</span>
-                            </button>
-                          </>
-                        )}
-                        {activePasted && (
-                          <button
-                            type="button"
-                            data-testid="global-design-size-btn"
-                            onClick={() =>
-                              mutateDraft((prev) =>
-                                cyclePastedItemSize(prev, activeContextKey, activePasted.id)
-                              )
-                            }
-                            className="!min-w-0 !min-h-6 px-1.5 py-0.5 rounded bg-[#24143A] border border-[#A855F7] text-purple-200 text-[8.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer"
-                          >
-                            <Maximize2 className="w-2.5 h-2.5" />
-                            <span>Ölçü</span>
-                          </button>
+                          </PultBtnHelpWrap>
                         )}
                       </div>
                     </div>
@@ -2275,85 +2779,95 @@ export function GlobalDesignStudioOverlay({
 
                   {/* Extra Design Features: Group Move, Opacity & Auto-Align */}
                   <div className="grid grid-cols-3 gap-1">
-                    <button
-                      type="button"
-                      data-testid="dpad-group-mode-btn"
-                      onClick={() => {
-                        setGroupMode((v) => !v);
-                        if (groupMode) setSelectedGroup([]);
-                      }}
-                      className={`!min-w-0 !min-h-6 px-1.5 py-0.5 rounded-lg border text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer ${
-                        groupMode
-                          ? 'bg-[#2A220B] border-[#FACC15] text-yellow-200'
-                          : 'bg-[#111B2E] border-[#334155] text-slate-300'
-                      }`}
-                    >
-                      <Layers className="w-2.5 h-2.5 shrink-0" />
-                      <span>Qrup ({selectedGroup.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="dpad-opacity-btn"
-                      onClick={() => {
-                        if (!selected) {
-                          onShowToast('Şəffaflıq üçün əvvəl obyekt seçin');
-                          return;
-                        }
-                        mutateDraft((prev) =>
-                          cycleUniversalItemOpacity(prev, selected.zoneId, selected.itemKey)
-                        );
-                      }}
-                      className="!min-w-0 !min-h-6 px-1.5 py-0.5 rounded-lg bg-[#111B2E] border border-[#38BDF8]/60 text-sky-200 text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer"
-                    >
-                      <Droplets className="w-2.5 h-2.5 shrink-0" />
-                      <span>Şəffaf {selectedOpacityPct}%</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="dpad-auto-align-btn"
-                      onClick={() => {
-                        const targetZone = selected?.zoneId;
-                        if (!targetZone) {
-                          onShowToast('Nizamlamaq üçün əvvəl bölmədən obyekt seçin');
-                          return;
-                        }
-                        mutateDraft((prev) => alignUniversalZoneOffsets(prev, targetZone, 16));
-                        onShowToast('Bölmə elementləri nizamlandı');
-                      }}
-                      className="!min-w-0 !min-h-6 px-1.5 py-0.5 rounded-lg bg-[#111B2E] border border-[#10B981]/60 text-emerald-200 text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer"
-                    >
-                      <AlignCenter className="w-2.5 h-2.5 shrink-0" />
-                      <span>Nizamla</span>
-                    </button>
+                    <PultBtnHelpWrap helpKey="pult_group_mode">
+                      <button
+                        type="button"
+                        data-testid="dpad-group-mode-btn"
+                        onClick={() => {
+                          setGroupMode((v) => !v);
+                          if (groupMode) setSelectedGroup([]);
+                        }}
+                        className={`w-full !min-w-0 !min-h-6 pl-3 pr-1 py-0.5 rounded-lg border text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer ${
+                          groupMode
+                            ? 'bg-[#2A220B] border-[#FACC15] text-yellow-200'
+                            : 'bg-[#111B2E] border-[#334155] text-slate-300'
+                        }`}
+                      >
+                        <Layers className="w-2.5 h-2.5 shrink-0" />
+                        <span>Qrup ({selectedGroup.length})</span>
+                      </button>
+                    </PultBtnHelpWrap>
+                    <PultBtnHelpWrap helpKey="pult_opacity">
+                      <button
+                        type="button"
+                        data-testid="dpad-opacity-btn"
+                        onClick={() => {
+                          if (!selected) {
+                            onShowToast('Şəffaflıq üçün əvvəl obyekt seçin');
+                            return;
+                          }
+                          mutateDraft((prev) =>
+                            cycleUniversalItemOpacity(prev, selected.zoneId, selected.itemKey)
+                          );
+                        }}
+                        className="w-full !min-w-0 !min-h-6 pl-3 pr-1 py-0.5 rounded-lg bg-[#111B2E] border border-[#38BDF8]/60 text-sky-200 text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                      >
+                        <Droplets className="w-2.5 h-2.5 shrink-0" />
+                        <span>Şəffaf {selectedOpacityPct}%</span>
+                      </button>
+                    </PultBtnHelpWrap>
+                    <PultBtnHelpWrap helpKey="pult_auto_align">
+                      <button
+                        type="button"
+                        data-testid="dpad-auto-align-btn"
+                        onClick={() => {
+                          const targetZone = selected?.zoneId;
+                          if (!targetZone) {
+                            onShowToast('Nizamlamaq üçün əvvəl bölmədən obyekt seçin');
+                            return;
+                          }
+                          mutateDraft((prev) => alignUniversalZoneOffsets(prev, targetZone, 16));
+                          onShowToast('Bölmə elementləri nizamlandı');
+                        }}
+                        className="w-full !min-w-0 !min-h-6 pl-3 pr-1 py-0.5 rounded-lg bg-[#111B2E] border border-[#10B981]/60 text-emerald-200 text-[8px] font-extrabold inline-flex items-center justify-center gap-0.5 cursor-pointer"
+                      >
+                        <AlignCenter className="w-2.5 h-2.5 shrink-0" />
+                        <span>Nizamla</span>
+                      </button>
+                    </PultBtnHelpWrap>
                   </div>
 
                   {/* Utility Strip: Gizli (N) + Reset Zone */}
                   <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      data-testid="global-design-hidden-btn"
-                      onClick={() => {
-                        setShowAddDrawer(false);
-                        setShowHiddenDrawer((v) => !v);
-                      }}
-                      className="flex-1 !min-w-0 !min-h-7 px-2 py-0.5 rounded-lg bg-[#111B2E] border border-[#38BDF8] text-sky-200 text-[9px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Eye className="w-3 h-3" />
-                      <span>Gizli ({hiddenList.length})</span>
-                    </button>
-                    {selected && (
+                    <PultBtnHelpWrap helpKey="pult_hidden_drawer" className="flex-1 min-w-0">
                       <button
                         type="button"
-                        data-testid="global-design-reset-zone-btn"
+                        data-testid="global-design-hidden-btn"
                         onClick={() => {
-                          mutateDraft((prev) => resetUniversalZone(prev, selected.zoneId));
-                          setSelected(null);
-                          onShowToast('Bölmə sıfırlandı');
+                          setShowAddDrawer(false);
+                          setShowHiddenDrawer((v) => !v);
                         }}
-                        className="!min-w-0 !min-h-7 px-2 py-0.5 rounded-lg bg-[#162033] border border-[#F97316] text-orange-300 text-[9px] font-extrabold cursor-pointer"
+                        className="w-full !min-w-0 !min-h-7 pl-3.5 pr-2 py-0.5 rounded-lg bg-[#111B2E] border border-[#38BDF8] text-sky-200 text-[9px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
                       >
-                        Bölmə Sıfırla
+                        <Eye className="w-3 h-3" />
+                        <span>Gizli ({hiddenList.length})</span>
                       </button>
+                    </PultBtnHelpWrap>
+                    {selected && (
+                      <PultBtnHelpWrap helpKey="pult_reset_zone">
+                        <button
+                          type="button"
+                          data-testid="global-design-reset-zone-btn"
+                          onClick={() => {
+                            mutateDraft((prev) => resetUniversalZone(prev, selected.zoneId));
+                            setSelected(null);
+                            onShowToast('Bölmə sıfırlandı');
+                          }}
+                          className="!min-w-0 !min-h-7 pl-3.5 pr-2 py-0.5 rounded-lg bg-[#162033] border border-[#F97316] text-orange-300 text-[9px] font-extrabold cursor-pointer"
+                        >
+                          Bölmə Sıfırla
+                        </button>
+                      </PultBtnHelpWrap>
                     )}
                     {heldItem && (
                       <button
@@ -2417,34 +2931,40 @@ export function GlobalDesignStudioOverlay({
               {/* INTEGRATED PULT FOOTER: LƏĞV ET + TƏSDİQLƏ + HƏR KƏS ÜÇÜN TƏSDİQLƏ */}
               <div className="space-y-1 pt-1 border-t border-[#26354F]">
                 <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="global-design-cancel-btn"
-                    onClick={handleCancelDesignMode}
-                    className="!min-w-0 !min-h-8 px-2 py-1 rounded-xl bg-[#2A121B] border border-[#EF4444] text-rose-200 text-[10px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Ləğv et</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="global-design-confirm-btn"
-                    onClick={() => handleConfirmDesignMode(false)}
-                    className="!min-w-0 !min-h-8 px-2 py-1 rounded-xl bg-[#0E2A2F] border-2 border-[#10B981] text-emerald-200 text-[10px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Təsdiqlə</span>
-                  </button>
+                  <PultBtnHelpWrap helpKey="pult_cancel">
+                    <button
+                      type="button"
+                      data-testid="global-design-cancel-btn"
+                      onClick={handleCancelDesignMode}
+                      className="w-full !min-w-0 !min-h-8 pl-3.5 pr-2 py-1 rounded-xl bg-[#2A121B] border border-[#EF4444] text-rose-200 text-[10px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Ləğv et</span>
+                    </button>
+                  </PultBtnHelpWrap>
+                  <PultBtnHelpWrap helpKey="pult_confirm_mine">
+                    <button
+                      type="button"
+                      data-testid="global-design-confirm-btn"
+                      onClick={() => handleConfirmDesignMode(false)}
+                      className="w-full !min-w-0 !min-h-8 pl-3.5 pr-2 py-1 rounded-xl bg-[#0E2A2F] border-2 border-[#10B981] text-emerald-200 text-[10px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Təsdiqlə</span>
+                    </button>
+                  </PultBtnHelpWrap>
                 </div>
-                <button
-                  type="button"
-                  data-testid="global-design-confirm-all-btn"
-                  onClick={() => handleConfirmDesignMode(true)}
-                  className="w-full !min-w-0 !min-h-8 px-2 py-1 rounded-xl bg-[#2A220B] border-2 border-[#FACC15] text-yellow-200 text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5 shrink-0" />
-                  <span>Hər kəs üçün təsdiqlə</span>
-                </button>
+                <PultBtnHelpWrap helpKey="pult_confirm_all">
+                  <button
+                    type="button"
+                    data-testid="global-design-confirm-all-btn"
+                    onClick={() => handleConfirmDesignMode(true)}
+                    className="w-full !min-w-0 !min-h-8 pl-4 pr-2 py-1 rounded-xl bg-[#2A220B] border-2 border-[#FACC15] text-yellow-200 text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>Hər kəs üçün təsdiqlə</span>
+                  </button>
+                </PultBtnHelpWrap>
               </div>
             </div>
           )}
@@ -2459,89 +2979,95 @@ export function GlobalDesignStudioOverlay({
             className="fixed z-[85] select-none touch-none opacity-85 hover:opacity-100 transition-opacity"
           >
             {floatingPos.collapsed ? (
-              <button
-                type="button"
-                data-testid="global-floating-design-expand-btn"
-                aria-label="Dizayn düyməsini aç"
-                onClick={() => {
-                  if (suppressFabClickRef.current) {
-                    suppressFabClickRef.current = false;
-                    return;
-                  }
-                  const curW = typeof window !== 'undefined' ? window.innerWidth : vpW;
-                  const onLeft = clampedX < curW / 2;
-                  const next = {
-                    x: onLeft ? 6 : Math.max(6, curW - FAB_EXPANDED_W - 6),
-                    y: clampedY,
-                    collapsed: false,
-                  };
-                  setFloatingPos(next);
-                  saveFloatingDesignPos(next);
-                }}
-                className={`!min-w-0 !min-h-10 w-7 h-10 bg-[#2A220B] border-2 border-[#FACC15] text-yellow-300 flex items-center justify-center cursor-pointer touch-none ${
-                  clampedX < vpW / 2
-                    ? 'rounded-r-xl rounded-l-none border-l-0'
-                    : 'rounded-l-xl rounded-r-none border-r-0'
-                }`}
-              >
-                {clampedX < vpW / 2 ? (
-                  <ChevronRight className="w-4 h-4" />
-                ) : (
-                  <ChevronLeft className="w-4 h-4" />
-                )}
-              </button>
-            ) : (
-              <div className="flex items-center rounded-xl bg-[#111B2E] border border-[#FACC15]/90 overflow-hidden touch-none shadow-lg">
+              <PultBtnHelpWrap helpKey="fab_collapse">
                 <button
                   type="button"
-                  data-testid="global-floating-design-btn"
-                  onClick={() => {
-                    if (suppressFabClickRef.current) {
-                      suppressFabClickRef.current = false;
-                      return;
-                    }
-                    if (isDesignActive) {
-                      handleCancelDesignMode();
-                    } else {
-                      handleOpenDesignMode();
-                    }
-                  }}
-                  className={`!min-w-0 !min-h-7 h-7 px-2 inline-flex items-center gap-1 text-[9.5px] font-black cursor-pointer touch-none ${
-                    isDesignActive
-                      ? 'bg-[#0E2A2F] text-emerald-300'
-                      : 'bg-[#2A220B] text-yellow-300'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3 h-3 shrink-0" />
-                  <span>{isDesignActive ? 'Açıq' : 'Dizayn'}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="global-floating-design-collapse-btn"
-                  aria-label="Dizayn düyməsini yığ"
+                  data-testid="global-floating-design-expand-btn"
+                  aria-label="Dizayn düyməsini aç"
                   onClick={() => {
                     if (suppressFabClickRef.current) {
                       suppressFabClickRef.current = false;
                       return;
                     }
                     const curW = typeof window !== 'undefined' ? window.innerWidth : vpW;
-                    const snapLeft = clampedX + FAB_EXPANDED_W / 2 < curW / 2;
+                    const onLeft = clampedX < curW / 2;
                     const next = {
-                      x: snapLeft ? 0 : Math.max(0, curW - FAB_COLLAPSED_W),
+                      x: onLeft ? 6 : Math.max(6, curW - FAB_EXPANDED_W - 6),
                       y: clampedY,
-                      collapsed: true,
+                      collapsed: false,
                     };
                     setFloatingPos(next);
                     saveFloatingDesignPos(next);
                   }}
-                  className="!min-w-0 !min-h-7 w-5 h-7 bg-[#162033] border-l border-[#334155] text-slate-300 flex items-center justify-center cursor-pointer touch-none"
+                  className={`!min-w-0 !min-h-10 w-7 h-10 bg-[#2A220B] border-2 border-[#FACC15] text-yellow-300 flex items-center justify-center cursor-pointer touch-none ${
+                    clampedX < vpW / 2
+                      ? 'rounded-r-xl rounded-l-none border-l-0'
+                      : 'rounded-l-xl rounded-r-none border-r-0'
+                  }`}
                 >
                   {clampedX < vpW / 2 ? (
-                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-4 h-4" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronLeft className="w-4 h-4" />
                   )}
                 </button>
+              </PultBtnHelpWrap>
+            ) : (
+              <div className="flex items-center rounded-xl bg-[#111B2E] border border-[#FACC15]/90 overflow-hidden touch-none shadow-lg">
+                <PultBtnHelpWrap helpKey="fab_design_toggle">
+                  <button
+                    type="button"
+                    data-testid="global-floating-design-btn"
+                    onClick={() => {
+                      if (suppressFabClickRef.current) {
+                        suppressFabClickRef.current = false;
+                        return;
+                      }
+                      if (isDesignActive) {
+                        handleCancelDesignMode();
+                      } else {
+                        handleOpenDesignMode();
+                      }
+                    }}
+                    className={`!min-w-0 !min-h-7 h-7 pl-3.5 pr-2 inline-flex items-center gap-1 text-[9.5px] font-black cursor-pointer touch-none ${
+                      isDesignActive
+                        ? 'bg-[#0E2A2F] text-emerald-300'
+                        : 'bg-[#2A220B] text-yellow-300'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                    <span>{isDesignActive ? 'Açıq' : 'Dizayn'}</span>
+                  </button>
+                </PultBtnHelpWrap>
+                <PultBtnHelpWrap helpKey="fab_collapse">
+                  <button
+                    type="button"
+                    data-testid="global-floating-design-collapse-btn"
+                    aria-label="Dizayn düyməsini yığ"
+                    onClick={() => {
+                      if (suppressFabClickRef.current) {
+                        suppressFabClickRef.current = false;
+                        return;
+                      }
+                      const curW = typeof window !== 'undefined' ? window.innerWidth : vpW;
+                      const snapLeft = clampedX + FAB_EXPANDED_W / 2 < curW / 2;
+                      const next = {
+                        x: snapLeft ? 0 : Math.max(0, curW - FAB_COLLAPSED_W),
+                        y: clampedY,
+                        collapsed: true,
+                      };
+                      setFloatingPos(next);
+                      saveFloatingDesignPos(next);
+                    }}
+                    className="!min-w-0 !min-h-7 w-5 h-7 bg-[#162033] border-l border-[#334155] text-slate-300 flex items-center justify-center cursor-pointer touch-none"
+                  >
+                    {clampedX < vpW / 2 ? (
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </PultBtnHelpWrap>
               </div>
             )}
           </div>

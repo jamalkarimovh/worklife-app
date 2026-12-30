@@ -1952,3 +1952,336 @@
     transform: none !important;
   }
 }
+
+/* =========================================================================
+   QUANTUM 3D HOLO-COCKPIT MASTERPIECE THEME (Overview & Speedometer Gauges)
+   Activated on demand via the compact "Quantum 3D" button in the Overview
+   top header bar (`[data-quantum-overview="true"]`).
+   Features deep obsidian-sapphire elevation, specular prism edges, orbital
+   laser telemetry rings, convex crystal glare, and responsive micro-motion.
+   ========================================================================= */
+
+@keyframes wlQuantumOrbitSpin {
+  0% {
+    stroke-dashoffset: 180;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wlQuantumScanSweep {
+  0% {
+    transform: translateX(-120%) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  65% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateX(280%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes wlQuantumOrbFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0) scale(1.16);
+    opacity: 0.85;
+  }
+}
+
+@keyframes wlQuantumBorderPulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 rgba(186, 230, 253, 0.55),
+      0 0 12px rgba(34, 211, 238, 0.45),
+      0 2px 6px rgba(2, 6, 23, 0.9) !important;
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      0 0 20px rgba(16, 185, 129, 0.6),
+      0 2px 8px rgba(2, 6, 23, 0.95) !important;
+  }
+}
+
+.wl-quantum-orbit-dash {
+  animation: wlQuantumOrbitSpin 9s linear infinite;
+}
+
+/* Top-bar compact Quantum 3D toggle button */
+.wl-admin-cockpit button.wl-quantum-top-toggle-idle {
+  background: linear-gradient(180deg, #10203A 0%, #071020 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.25),
+    0 2px 8px rgba(2, 6, 23, 0.8) !important;
+}
+
+.wl-admin-cockpit button.wl-quantum-top-toggle-active {
+  background: linear-gradient(135deg, #0369A1 0%, #0F766E 52%, #1E1B4B 100%) !important;
+  border: 1px solid #67E8F9 !important;
+  animation: wlQuantumBorderPulse 3.2s ease-in-out infinite;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 16px rgba(34, 211, 238, 0.52),
+    0 3px 8px rgba(2, 6, 23, 0.9) !important;
+}
+
+/* Hero Speedometer & Live Metrics Deck Chassis */
+.wl-quantum-hero-deck {
+  background:
+    radial-gradient(120% 95% at 12% 0%, rgba(14, 165, 233, 0.22) 0%, rgba(3, 8, 20, 0) 54%),
+    radial-gradient(100% 90% at 88% 100%, rgba(16, 185, 129, 0.16) 0%, rgba(3, 8, 20, 0) 56%),
+    linear-gradient(165deg, #0B1930 0%, #050C1A 52%, #030711 100%) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.62) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(224, 242, 254, 0.38),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.92),
+    0 20px 42px -10px rgba(0, 0, 0, 0.95),
+    0 0 28px -6px rgba(14, 165, 233, 0.34) !important;
+}
+
+/* Floating Ambient Holographic Light Orbs & Laser Scan Sweep */
+.wl-quantum-ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(34px);
+  animation: wlQuantumOrbFloat 11s ease-in-out infinite;
+}
+
+.wl-quantum-ambient-orb-cyan {
+  width: 190px;
+  height: 110px;
+  top: -36px;
+  left: 6%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.32) 0%, transparent 72%);
+}
+
+.wl-quantum-ambient-orb-emerald {
+  width: 210px;
+  height: 120px;
+  bottom: -44px;
+  right: 8%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, transparent 72%);
+  animation-delay: -5.5s;
+}
+
+.wl-quantum-ambient-orb-violet {
+  width: 220px;
+  height: 115px;
+  top: -38px;
+  right: 14%;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.25) 0%, transparent 72%);
+}
+
+.wl-quantum-scanline-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(103, 232, 249, 0.07) 45%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(16, 185, 129, 0.06) 55%,
+    transparent 100%
+  );
+  animation: wlQuantumScanSweep 7.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Individual 3D Recessed Instrument Pod */
+.wl-quantum-gauge-pod {
+  background:
+    radial-gradient(95% 80% at 50% 18%, rgba(30, 64, 110, 0.42) 0%, rgba(4, 10, 22, 0.96) 68%),
+    linear-gradient(180deg, #091529 0%, #030813 100%) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(224, 242, 254, 0.28),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.92),
+    0 12px 24px -6px rgba(0, 0, 0, 0.92),
+    0 0 18px -5px rgba(56, 189, 248, 0.35) !important;
+  transform: translateZ(0);
+}
+
+.wl-quantum-gauge-pod:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.92),
+    0 16px 30px -6px rgba(0, 0, 0, 0.96),
+    0 0 24px -3px rgba(34, 211, 238, 0.55) !important;
+}
+
+/* Diagonal Convex Crystal Glare Overlay */
+.wl-quantum-pod-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(186, 230, 253, 0.04) 26%,
+    transparent 48%
+  );
+}
+
+.wl-quantum-crest-badge {
+  background: linear-gradient(145deg, #0E7490 0%, #082F49 100%) !important;
+  border: 1px solid #67E8F9 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 12px rgba(34, 211, 238, 0.55) !important;
+}
+
+.wl-quantum-holo-chip {
+  background: linear-gradient(90deg, rgba(8, 51, 68, 0.9) 0%, rgba(15, 23, 42, 0.92) 100%);
+  border: 1px solid rgba(103, 232, 249, 0.55);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.wl-quantum-zone-badge {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 14px rgba(16, 185, 129, 0.38),
+    0 3px 8px rgba(0, 0, 0, 0.8) !important;
+}
+
+.wl-quantum-icon-jewel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.75) !important;
+}
+
+/* 3D Tactile Mode Switcher Micro-Pills */
+.wl-admin-cockpit button.wl-quantum-mode-pill {
+  background: linear-gradient(180deg, #091326 0%, #030712 100%) !important;
+  border: 1px solid rgba(51, 65, 85, 0.85) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+}
+
+.wl-admin-cockpit button.wl-quantum-mode-pill-active {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.45) 0%, rgba(8, 47, 73, 0.95) 100%) !important;
+  border: 1px solid #67E8F9 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 10px rgba(34, 211, 238, 0.45) !important;
+}
+
+/* 3D Illuminated Bottom Telemetry Stat Pills */
+.wl-admin-cockpit button.wl-quantum-stat-pill {
+  position: relative;
+  overflow: hidden;
+}
+
+.wl-admin-cockpit button.wl-quantum-stat-emerald {
+  background: linear-gradient(180deg, #0F3A3E 0%, #061B20 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.85),
+    0 0 16px -3px rgba(16, 185, 129, 0.45) !important;
+}
+
+.wl-admin-cockpit button.wl-quantum-stat-sky {
+  background: linear-gradient(180deg, #123258 0%, #07172C 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.85),
+    0 0 16px -3px rgba(56, 189, 248, 0.45) !important;
+}
+
+.wl-admin-cockpit button.wl-quantum-stat-rose {
+  background: linear-gradient(180deg, #421424 0%, #1C0710 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 205, 211, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.85),
+    0 0 16px -3px rgba(244, 63, 94, 0.5) !important;
+}
+
+/* Overview Harmony: Elevate companion cards inside Overview when Quantum 3D is active */
+.wl-quantum-overview-stage [data-testid="admin-live-topology-card"],
+.wl-quantum-overview-stage [data-testid="admin-live-event-logs-card"],
+.wl-quantum-overview-stage [data-testid="admin-40-regions-directory"] {
+  background:
+    radial-gradient(90% 80% at 15% 0%, rgba(14, 165, 233, 0.14) 0%, transparent 55%),
+    linear-gradient(170deg, #0B182E 0%, #050B18 100%) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.28),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.88),
+    0 16px 32px -8px rgba(0, 0, 0, 0.92),
+    0 0 20px -6px rgba(14, 165, 233, 0.25) !important;
+}
+
+.wl-quantum-overview-stage [data-testid="admin-overview-live-command-deck"] button,
+.wl-quantum-overview-stage .wl-cockpit-subcard {
+  background: linear-gradient(180deg, #0A162B 0%, #040A16 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.2),
+    0 8px 18px -6px rgba(0, 0, 0, 0.9) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-quantum-orbit-dash,
+  .wl-quantum-scanline-sweep,
+  .wl-quantum-ambient-orb,
+  .wl-admin-cockpit button.wl-quantum-top-toggle-active,
+  .wl-pult-anim-pulse,
+  .wl-pult-anim-shimmer {
+    animation: none !important;
+  }
+}
+
+/* ---------- PULT SUPER-SUITE: 3D, MICRO-ANIMATIONS & GRID OVERLAY ---------- */
+@keyframes wlPultPulseGlow {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.025); filter: brightness(1.12); }
+}
+
+@keyframes wlPultShimmerSweep {
+  0% { filter: brightness(1); }
+  50% { filter: brightness(1.2) saturate(1.18); }
+  100% { filter: brightness(1); }
+}
+
+.wl-pult-anim-lift {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease !important;
+}
+.wl-pult-anim-lift:hover {
+  transform: translateY(-3px) scale(1.02) !important;
+  filter: brightness(1.08);
+}
+
+.wl-pult-anim-press {
+  transition: transform 120ms ease !important;
+}
+.wl-pult-anim-press:active {
+  transform: translateY(2px) scale(0.97) !important;
+}
+
+.wl-pult-anim-pulse {
+  animation: wlPultPulseGlow 2.4s ease-in-out infinite;
+}
+
+.wl-pult-anim-shimmer {
+  animation: wlPultShimmerSweep 2.8s ease-in-out infinite;
+}
+
+.wl-pult-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+    linear-gradient(to right, rgba(250, 204, 21, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(250, 204, 21, 0.22) 1px, transparent 1px);
+  background-size: 16px 16px, 16px 16px, 80px 80px, 80px 80px;
+}
+

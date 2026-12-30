@@ -1,5 +1,6 @@
 import { BarChart3, Gauge, SlidersHorizontal } from 'lucide-react';
 import { storageGet, storageSet } from '../../core/storage.ts';
+import { QuantumAdaptiveTelemetryVisual } from './QuantumSpeedometerPrimitives.tsx';
 
 export type GaugeDisplayMode = 'dial' | 'scale' | 'volume';
 export const ADMIN_GAUGE_MODES_KEY = 'worklife_admin_gauge_modes_v1';
@@ -855,6 +856,7 @@ export function AdaptiveTelemetryVisual({
   zoneText,
   zones,
   wideSemicircle = false,
+  quantumMode = false,
   ariaLabel,
 }: {
   mode: GaugeDisplayMode;
@@ -864,8 +866,23 @@ export function AdaptiveTelemetryVisual({
   zoneText?: string;
   zones: GaugeZone[];
   wideSemicircle?: boolean;
+  quantumMode?: boolean;
   ariaLabel?: string;
 }) {
+  if (quantumMode) {
+    return (
+      <QuantumAdaptiveTelemetryVisual
+        mode={mode}
+        variant={variant}
+        ratio={ratio}
+        valueText={valueText}
+        zoneText={zoneText}
+        zones={zones}
+        wideSemicircle={wideSemicircle}
+        ariaLabel={ariaLabel}
+      />
+    );
+  }
   if (mode === 'scale') {
     return (
       <LinearScaleGaugeVisual
@@ -916,10 +933,12 @@ export function AdaptiveTelemetryVisual({
 export function GaugeModeSwitcherStrip({
   gaugeId,
   activeMode,
+  quantumMode = false,
   onChange,
 }: {
   gaugeId: string;
   activeMode: GaugeDisplayMode;
+  quantumMode?: boolean;
   onChange: (mode: GaugeDisplayMode) => void;
 }) {
   const options: Array<{
@@ -933,7 +952,11 @@ export function GaugeModeSwitcherStrip({
     { id: 'volume', shortLabel: 'Volume', label: 'Volume', icon: BarChart3 },
   ];
   return (
-    <div className="w-full grid grid-cols-3 gap-0.5 pt-1 border-t border-slate-800/80">
+    <div
+      className={`w-full grid grid-cols-3 gap-0.5 pt-1 border-t ${
+        quantumMode ? 'border-cyan-500/25' : 'border-slate-800/80'
+      }`}
+    >
       {options.map((opt) => {
         const Icon = opt.icon;
         const active = activeMode === opt.id;
@@ -945,10 +968,14 @@ export function GaugeModeSwitcherStrip({
             title={opt.label}
             aria-label={`${opt.label} görünüşü`}
             onClick={() => onChange(opt.id)}
-            className={`!min-w-0 !min-h-0 h-5 px-0.5 rounded flex items-center justify-center gap-0.5 text-[7.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              active
-                ? 'bg-sky-500/25 border border-sky-400/70 text-sky-200'
-                : 'bg-[#0A1220] border border-slate-700/60 text-slate-400 hover:text-white hover:border-slate-500'
+            className={`!min-w-0 !min-h-0 h-5 px-0.5 rounded flex items-center justify-center gap-0.5 text-[7.5px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+              quantumMode
+                ? active
+                  ? 'wl-quantum-mode-pill-active text-cyan-100'
+                  : 'wl-quantum-mode-pill text-slate-400 hover:text-cyan-200'
+                : active
+                  ? 'bg-sky-500/25 border border-sky-400/70 text-sky-200'
+                  : 'bg-[#0A1220] border border-slate-700/60 text-slate-400 hover:text-white hover:border-slate-500'
             }`}
           >
             <Icon className="w-2.5 h-2.5 shrink-0" />

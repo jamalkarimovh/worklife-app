@@ -38,6 +38,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UserRound,
   Users,
@@ -178,6 +179,10 @@ import { AdminMetricDetailView } from './AdminMetricDetailView.tsx';
 import { AdminRoleAuthorizationPanel } from './AdminRoleAuthorizationPanel.tsx';
 import { AdminThemesPanel } from './AdminThemesPanel.tsx';
 import { AdminSpeedometerGauge } from './AdminSpeedometerGauge.tsx';
+import {
+  loadQuantumOverviewTheme,
+  saveQuantumOverviewTheme,
+} from './QuantumSpeedometerPrimitives.tsx';
 import { ADMIN_PERMISSION_GUIDES } from './adminPermissionGuides.ts';
 import type {
   ConnectedDeviceInfo,
@@ -266,6 +271,21 @@ export function AdminDashboardModal({
   const [activeStaffPanelRole, setActiveStaffPanelRole] = useState<StaffRoleId | null>(null);
   const [statDetailView, setStatDetailView] = useState<StatDetailView>(null);
   const [selectedMetric, setSelectedMetric] = useState<MetricDetailId | null>(null);
+  const [quantumOverviewActive, setQuantumOverviewActive] = useState<boolean>(() =>
+    loadQuantumOverviewTheme()
+  );
+
+  const toggleQuantumOverviewTheme = () => {
+    setQuantumOverviewActive((prev) => {
+      const next = saveQuantumOverviewTheme(!prev);
+      onShowToast(
+        next
+          ? 'Quantum 3D Holo-Kokpit şah əsər görünüşü aktivləşdirildi'
+          : 'Standart göstərici görünüşünə qayıdıldı'
+      );
+      return next;
+    });
+  };
   const [recent24hVisible, setRecent24hVisible] = useState(true);
   const [recent24hFilter, setRecent24hFilter] = useState<'all' | 'worker' | 'employer'>('all');
   const [recent24hPage, setRecent24hPage] = useState(1);
@@ -1971,6 +1991,37 @@ export function AdminDashboardModal({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {bottomSection === 'overview' && !superAdminView && !activeStaffPanelRole && (
+              <button
+                type="button"
+                data-testid="admin-quantum-cockpit-toggle-btn"
+                aria-pressed={quantumOverviewActive}
+                onClick={toggleQuantumOverviewTheme}
+                title={
+                  quantumOverviewActive
+                    ? 'Quantum 3D Holo-Kokpit aktivdir — söndürmək üçün toxunun'
+                    : 'Quantum 3D Holo-Kokpit gələcək nəsil görünüşünü aktivləşdir'
+                }
+                className={`!min-w-0 !min-h-7 h-7 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1 text-[9px] font-black tracking-wide whitespace-nowrap cursor-pointer shrink-0 transition-all duration-300 ${
+                  quantumOverviewActive
+                    ? 'wl-quantum-top-toggle-active text-cyan-50'
+                    : 'wl-quantum-top-toggle-idle text-cyan-200 hover:text-white'
+                }`}
+              >
+                <Sparkles
+                  className={`w-3 h-3 shrink-0 ${
+                    quantumOverviewActive ? 'text-cyan-200 animate-pulse' : 'text-cyan-400'
+                  }`}
+                />
+                <span>Quantum 3D</span>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    quantumOverviewActive ? 'bg-emerald-300' : 'bg-slate-500'
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
             {canGoBack && (
               <button
                 type="button"
@@ -2505,6 +2556,7 @@ export function AdminDashboardModal({
               unresolvedErrors={unresolvedSystemErrors}
               missingReceipts={missingReceipts}
               audits={audits}
+              quantumMode={quantumOverviewActive}
               onSelectMetric={(m) => setSelectedMetric(m)}
               onRefresh={handleLiveSyncRefresh}
               onBack={() => setSelectedMetric(null)}
@@ -2525,6 +2577,7 @@ export function AdminDashboardModal({
               latencyMs={latencyMs}
               financialOpsCount={wallet.transactions.length + receipts.length}
               telemetry={liveTelemetry}
+              quantumMode={quantumOverviewActive}
               onSelectMetric={(m) => {
                 setStatDetailView(null);
                 setSelectedMetric(m);
@@ -3053,6 +3106,7 @@ export function AdminDashboardModal({
             live_metrics: (
               <AdminLiveMetricsGrid
                 telemetry={liveTelemetry}
+                quantumMode={quantumOverviewActive}
                 onSelectMetric={(m) => {
                   if (isLayoutEditMode) return;
                   setStatDetailView(null);
@@ -3092,7 +3146,13 @@ export function AdminDashboardModal({
           };
 
           return (
-            <div className="space-y-2">
+            <div
+              data-testid="admin-overview-root"
+              data-quantum-overview={quantumOverviewActive ? 'true' : 'false'}
+              className={`space-y-2 transition-all duration-500 ${
+                quantumOverviewActive ? 'wl-quantum-overview-stage' : ''
+              }`}
+            >
               {activeLayout.overviewBlockOrder.map((blockId) => {
                 if (hiddenSet.has(blockId)) return null;
                 const node = overviewBlocksMap[blockId];
