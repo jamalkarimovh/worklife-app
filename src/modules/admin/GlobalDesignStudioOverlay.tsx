@@ -1469,8 +1469,9 @@ export function GlobalDesignStudioOverlay({
       : Math.max(4, vpW - dpadW - 8);
   const clampedDpadY =
     dpadPos.y >= 0
-      ? Math.max(8, Math.min(vpH - (pultMinimized ? 60 : 88), dpadPos.y))
-      : Math.max(16, vpH - 360);
+      ? Math.max(8, Math.min(vpH - (pultMinimized ? 60 : 220), dpadPos.y))
+      : Math.max(12, Math.min(56, vpH - 640));
+  const dpadMaxH = Math.max(180, vpH - clampedDpadY - 12);
 
   // Window-level pointer + touch drag engine (reliable across Android WebView even when finger leaves small handles)
   useEffect(() => {
@@ -1811,8 +1812,13 @@ export function GlobalDesignStudioOverlay({
               data-testid="global-design-dpad-panel"
               onPointerDown={handleDpadHeaderPointerDown}
               onTouchStart={handleDpadHeaderTouchStart}
-              style={{ left: `${clampedDpadX}px`, top: `${clampedDpadY}px`, width: `${dpadW}px` }}
-              className="fixed z-[89] rounded-2xl bg-[#0B1220] border-2 border-[#FACC15] p-2 space-y-1.5 text-slate-100 select-none max-h-[84vh] overflow-y-auto wl-hide-scrollbar"
+              style={{
+                left: `${clampedDpadX}px`,
+                top: `${clampedDpadY}px`,
+                width: `${dpadW}px`,
+                maxHeight: `${dpadMaxH}px`,
+              }}
+              className="fixed z-[89] rounded-2xl bg-[#0B1220] border-2 border-[#FACC15] p-2 space-y-1.5 text-slate-100 select-none overflow-y-auto"
             >
               {/* Full-Width Dedicated Drag Handle Strip (Touch & Pointer Safe) */}
               <div
